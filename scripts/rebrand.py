@@ -45,6 +45,7 @@ PROTECTED = re.compile(
             r"kaku-(?:relay|ai-utils|unicode-names|web|share)",
             r"(?<![\w-])kaku::",
             r"-p kaku\b",
+            r"\bterm kaku(?= kaku-gui)",
             r"kaku/(?:src|tests|Cargo\.toml|AGENTS|`)",
             # The terminfo entry: TERM=kaku.
             r"kaku\.terminfo",

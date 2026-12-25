@@ -184,7 +184,7 @@ jobs:
 
       - name: Guard silent write flush ok
         run: |
-          if grep -R -nE "write!\(.*\)\.ok\(\)|write_all\(.*\)\.ok\(\)|write_fmt\(.*\)\.ok\(\)|\.flush\(\)\.ok\(\)" --include='*.rs' term tanku kaku-gui mux; then
+          if grep -R -nE "write!\(.*\)\.ok\(\)|write_all\(.*\)\.ok\(\)|write_fmt\(.*\)\.ok\(\)|\.flush\(\)\.ok\(\)" --include='*.rs' term kaku kaku-gui mux; then
             echo "ERROR: write/flush must not silently ignore errors in core crates"
             exit 1
           fi
