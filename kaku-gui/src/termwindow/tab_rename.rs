@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 use termwiz::cell::{unicode_column_width, CellAttributes};
 use termwiz::surface::SEQ_ZERO;
 use wezterm_term::color::{ColorAttribute, ColorPalette};
-use wezterm_term::{KeyCode, KeyModifiers, Line, MouseEvent};
+use wezterm_term::{KeyCode, KeyModifiers, Line, MouseButton, MouseEvent};
 use window::color::LinearRgba;
-use window::{Clipboard, DeadKeyStatus, Point, Rect, Size, WindowOps};
+use window::{Clipboard, DeadKeyStatus, Point, Rect, RectF, Size, WindowOps};
 
 const INLINE_CURSOR: &[Poly] = &[Poly {
     path: &[
@@ -83,7 +83,8 @@ impl TabRenameModal {
             initial: value.clone(),
             value: RefCell::new(value),
             cursor: RefCell::new(cursor),
-            selection: RefCell::new(None),
+            // Typing replaces the old name, as when renaming a file in Finder.
+            selection: RefCell::new((cursor > 0).then_some((0, cursor))),
             last_movement: RefCell::new(Instant::now()),
         };
         modal.reconfigure(term_window);
@@ -426,8 +427,9 @@ impl TabRenameModal {
             term_window.cancel_modal();
             return;
         }
+        // A name of only spaces would leave the tab looking nameless.
         if let Some(tab) = Mux::get().get_tab(self.tab_id) {
-            tab.set_title(&value);
+            tab.set_title(value.trim());
         }
         // Sync rebuild so hit-test regions match the new width before paint (#443).
         term_window.update_title_impl();
@@ -442,19 +444,57 @@ impl TabRenameModal {
         initial != value
     }
 
-    fn point_in_bounds(&self, x: i64, y: i64) -> bool {
-        self.element
-            .borrow()
-            .as_ref()
-            .and_then(|elements| elements.first())
-            .map(|element| {
-                let bounds = element.bounds;
-                x as f32 >= bounds.min_x()
-                    && x as f32 <= bounds.max_x()
-                    && y as f32 >= bounds.min_y()
-                    && y as f32 <= bounds.max_y()
-            })
-            .unwrap_or(false)
+    /// Handles a click at a pixel of the window. Returns false when it is
+    /// outside the editor.
+    fn click(&self, x: f32, y: f32) -> bool {
+        let elements = self.element.borrow();
+        let Some(editor) = elements.as_ref().and_then(|elements| elements.first()) else {
+            return false;
+        };
+        if !Self::contains(&editor.bounds, x, y) {
+            return false;
+        }
+        let value = self.value.borrow();
+        let cursor = match Self::text_span(editor) {
+            Some((left, right)) => Self::char_at(&value, (x - left) / (right - left)),
+            None => 0,
+        };
+        self.clear_selection();
+        *self.cursor.borrow_mut() = cursor;
+        self.mark_movement();
+        true
+    }
+
+    fn contains(bounds: &RectF, x: f32, y: f32) -> bool {
+        x >= bounds.min_x() && x <= bounds.max_x() && y >= bounds.min_y() && y <= bounds.max_y()
+    }
+
+    /// Left and right pixel of the painted name; the cursor takes no width.
+    fn text_span(element: &ComputedElement) -> Option<(f32, f32)> {
+        match &element.content {
+            ComputedElementContent::Children(kids) => kids
+                .iter()
+                .filter_map(Self::text_span)
+                .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))),
+            ComputedElementContent::Text(_) if element.content_rect.width() > 0.0 => {
+                Some((element.content_rect.min_x(), element.content_rect.max_x()))
+            }
+            ComputedElementContent::Text(_) | ComputedElementContent::Poly { .. } => None,
+        }
+    }
+
+    /// The character boundary closest to `fraction` of the way through `value`.
+    fn char_at(value: &str, fraction: f32) -> usize {
+        let target = fraction * unicode_column_width(value, None) as f32;
+        let mut column = 0.0;
+        for (idx, c) in value.chars().enumerate() {
+            let width = unicode_column_width(c.encode_utf8(&mut [0; 4]), None) as f32;
+            if target < column + width / 2.0 {
+                return idx;
+            }
+            column += width;
+        }
+        value.chars().count()
     }
 
     fn is_active_in_window(&self, term_window: &TermWindow) -> bool {
@@ -641,7 +681,7 @@ impl TabRenameModal {
 
     /// Selected text uses the terminal's selection colors, so a pending
     /// replace (Cmd+A, Shift+arrows) is visible. A fully transparent
-    /// `selection_fg` keeps the title color, as the terminal does. Kaku
+    /// `selection_fg` keeps the title color, as the terminal does. Tanku
     /// Light paints the active tab in exactly its selection colors, so when
     /// the selection would not stand out from the editor, use reverse video.
     fn selected_text_attrs(
@@ -1027,8 +1067,8 @@ impl TabRenameModal {
 impl Modal for TabRenameModal {
     /// macOS routes menu key equivalents through AppKit before `keyDown` ever
     /// reaches the window, so Cmd+C and Cmd+V arrive here rather than in
-    /// `key_down` while the editor is open. Anything this declines dismisses the
-    /// editor; see `TermWindow::perform_key_assignment`.
+    /// `key_down` while the editor is open. Anything this declines takes the
+    /// focus away, so the name is saved; see `TermWindow::perform_key_assignment`.
     fn perform_assignment(&self, assignment: &KeyAssignment, term_window: &mut TermWindow) -> bool {
         match assignment {
             KeyAssignment::CopyTo(destination) => {
@@ -1042,17 +1082,37 @@ impl Modal for TabRenameModal {
                 self.paste_from(*source, term_window);
                 true
             }
-            _ => false,
+            KeyAssignment::Nop | KeyAssignment::DisableDefaultAssignment => false,
+            _ => {
+                self.commit(term_window);
+                false
+            }
         }
     }
 
     fn mouse_event(&self, event: MouseEvent, term_window: &mut TermWindow) -> anyhow::Result<()> {
-        if event.kind == wezterm_term::MouseEventKind::Press
-            && !self.point_in_bounds(event.x as i64, event.y)
+        if event.kind != wezterm_term::MouseEventKind::Press
+            || !matches!(
+                event.button,
+                MouseButton::Left | MouseButton::Middle | MouseButton::Right
+            )
         {
-            // Clicking away dismisses the editor without renaming; Enter is
-            // the only confirmation.
-            term_window.cancel_modal();
+            return Ok(());
+        }
+        // `event` counts terminal cells; the editor is laid out in pixels.
+        let Some(coords) = term_window
+            .mouse
+            .current_mouse_event
+            .as_ref()
+            .map(|event| event.coords)
+        else {
+            return Ok(());
+        };
+        if self.click(coords.x as f32, coords.y as f32) {
+            term_window.invalidate_modal();
+        } else {
+            // Clicking away saves, like leaving a text field. Esc discards.
+            self.commit(term_window);
         }
         Ok(())
     }
@@ -1112,7 +1172,7 @@ impl Modal for TabRenameModal {
 
     fn focus_changed(&self, focused: bool, term_window: &mut TermWindow) {
         if !focused {
-            term_window.cancel_modal();
+            self.commit(term_window);
         }
     }
 
@@ -1145,8 +1205,8 @@ mod tests {
         // it alone must not write it back, or closing a pane would keep the
         // dead pane's name in the tab.
         assert!(!TabRenameModal::should_apply(
-            "www/kaku∙www/kaku·claude",
-            "www/kaku∙www/kaku·claude"
+            "www/tanku∙www/tanku·claude",
+            "www/tanku∙www/tanku·claude"
         ));
     }
 
@@ -1160,8 +1220,22 @@ mod tests {
     }
 
     #[test]
+    fn a_click_lands_on_the_closest_character() {
+        let at = TabRenameModal::char_at;
+        assert_eq!(at("build", -0.5), 0);
+        assert_eq!(at("build", 0.05), 0);
+        assert_eq!(at("build", 0.15), 1);
+        assert_eq!(at("build", 0.45), 2);
+        assert_eq!(at("build", 1.5), 5);
+        assert_eq!(at("", 0.5), 0);
+        // Two wide characters and two narrow ones: six columns.
+        assert_eq!(at("\u{4fee}\u{590d}ab", 0.5), 2);
+        assert_eq!(at("\u{4fee}\u{590d}ab", 0.8), 3);
+    }
+
+    #[test]
     fn edited_value_is_applied() {
-        assert!(TabRenameModal::should_apply("www/kaku", "build"));
+        assert!(TabRenameModal::should_apply("www/tanku", "build"));
     }
 
     #[test]

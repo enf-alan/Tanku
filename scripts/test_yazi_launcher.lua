@@ -2,7 +2,7 @@
 -- The Rust test `bundled_tool_launchers_type_only_into_shells` runs it in CI.
 -- Execute the actual launchers with fake panes/windows; never type into a real
 -- terminal or run the theme wrapper against the user's configuration.
-local path = arg and arg[1] or 'assets/macos/Kaku.app/Contents/Resources/kaku.lua'
+local path = arg and arg[1] or 'assets/macos/Tanku.app/Contents/Resources/tanku.lua'
 assert(loadfile(path)) -- Also guard the bundled chunk's local-variable limit.
 local file = assert(io.open(path))
 local source = file:read('*a')
@@ -34,7 +34,7 @@ local function fixture()
   env.wezterm = { action = {
     SendString = function(text) return { send = text } end,
   } }
-  state.yazi = '/local/home/.config/kaku/zsh/bin/yazi'
+  state.yazi = '/local/home/.config/tanku/zsh/bin/yazi'
   state.lazygit = '/opt/homebrew/bin/lazygit'
   local loaded = assert(load(chunk .. '\nreturn launch_yazi, launch_lazygit, tool_launcher',
     'tool launchers', 't', env))
@@ -154,17 +154,17 @@ do
   local state, launch_yazi, launch_lazygit, launcher, window = fixture()
   local win = window(1, 10)
   launch_yazi(win, nil)
-  assert(state.toasts[1] == 'kaku-toast-yazi-no-pane')
+  assert(state.toasts[1] == 'tanku-toast-yazi-no-pane')
   state.yazi = nil
   launch_yazi(win, { fg = 'codex' })
-  assert(state.toasts[2] == 'kaku-toast-yazi-missing')
+  assert(state.toasts[2] == 'tanku-toast-yazi-missing')
   state.yazi = '/missing/yazi'
   state.lazygit = '/missing/lazygit'
   state.fail_spawn = true
   launch_yazi(win, { fg = 'codex' })
-  assert(state.toasts[3] == 'kaku-toast-yazi-dispatch-failed')
+  assert(state.toasts[3] == 'tanku-toast-yazi-dispatch-failed')
   launch_lazygit(win, { fg = 'codex' })
-  assert(state.toasts[4] == 'kaku-toast-lazygit-dispatch-failed')
+  assert(state.toasts[4] == 'tanku-toast-lazygit-dispatch-failed')
   assert(next(launcher.tabs) == nil and #state.sent == 0)
 end
 

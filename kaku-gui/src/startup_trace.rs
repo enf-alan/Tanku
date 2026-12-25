@@ -1,4 +1,4 @@
-//! Lightweight startup timing markers gated by `KAKU_STARTUP_TRACE`.
+//! Lightweight startup timing markers gated by `TANKU_STARTUP_TRACE`.
 
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -8,7 +8,7 @@ static ENABLED: OnceLock<bool> = OnceLock::new();
 
 pub fn init() {
     START.get_or_init(Instant::now);
-    ENABLED.get_or_init(|| std::env::var_os("KAKU_STARTUP_TRACE").is_some());
+    ENABLED.get_or_init(|| std::env::var_os("TANKU_STARTUP_TRACE").is_some());
 }
 
 pub fn mark(label: &str) {

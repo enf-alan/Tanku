@@ -1007,7 +1007,7 @@ impl<'a> Performer<'a> {
                 FinalTermSemanticPrompt::StartPrompt(_, redraw),
             ) => {
                 // P inside bash's PS1 states nothing and keeps what its A
-                // said; Kaku's zsh hook states it, so a pane back in zsh
+                // said; Tanku's zsh hook states it, so a pane back in zsh
                 // after a bash session redraws again.
                 if let Some(redraw) = redraw {
                     self.shell_redraws_prompt = redraw;

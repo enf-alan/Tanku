@@ -92,7 +92,7 @@ fn resolve_main_layout(area_height: u16, content_rows: u16) -> MainLayoutMode {
 fn render_header(frame: &mut ratatui::Frame, area: Rect, status: Option<&str>) {
     let mut spans = vec![
         Span::styled(
-            "  Kaku",
+            "  Tanku",
             Style::default().fg(primary()).add_modifier(Modifier::BOLD),
         ),
         Span::styled(" · ", Style::default().fg(muted())),
@@ -115,20 +115,20 @@ fn render_tools(frame: &mut ratatui::Frame, area: Rect, app: &App) {
         let is_current_tool = ti == app.tool_index;
         let is_collapsed = app.tool_is_collapsed(ti);
         let header_selected =
-            is_current_tool && tool.tool == Tool::KakuAssistant && app.field_index == 0;
+            is_current_tool && tool.tool == Tool::TankuAssistant && app.field_index == 0;
 
-        let tool_style = if header_selected || (is_current_tool && tool.tool != Tool::KakuAssistant)
-        {
-            Style::default().fg(primary()).add_modifier(Modifier::BOLD)
-        } else if tool.installed {
-            Style::default().fg(success()).add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(muted())
-        };
+        let tool_style =
+            if header_selected || (is_current_tool && tool.tool != Tool::TankuAssistant) {
+                Style::default().fg(primary()).add_modifier(Modifier::BOLD)
+            } else if tool.installed {
+                Style::default().fg(success()).add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(muted())
+            };
 
         let mut header = Line::from(vec![
             Span::styled(
-                if header_selected || (is_current_tool && tool.tool != Tool::KakuAssistant) {
+                if header_selected || (is_current_tool && tool.tool != Tool::TankuAssistant) {
                     "➤ "
                 } else {
                     "  "
@@ -137,7 +137,7 @@ fn render_tools(frame: &mut ratatui::Frame, area: Rect, app: &App) {
             ),
             Span::styled(tool.tool.label(), tool_style),
         ]);
-        if tool.tool == Tool::KakuAssistant {
+        if tool.tool == Tool::TankuAssistant {
             header.spans.push(Span::styled(
                 if is_collapsed { " ▸" } else { " ▾" },
                 Style::default().fg(if is_current_tool { primary() } else { muted() }),
@@ -167,7 +167,7 @@ fn render_tools(frame: &mut ratatui::Frame, area: Rect, app: &App) {
         }
 
         for (fi, field) in tool.fields.iter().enumerate() {
-            let display_index = if tool.tool == Tool::KakuAssistant {
+            let display_index = if tool.tool == Tool::TankuAssistant {
                 fi + 1
             } else {
                 fi

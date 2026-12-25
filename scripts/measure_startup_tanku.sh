@@ -5,7 +5,7 @@ set -euo pipefail
 RUNS="${RUNS:-5}"
 WARMUP="${WARMUP:-2}"
 WAIT_TIMEOUT_SEC="${WAIT_TIMEOUT_SEC:-15}"
-APP_PATH="${APP_PATH:-dist/Kaku.app}"
+APP_PATH="${APP_PATH:-dist/Tanku.app}"
 for command in hyperfine jq; do
   command -v "$command" >/dev/null || { echo "Missing $command" >&2; exit 1; }
 done
@@ -13,7 +13,7 @@ done
 APP_PATH="$(cd "$APP_PATH" && pwd)"
 GUI="$APP_PATH/Contents/MacOS/kaku-gui"
 [[ -x "$GUI" ]] || { echo "Build the app with make app first" >&2; exit 1; }
-BENCH_DIR=$(mktemp -d "${TMPDIR:-/tmp}/kaku-startup.XXXXXX")
+BENCH_DIR=$(mktemp -d "${TMPDIR:-/tmp}/tanku-startup.XXXXXX")
 cleanup_run() {
   if [[ -s "$BENCH_DIR/pid" ]]; then
     local pid
@@ -32,18 +32,18 @@ trap cleanup_all EXIT
 mkdir -p "$BENCH_DIR/config" "$BENCH_DIR/data" "$BENCH_DIR/cache" "$BENCH_DIR/zsh"
 cat > "$BENCH_DIR/zsh/.zshrc" <<'ZSH'
 PROMPT='benchmark> '
-precmd() { printf 'ready\n' > "$KAKU_BENCH_PROMPT"; }
+precmd() { printf 'ready\n' > "$TANKU_BENCH_PROMPT"; }
 ZSH
-cat > "$BENCH_DIR/kaku.lua" <<'LUA'
-local config = dofile(os.getenv('KAKU_BENCH_RESOURCES') .. '/kaku.lua')
+cat > "$BENCH_DIR/tanku.lua" <<'LUA'
+local config = dofile(os.getenv('TANKU_BENCH_RESOURCES') .. '/tanku.lua')
 config.restore_previous_session = false
 config.check_for_updates = false
 config.quit_when_all_windows_are_closed = true
 config.initial_cols = 80
 config.initial_rows = 24
 config.set_environment_variables = config.set_environment_variables or {}
-config.set_environment_variables.ZDOTDIR = os.getenv('KAKU_BENCH_ZDOTDIR')
-config.set_environment_variables.KAKU_BENCH_PROMPT = os.getenv('KAKU_BENCH_PROMPT')
+config.set_environment_variables.ZDOTDIR = os.getenv('TANKU_BENCH_ZDOTDIR')
+config.set_environment_variables.TANKU_BENCH_PROMPT = os.getenv('TANKU_BENCH_PROMPT')
 return config
 LUA
 prepare_run() {
@@ -57,10 +57,10 @@ prepare_run() {
 launch_and_wait() {
   local target="$1" deadline=$((SECONDS + WAIT_TIMEOUT_SEC))
   XDG_CONFIG_HOME="$BENCH_DIR/config" XDG_DATA_HOME="$BENCH_DIR/data" \
-    XDG_CACHE_HOME="$BENCH_DIR/cache" KAKU_STARTUP_TRACE=1 \
-    KAKU_BENCH_RESOURCES="$APP_PATH/Contents/Resources" \
-    KAKU_BENCH_ZDOTDIR="$BENCH_DIR/zsh" KAKU_BENCH_PROMPT="$BENCH_DIR/prompt" \
-    "$GUI" --config-file "$BENCH_DIR/kaku.lua" start --always-new-process \
+    XDG_CACHE_HOME="$BENCH_DIR/cache" TANKU_STARTUP_TRACE=1 \
+    TANKU_BENCH_RESOURCES="$APP_PATH/Contents/Resources" \
+    TANKU_BENCH_ZDOTDIR="$BENCH_DIR/zsh" TANKU_BENCH_PROMPT="$BENCH_DIR/prompt" \
+    "$GUI" --config-file "$BENCH_DIR/tanku.lua" start --always-new-process \
     -- /bin/zsh -d -i > "$BENCH_DIR/trace" 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$BENCH_DIR/pid"

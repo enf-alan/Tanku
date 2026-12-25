@@ -706,7 +706,7 @@ mod tests {
     #[test]
     fn stderr_to_dev_null_no_approval() {
         assert!(!shell_command_requires_approval(
-            "ls -la ~/www/kaku 2>/dev/null"
+            "ls -la ~/www/tanku 2>/dev/null"
         ));
     }
 
@@ -728,7 +728,7 @@ mod tests {
     #[test]
     fn original_bug_report_no_approval() {
         assert!(!shell_command_requires_approval(
-            "ls -la ~/www/kaku 2>/dev/null || echo \"Not found\""
+            "ls -la ~/www/tanku 2>/dev/null || echo \"Not found\""
         ));
     }
 

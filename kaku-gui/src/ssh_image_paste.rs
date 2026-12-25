@@ -258,7 +258,7 @@ impl SshTarget {
             .map(|d| d.as_nanos())
             .unwrap_or_default();
         let extension = local.extension().and_then(|e| e.to_str()).unwrap_or("png");
-        let remote_path = format!("/tmp/kaku-clipboard-{nanos}.{extension}");
+        let remote_path = format!("/tmp/tanku-clipboard-{nanos}.{extension}");
         run_with_timeout(
             &self.scp,
             &self.scp_args(local, &remote_path),
@@ -387,8 +387,8 @@ impl PipeReader {
     }
 }
 
-/// The PATH a child gets: Kaku's own, plus the usual Homebrew and user bin
-/// directories. A Kaku opened from the Dock has launchd's minimal PATH, and
+/// The PATH a child gets: Tanku's own, plus the usual Homebrew and user bin
+/// directories. A Tanku opened from the Dock has launchd's minimal PATH, and
 /// a `ProxyCommand` or `Match exec` in ssh_config often names a Homebrew
 /// tool (`cloudflared`, `tsh`, `aws`).
 fn child_path() -> String {
@@ -677,7 +677,7 @@ mod tests {
     fn scp_args_end_the_options_before_the_paths() {
         let t = target(&["-p", "22", "me@host"]).unwrap();
         assert_eq!(
-            t.scp_args(Path::new("/tmp/a.png"), "/tmp/kaku-clipboard-1.png"),
+            t.scp_args(Path::new("/tmp/a.png"), "/tmp/tanku-clipboard-1.png"),
             [
                 "-p",
                 "-o",
@@ -688,7 +688,7 @@ mod tests {
                 "22",
                 "--",
                 "/tmp/a.png",
-                "me@host:/tmp/kaku-clipboard-1.png",
+                "me@host:/tmp/tanku-clipboard-1.png",
             ]
         );
     }
@@ -731,7 +731,7 @@ mod tests {
                 .trim(),
             std::fs::canonicalize(&ssh_cwd).unwrap().to_str().unwrap()
         );
-        assert!(remote.starts_with("/tmp/kaku-clipboard-") && remote.ends_with(".png"));
+        assert!(remote.starts_with("/tmp/tanku-clipboard-") && remote.ends_with(".png"));
         assert_eq!(
             std::fs::read(dir.path().join(remote.trim_start_matches('/'))).unwrap(),
             b"png"

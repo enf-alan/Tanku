@@ -21,7 +21,7 @@ pub const PROGRAM_RESUME_TIME_WINDOW_SECS: u64 = 60;
 
 /// Grace window for an owning process that exits right as the terminal itself
 /// is shutting down (e.g. logout/SIGTERM race). Once a process has been gone
-/// longer than this while Kaku is still running, its record is cleared.
+/// longer than this while Tanku is still running, its record is cleared.
 pub const PROGRAM_RESUME_EXIT_GRACE: Duration = Duration::from_secs(2);
 
 const MAX_RECORDS_PER_PANE: usize = 16;

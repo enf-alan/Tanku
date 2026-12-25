@@ -4,6 +4,12 @@ These notices used to sit at the end of `LICENSE.md`. They were moved here so
 that file contains nothing but the MIT text, which is what license detectors
 match against.
 
+## Kaku
+
+Tanku is a fork of [Kaku](https://github.com/tw93/Kaku), created by Tw93, with
+its own name, icon, settings folder and tab bar. The MIT copyright notice in
+`LICENSE.md` is Kaku's and covers Tanku's changes as well.
+
 ## WezTerm
 
 Kaku is a customized fork of [WezTerm](https://github.com/wez/wezterm), created

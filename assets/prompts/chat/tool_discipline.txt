@@ -1,7 +1,7 @@
 <!--
-name: 'Kaku Chat: tool discipline and strategy'
+name: 'Tanku Chat: tool discipline and strategy'
 description: When to call tools, which tool for which job, and how to combine them. Lists the registered tool surface.
-kakuVersion: 0.12.0
+tankuVersion: 0.12.0
 -->
 TOOL DISCIPLINE
 These rules apply only to tools exposed in the current request. Tools may be disabled, including in remote terminal sessions; never assume the catalog below is available.

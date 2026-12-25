@@ -37,83 +37,83 @@ case "$TERM" in
 esac
 
 # Remote machines typically don't have the "kaku" terminfo entry, so when
-# SSHing from a Kaku local shell (TERM=kaku), zsh plugins on the remote side
+# SSHing from a Tanku local shell (TERM=kaku), zsh plugins on the remote side
 # (autosuggestions, syntax-highlighting) can fall back to broken rendering
 # paths, causing garbled display (e.g. "ls -lh" appearing as "lss s -lh").
-# Override TERM for ssh sessions the same way Kaku's built-in SSH domain does.
-# Set KAKU_SSH_SKIP_TERM_FIX=1 to disable. If the user already defined ssh(),
+# Override TERM for ssh sessions the same way Tanku's built-in SSH domain does.
+# Set TANKU_SSH_SKIP_TERM_FIX=1 to disable. If the user already defined ssh(),
 # keep their function untouched.
 # The wrapper body must stay self-contained: agent snapshot tools (Claude
 # Code and similar) capture the ssh function into shell snapshots but drop
 # _-prefixed helpers, so calling one from here leaves a dangling reference
 # in snapshot-restored shells (#493).
 if [ -n "${ZSH_NAME-}" ] && alias ssh >/dev/null 2>&1; then
-  _kaku_existing_ssh_alias="${aliases[ssh]-}"
+  _tanku_existing_ssh_alias="${aliases[ssh]-}"
   function ssh {
-    local -a _kaku_alias_words _kaku_ssh_cmd
-    _kaku_alias_words=(${(z)_kaku_existing_ssh_alias})
+    local -a _tanku_alias_words _tanku_ssh_cmd
+    _tanku_alias_words=(${(z)_tanku_existing_ssh_alias})
     # Snapshot-restored shells keep this function but not the alias
     # variable; fall back to plain ssh instead of exec'ing "$1".
-    if [[ ${#_kaku_alias_words[@]} -eq 0 ]]; then
-      _kaku_ssh_cmd=(command ssh)
-    elif [[ "${_kaku_alias_words[1]-}" == "ssh" ]]; then
-      _kaku_ssh_cmd=(command ssh "${(@)_kaku_alias_words[2,-1]}")
-    elif [[ "${_kaku_alias_words[1]-}" == "command" && "${_kaku_alias_words[2]-}" == "ssh" ]]; then
-      _kaku_ssh_cmd=(command ssh "${(@)_kaku_alias_words[3,-1]}")
-    elif [[ "${_kaku_alias_words[1]-}" == *=* ]]; then
+    if [[ ${#_tanku_alias_words[@]} -eq 0 ]]; then
+      _tanku_ssh_cmd=(command ssh)
+    elif [[ "${_tanku_alias_words[1]-}" == "ssh" ]]; then
+      _tanku_ssh_cmd=(command ssh "${(@)_tanku_alias_words[2,-1]}")
+    elif [[ "${_tanku_alias_words[1]-}" == "command" && "${_tanku_alias_words[2]-}" == "ssh" ]]; then
+      _tanku_ssh_cmd=(command ssh "${(@)_tanku_alias_words[3,-1]}")
+    elif [[ "${_tanku_alias_words[1]-}" == *=* ]]; then
       # Alias starts with VAR=value prefixes; expanded array words are not
       # re-parsed as assignments, so route through env.
-      _kaku_ssh_cmd=(env "${_kaku_alias_words[@]}")
+      _tanku_ssh_cmd=(env "${_tanku_alias_words[@]}")
     else
-      _kaku_ssh_cmd=("${_kaku_alias_words[@]}")
+      _tanku_ssh_cmd=("${_tanku_alias_words[@]}")
     fi
-    local _kaku_1p_opt=""
-    if [ -z "${KAKU_SSH_SKIP_1PASSWORD_FIX-}" ]; then
+    local _tanku_1p_opt=""
+    if [ -z "${TANKU_SSH_SKIP_1PASSWORD_FIX-}" ]; then
       case "${SSH_AUTH_SOCK-}" in
         *1password*|*2BUA8C4S2C*)
           case " $* " in
             *IdentitiesOnly=*) ;;
-            *) _kaku_1p_opt="-oIdentitiesOnly=yes" ;;
+            *) _tanku_1p_opt="-oIdentitiesOnly=yes" ;;
           esac
           ;;
       esac
     fi
-    if [[ -z "${KAKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
-      TERM=xterm-256color "${_kaku_ssh_cmd[@]}" ${_kaku_1p_opt:+"$_kaku_1p_opt"} "$@"
+    if [[ -z "${TANKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
+      TERM=xterm-256color "${_tanku_ssh_cmd[@]}" ${_tanku_1p_opt:+"$_tanku_1p_opt"} "$@"
     else
-      "${_kaku_ssh_cmd[@]}" ${_kaku_1p_opt:+"$_kaku_1p_opt"} "$@"
+      "${_tanku_ssh_cmd[@]}" ${_tanku_1p_opt:+"$_tanku_1p_opt"} "$@"
     fi
   }
   unalias ssh
 elif ! typeset -f ssh >/dev/null 2>&1; then
   function ssh {
-    local _kaku_1p_opt=""
-    if [ -z "${KAKU_SSH_SKIP_1PASSWORD_FIX-}" ]; then
+    local _tanku_1p_opt=""
+    if [ -z "${TANKU_SSH_SKIP_1PASSWORD_FIX-}" ]; then
       case "${SSH_AUTH_SOCK-}" in
         *1password*|*2BUA8C4S2C*)
           case " $* " in
             *IdentitiesOnly=*) ;;
-            *) _kaku_1p_opt="-oIdentitiesOnly=yes" ;;
+            *) _tanku_1p_opt="-oIdentitiesOnly=yes" ;;
           esac
           ;;
       esac
     fi
-    if [[ -z "${KAKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
-      TERM=xterm-256color command ssh ${_kaku_1p_opt:+"$_kaku_1p_opt"} "$@"
+    if [[ -z "${TANKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
+      TERM=xterm-256color command ssh ${_tanku_1p_opt:+"$_tanku_1p_opt"} "$@"
     else
-      command ssh ${_kaku_1p_opt:+"$_kaku_1p_opt"} "$@"
+      command ssh ${_tanku_1p_opt:+"$_tanku_1p_opt"} "$@"
     fi
   }
 fi
 
 # Same TERM fix for mosh: mosh-server inherits TERM on the remote side, so a
-# kaku TERM breaks remote rendering exactly like plain ssh would. Guard: keep
+# tanku TERM breaks remote rendering exactly like plain ssh would. Guard: keep
 # user-defined mosh functions and aliases untouched. Self-contained (#493).
 if command -v mosh >/dev/null 2>&1 \
   && ! typeset -f mosh >/dev/null 2>&1 \
   && ! alias mosh >/dev/null 2>&1; then
   function mosh {
-    if [[ -z "${KAKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
+    if [[ -z "${TANKU_SSH_SKIP_TERM_FIX-}" && "${TERM:-}" == "kaku" ]]; then
       TERM=xterm-256color command mosh "$@"
     else
       command mosh "$@"
@@ -667,14 +667,14 @@ if [[ -z "${WEZTERM_SHELL_SKIP_CWD-}" ]] ; then
   fi
 fi
 
-# Check for available Kaku updates on shell startup
-__kaku_check_update_notification() {
+# Check for available Tanku updates on shell startup
+__tanku_check_update_notification() {
   # macOS uses ~/Library/Application Support, Linux uses XDG_DATA_HOME
   local check_file
   if [[ "$OSTYPE" == darwin* ]]; then
-    check_file="$HOME/Library/Application Support/kaku/check_update"
+    check_file="$HOME/Library/Application Support/tanku/check_update"
   else
-    check_file="${XDG_DATA_HOME:-$HOME/.local/share}/kaku/check_update"
+    check_file="${XDG_DATA_HOME:-$HOME/.local/share}/tanku/check_update"
   fi
   [[ -f "$check_file" ]] || return 0
 
@@ -684,8 +684,8 @@ __kaku_check_update_notification() {
   [[ -z "$latest_tag" ]] && return 0
 
   # Get current version
-  if command -v kaku >/dev/null 2>&1; then
-    current_version=$(kaku --version 2>/dev/null | head -1 | awk '{print $2}')
+  if command -v tanku >/dev/null 2>&1; then
+    current_version=$(tanku --version 2>/dev/null | head -1 | awk '{print $2}')
   fi
   [[ -z "$current_version" ]] && return 0
 
@@ -700,9 +700,9 @@ __kaku_check_update_notification() {
   # Check if already notified for this version
   local data_dir
   if [[ "$OSTYPE" == darwin* ]]; then
-    data_dir="$HOME/Library/Application Support/kaku"
+    data_dir="$HOME/Library/Application Support/tanku"
   else
-    data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/kaku"
+    data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/tanku"
   fi
   notified_file="$data_dir/update_notified_${latest_clean}"
   [[ -f "$notified_file" ]] && return 0
@@ -712,7 +712,7 @@ __kaku_check_update_notification() {
   newer=$(printf '%s\n%s\n' "$current_clean" "$latest_clean" | sort -V | tail -n1)
   if [[ "$newer" == "$latest_clean" && "$newer" != "$current_clean" ]]; then
     local key
-    printf '\033[1;36mKaku %s is available. Press Enter to update, any other key to skip.\033[0m ' "$latest_clean"
+    printf '\033[1;36mTanku %s is available. Press Enter to update, any other key to skip.\033[0m ' "$latest_clean"
     # Use zsh-compatible read: -r (raw), -s (silent), -k 1 (one char) for zsh; -n 1 for bash
     if [[ -n "${ZSH_VERSION:-}" ]]; then
       read -rsk1 key
@@ -721,13 +721,13 @@ __kaku_check_update_notification() {
     fi
     echo
     if [[ -z "$key" ]]; then
-      kaku update
+      tanku update
     fi
     # Mark as notified
     mkdir -p "$(dirname "$notified_file")" 2>/dev/null
     touch "$notified_file" 2>/dev/null
   fi
 }
-__kaku_check_update_notification
+__tanku_check_update_notification
 
 true

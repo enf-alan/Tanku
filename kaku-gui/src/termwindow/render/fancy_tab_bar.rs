@@ -494,9 +494,9 @@ impl crate::TermWindow {
 
         // Restore original positions (always, even on render error, to keep layout consistent).
         if !tab_offsets.is_empty() {
-            let reverse_offsets: std::collections::HashMap<usize, f32> = tab_offsets
+            let reverse_offsets: std::collections::HashMap<usize, (f32, f32)> = tab_offsets
                 .iter()
-                .map(|(&idx, &offset)| (idx, -offset))
+                .map(|(&idx, &(dx, dy))| (idx, (-dx, -dy)))
                 .collect();
             if let Some(computed) = self.fancy_tab_bar.as_mut() {
                 apply_tab_offsets(computed, &reverse_offsets);
@@ -571,15 +571,15 @@ fn make_x_button(
 /// Recursively apply horizontal offsets to tab elements
 fn apply_tab_offsets(
     element: &mut super::super::box_model::ComputedElement,
-    offsets: &std::collections::HashMap<usize, f32>,
+    offsets: &std::collections::HashMap<usize, (f32, f32)>,
 ) {
     use crate::tabbar::TabBarItem;
     use crate::termwindow::UIItemType;
 
     // Check if this element is a tab
     if let Some(UIItemType::TabBar(TabBarItem::Tab { tab_idx, .. })) = &element.item_type {
-        if let Some(&offset) = offsets.get(tab_idx) {
-            element.translate(euclid::vec2(offset, 0.0));
+        if let Some(&(dx, dy)) = offsets.get(tab_idx) {
+            element.translate(euclid::vec2(dx, dy));
         }
     }
 

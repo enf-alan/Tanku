@@ -1,4 +1,4 @@
-//! Built-in tools for the Kaku AI chat overlay.
+//! Built-in tools for the Tanku AI chat overlay.
 //!
 //! `ai_tools/` is split into focused submodules so each concern can be read
 //! and audited independently. The public surface is unchanged: callers use
@@ -660,14 +660,14 @@ mod tests {
 
         let out = execute(
             "shell_exec",
-            &serde_json::json!({"command": "echo hello_kaku"}),
+            &serde_json::json!({"command": "echo hello_tanku"}),
             &mut cwd,
             &cfg,
             &cancel,
         )
         .unwrap();
         assert!(
-            out.contains("hello_kaku"),
+            out.contains("hello_tanku"),
             "shell_exec should return echo output: {}",
             out
         );

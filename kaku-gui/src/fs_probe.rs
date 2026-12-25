@@ -249,7 +249,7 @@ mod tests {
     fn a_symlink_into_a_network_mount_is_a_network_path() {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().canonicalize().unwrap();
-        let mount = PathBuf::from("/Volumes/kaku-probe-test-share");
+        let mount = PathBuf::from("/Volumes/tanku-probe-test-share");
         let mounts = vec![mount.clone()];
         std::os::unix::fs::symlink(&mount, home.join("nas")).unwrap();
         std::os::unix::fs::symlink("nas/sub", home.join("rel")).unwrap();
@@ -299,7 +299,7 @@ mod tests {
         // Reads the real mount table on the way.
         assert_eq!(kind(Path::new("/")), Kind::Dir);
         assert_eq!(kind(Path::new("/etc/hosts")), Kind::File);
-        assert_eq!(kind(Path::new("/no/such/kaku/path")), Kind::Missing);
+        assert_eq!(kind(Path::new("/no/such/tanku/path")), Kind::Missing);
     }
 
     #[test]

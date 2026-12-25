@@ -125,7 +125,7 @@ impl SoftwareVersion {
 const NO_ERR: i32 = 0;
 /// `kLSRolesAll` from LaunchServices - matches all handler roles.
 const KLS_ROLES_ALL: u32 = !0;
-const KAKU_BUNDLE_IDENTIFIER: &str = "fun.tw93.kaku";
+const TANKU_BUNDLE_IDENTIFIER: &str = "me.enf.tanku";
 
 fn set_default_role_handler_for_content_type(
     content_type: &str,
@@ -247,9 +247,9 @@ impl ConnectionOps for Connection {
     }
 
     fn request_attention(&self, until_focused: bool) {
-        // NSCriticalRequest (0) bounces until Kaku is activated,
+        // NSCriticalRequest (0) bounces until Tanku is activated,
         // NSInformationalRequest (10) bounces once. macOS ignores
-        // both while Kaku is the active app.
+        // both while Tanku is the active app.
         let request_type: NSUInteger = if until_focused { 0 } else { 10 };
         unsafe {
             let _: NSInteger = msg_send![NSApp(), requestUserAttention: request_type];
@@ -284,9 +284,9 @@ impl ConnectionOps for Connection {
     }
 
     fn set_default_terminal(&self) -> anyhow::Result<()> {
-        let bundle_id = CFString::new(KAKU_BUNDLE_IDENTIFIER);
+        let bundle_id = CFString::new(TANKU_BUNDLE_IDENTIFIER);
 
-        // Match the shell-related document types Kaku declares in Info.plist.
+        // Match the shell-related document types Tanku declares in Info.plist.
         let shell_content_types = [
             "public.unix-executable",
             "public.script",
@@ -304,7 +304,7 @@ impl ConnectionOps for Connection {
     }
 
     fn is_default_terminal(&self) -> bool {
-        kaku_is_default_terminal()
+        tanku_is_default_terminal()
     }
 
     fn flush_pending_service_events(&self) {
@@ -359,7 +359,7 @@ extern "C" {
     ) -> CFStringRef;
 }
 
-fn kaku_is_default_terminal() -> bool {
+fn tanku_is_default_terminal() -> bool {
     let content_type = CFString::new("public.unix-executable");
     let handler = unsafe {
         LSCopyDefaultRoleHandlerForContentType(content_type.as_concrete_TypeRef(), KLS_ROLES_ALL)
@@ -368,7 +368,7 @@ fn kaku_is_default_terminal() -> bool {
         return false;
     }
     let handler_str = unsafe { CFString::wrap_under_create_rule(handler) };
-    handler_str.to_string() == KAKU_BUNDLE_IDENTIFIER
+    handler_str.to_string() == TANKU_BUNDLE_IDENTIFIER
 }
 
 pub fn nsscreen_to_screen_info(screen: *mut Object) -> ScreenInfo {

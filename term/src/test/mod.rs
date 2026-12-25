@@ -2256,7 +2256,7 @@ fn restored(texts: &[&str]) -> Vec<wezterm_surface::Line> {
 
 #[test]
 fn prompt_marks_record_where_the_prompt_starts() {
-    // Kaku's zsh integration sends OSC 133;P before the prompt and 133;C
+    // Tanku's zsh integration sends OSC 133;P before the prompt and 133;C
     // before a command's output. Session restore cuts the history at the
     // recorded prompt start, so both rows of a two-line prompt go.
     let mut term = TestTerm::new(5, 20, 100);
@@ -2676,7 +2676,7 @@ fn prop_terminal_state_invariants_under_random_vt_and_resize() {
     }
 }
 
-/// Bytes recorded from zsh 5.9 in a 40-column pty with Kaku's hooks: `D`
+/// Bytes recorded from zsh 5.9 in a 40-column pty with Tanku's hooks: `D`
 /// and `P` in precmd, `C` in preexec, and no `B`. zsh prints its PROMPT_SP
 /// line (a reverse-video `%`, 39 spaces, `\r \r`) between the command's
 /// output and the marks.
@@ -2714,7 +2714,7 @@ fn last_command_text(term: &mut TestTerm) -> Option<Option<Vec<String>>> {
 }
 
 #[test]
-fn last_command_output_follows_the_marks_kaku_zsh_really_sends() {
+fn last_command_output_follows_the_marks_tanku_zsh_really_sends() {
     let mut term = TestTerm::new(10, 40, 100);
 
     // A login banner above the first prompt is not a command's output.

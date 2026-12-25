@@ -17,8 +17,8 @@ class RetryTests(unittest.TestCase):
             scripts.mkdir()
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            (root / "dist/Kaku.app").mkdir(parents=True)
-            (root / "dist/Kaku.dmg").touch()
+            (root / "dist/Tanku.app").mkdir(parents=True)
+            (root / "dist/Tanku.dmg").touch()
             (root / "api.json").write_text("{}")
             for name, source in {
                 "security": "exit 99",
@@ -46,8 +46,8 @@ exit 1''',
                 path.chmod(0o755)
             env = dict(os.environ, PATH=f"{bin_dir}:/usr/bin:/bin", CALLS=str(root / "calls"),
                        BACKEND=backend, ERROR=error, TRANSIENT=str(int(transient)),
-                       KAKU_ASC_API_KEY_PATH=str(root / "api.json") if backend != "notarytool" else "/dev/null",
-                       KAKU_NOTARYTOOL_PROFILE="fixture", NOTARY_SUBMIT_RETRY_DELAY="0", OUT_DIR="dist")
+                       TANKU_ASC_API_KEY_PATH=str(root / "api.json") if backend != "notarytool" else "/dev/null",
+                       TANKU_NOTARYTOOL_PROFILE="fixture", NOTARY_SUBMIT_RETRY_DELAY="0", OUT_DIR="dist")
             env.pop("NOTARY_SUBMIT_MAX_ATTEMPTS", None)
             if max_attempts:
                 env["NOTARY_SUBMIT_MAX_ATTEMPTS"] = str(max_attempts)
@@ -122,7 +122,7 @@ class TapRetryTests(unittest.TestCase):
     def run_fixture(self, mode):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "Kaku.dmg").touch()
+            (root / "Tanku.dmg").touch()
             gh = root / "gh"
             gh.write_text("""#!/bin/bash
 if [[ "$*" != *contents/Casks* ]]; then exit 0; fi

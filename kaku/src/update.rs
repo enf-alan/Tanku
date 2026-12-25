@@ -11,13 +11,18 @@ pub struct UpdateCommand {
 
 impl UpdateCommand {
     pub fn run(&self) -> anyhow::Result<()> {
+        if !config::SELF_UPDATE {
+            println!("Tanku does not update itself. New versions are listed at:");
+            println!("  {}", config::RELEASES_URL);
+            return Ok(());
+        }
         imp::run(self.yes)
     }
 }
 
 /// Refuse an app bundle that is not intact and signed by a notarized
 /// Developer ID. The in-app updater stages packages in the GUI and shares this
-/// check with `kaku update`.
+/// check with `tanku update`.
 #[cfg(target_os = "macos")]
 pub fn verify_app_signature(app_path: &std::path::Path) -> anyhow::Result<()> {
     imp::verify_app_signature(app_path)
@@ -36,16 +41,16 @@ mod imp {
     use std::process::{Command, Stdio};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const RELEASE_API_URL: &str = "https://api.github.com/repos/tw93/Kaku/releases/latest";
+    const RELEASE_API_URL: &str = "https://api.github.com/repos/enf-alan/Tanku/releases/latest";
     const LATEST_ZIP_URL: &str =
-        "https://github.com/tw93/Kaku/releases/latest/download/kaku_for_update.zip";
+        "https://github.com/enf-alan/Tanku/releases/latest/download/tanku_for_update.zip";
     const LATEST_SHA_URL: &str =
-        "https://github.com/tw93/Kaku/releases/latest/download/kaku_for_update.zip.sha256";
-    const RELEASE_LATEST_URL: &str = "https://github.com/tw93/Kaku/releases/latest";
-    const UPDATE_ZIP_NAME: &str = "kaku_for_update.zip";
-    const UPDATE_SHA_NAME: &str = "kaku_for_update.zip.sha256";
+        "https://github.com/enf-alan/Tanku/releases/latest/download/tanku_for_update.zip.sha256";
+    const RELEASE_LATEST_URL: &str = "https://github.com/enf-alan/Tanku/releases/latest";
+    const UPDATE_ZIP_NAME: &str = "tanku_for_update.zip";
+    const UPDATE_SHA_NAME: &str = "tanku_for_update.zip.sha256";
     /// Official Homebrew/homebrew-cask token.
-    const OFFICIAL_BREW_CASK: &str = "kaku";
+    const OFFICIAL_BREW_CASK: &str = "tanku";
     /// Personal tap for installs from before the official cask existed.
     const TAP_BREW_CASK: &str = "tw93/tap/kakuku";
 
@@ -231,9 +236,9 @@ mod imp {
             "extract update package",
         )?;
 
-        let new_app_path = find_kaku_app(&extracted_dir).ok_or_else(|| {
+        let new_app_path = find_tanku_app(&extracted_dir).ok_or_else(|| {
             anyhow!(
-                "update package `{}` does not contain `Kaku.app`",
+                "update package `{}` does not contain `Tanku.app`",
                 UPDATE_ZIP_NAME
             )
         })?;
@@ -252,7 +257,7 @@ mod imp {
         verify_app_signature(&new_app_path)
             .context("downloaded update failed code-signature verification; refusing to install")?;
 
-        let target_app = resolve_target_app_path().context("resolve installed Kaku.app path")?;
+        let target_app = resolve_target_app_path().context("resolve installed Tanku.app path")?;
         ensure_can_write_target(&target_app)?;
 
         let helper_script = update_root.join(format!("apply-update-{}.sh", now));
@@ -275,31 +280,31 @@ mod imp {
             "Update to {} has started in background.",
             format_version_for_display(update_label)
         );
-        println!("Kaku will quit and relaunch automatically when replacement is complete.");
+        println!("Tanku will quit and relaunch automatically when replacement is complete.");
         Ok(())
     }
 
     fn resolve_update_provider() -> anyhow::Result<UpdateProvider> {
-        if let Some(provider) = std::env::var_os("KAKU_UPDATE_PROVIDER") {
+        if let Some(provider) = std::env::var_os("TANKU_UPDATE_PROVIDER") {
             let provider = provider.to_string_lossy().to_ascii_lowercase();
             return match provider.as_str() {
                 "brew" => {
                     let brew_info = resolve_brew_info()?.ok_or_else(|| {
                         anyhow!(
-                            "KAKU_UPDATE_PROVIDER=brew but brew-managed Kaku installation was not found"
+                            "TANKU_UPDATE_PROVIDER=brew but brew-managed Tanku installation was not found"
                         )
                     })?;
                     Ok(UpdateProvider::Brew(brew_info))
                 }
                 "direct" => Ok(UpdateProvider::Direct),
-                other => bail!("invalid KAKU_UPDATE_PROVIDER `{}`", other),
+                other => bail!("invalid TANKU_UPDATE_PROVIDER `{}`", other),
             };
         }
 
         let exe = std::env::current_exe().context("resolve current executable path")?;
         let mut should_probe_brew = path_is_or_points_to_caskroom(&exe);
 
-        if let Some(target) = std::env::var_os("KAKU_UPDATE_TARGET_APP") {
+        if let Some(target) = std::env::var_os("TANKU_UPDATE_TARGET_APP") {
             let target = PathBuf::from(target);
             should_probe_brew |= path_is_or_points_to_caskroom(&target);
         }
@@ -311,7 +316,7 @@ mod imp {
 
             if find_brew_binary().is_none() {
                 bail!(
-                    "Kaku appears to be Homebrew-managed but `brew` was not found in PATH or standard locations"
+                    "Tanku appears to be Homebrew-managed but `brew` was not found in PATH or standard locations"
                 );
             }
         }
@@ -410,7 +415,7 @@ mod imp {
         std::thread::sleep(std::time::Duration::from_secs(2));
         match Command::new("/usr/bin/open")
             .arg("-a")
-            .arg("Kaku")
+            .arg("Tanku")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -440,7 +445,7 @@ mod imp {
         }
 
         // Same confirm gate as the direct ZIP path: brew upgrade replaces the
-        // app bundle and relaunches Kaku, which drops unsaved terminal work.
+        // app bundle and relaunches Tanku, which drops unsaved terminal work.
         let label = format!("brew cask {}", info.cask_name);
         if !confirm_apply_update(&label, assume_yes)? {
             println!("Update cancelled.");
@@ -454,9 +459,9 @@ mod imp {
             .status()
             .with_context(|| format!("failed to run brew upgrade for {}", info.cask_name))?;
         if primary.success() {
-            println!("Upgrade completed. Relaunching Kaku...");
+            println!("Upgrade completed. Relaunching Tanku...");
             if !relaunch_after_upgrade() {
-                println!("Upgrade completed. Please launch Kaku manually.");
+                println!("Upgrade completed. Please launch Tanku manually.");
             }
             return Ok(());
         }
@@ -472,9 +477,9 @@ mod imp {
                 format!("failed to run brew upgrade fallback for {}", fallback_name)
             })?;
         if fallback.success() {
-            println!("Upgrade completed. Relaunching Kaku...");
+            println!("Upgrade completed. Relaunching Tanku...");
             if !relaunch_after_upgrade() {
-                println!("Upgrade completed. Please launch Kaku manually.");
+                println!("Upgrade completed. Please launch Tanku manually.");
             }
             return Ok(());
         }
@@ -500,7 +505,7 @@ mod imp {
             .arg("--connect-timeout")
             .arg("10")
             .arg("--user-agent")
-            .arg(format!("kaku/{}", current_version))
+            .arg(format!("tanku/{}", current_version))
             .arg("--write-out")
             .arg("%{url_effective}")
             .arg("--output")
@@ -585,7 +590,7 @@ mod imp {
             .arg("--connect-timeout")
             .arg("15")
             .arg("--user-agent")
-            .arg(format!("kaku/{}", current_version))
+            .arg(format!("tanku/{}", current_version))
             .arg(url);
         apply_to_command(&mut cmd, proxy);
         let output = run_output(&mut cmd, "request update metadata")?;
@@ -607,7 +612,7 @@ mod imp {
             .arg("--connect-timeout")
             .arg("20")
             .arg("--user-agent")
-            .arg(format!("kaku/{}", current_version))
+            .arg(format!("tanku/{}", current_version))
             .arg("--output")
             .arg(output_path)
             .arg(url);
@@ -649,8 +654,8 @@ mod imp {
         Ok(())
     }
 
-    fn find_kaku_app(extracted_dir: &Path) -> Option<PathBuf> {
-        let direct = extracted_dir.join("Kaku.app");
+    fn find_tanku_app(extracted_dir: &Path) -> Option<PathBuf> {
+        let direct = extracted_dir.join("Tanku.app");
         if direct.exists() {
             return Some(direct);
         }
@@ -661,7 +666,7 @@ mod imp {
             if path
                 .file_name()
                 .and_then(|n| n.to_str())
-                .map(|n| n.eq_ignore_ascii_case("Kaku.app"))
+                .map(|n| n.eq_ignore_ascii_case("Tanku.app"))
                 .unwrap_or(false)
             {
                 return Some(path);
@@ -690,12 +695,12 @@ mod imp {
     }
 
     fn resolve_target_app_path() -> anyhow::Result<PathBuf> {
-        if let Some(path) = std::env::var_os("KAKU_UPDATE_TARGET_APP") {
+        if let Some(path) = std::env::var_os("TANKU_UPDATE_TARGET_APP") {
             let app = PathBuf::from(path);
-            if app.ends_with("Kaku.app") {
+            if app.ends_with("Tanku.app") {
                 return Ok(app);
             }
-            bail!("KAKU_UPDATE_TARGET_APP must point to Kaku.app");
+            bail!("TANKU_UPDATE_TARGET_APP must point to Tanku.app");
         }
 
         let exe = std::env::current_exe().context("resolve current executable")?;
@@ -703,19 +708,19 @@ mod imp {
             if ancestor
                 .file_name()
                 .and_then(|n| n.to_str())
-                .map(|n| n.eq_ignore_ascii_case("Kaku.app"))
+                .map(|n| n.eq_ignore_ascii_case("Tanku.app"))
                 .unwrap_or(false)
             {
                 return Ok(ancestor.to_path_buf());
             }
         }
 
-        let default_app = PathBuf::from("/Applications/Kaku.app");
+        let default_app = PathBuf::from("/Applications/Tanku.app");
         if default_app.exists() {
             return Ok(default_app);
         }
 
-        bail!("cannot locate installed Kaku.app; run this from installed Kaku")
+        bail!("cannot locate installed Tanku.app; run this from installed Tanku")
     }
 
     fn ensure_can_write_target(target_app: &Path) -> anyhow::Result<()> {
@@ -729,7 +734,7 @@ mod imp {
             );
         }
 
-        let test_file = parent.join(format!(".kaku-update-write-test-{}", now_unix_seconds()));
+        let test_file = parent.join(format!(".tanku-update-write-test-{}", now_unix_seconds()));
         match fs::OpenOptions::new()
             .create_new(true)
             .write(true)
@@ -748,15 +753,15 @@ mod imp {
         }
     }
 
-    /// Validates that the path points to a valid Kaku.app bundle.
+    /// Validates that the path points to a valid Tanku.app bundle.
     /// Uses Path component comparison (not string suffix) to handle
-    /// trailing separators correctly (e.g., /Applications/Kaku.app/).
+    /// trailing separators correctly (e.g., /Applications/Tanku.app/).
     fn validate_app_bundle_path(path: &Path) -> anyhow::Result<()> {
-        // Use ends_with("Kaku.app") which compares path components, not strings.
-        // This correctly handles paths like /Applications/Kaku.app/ (with trailing slash).
-        if !path.ends_with("Kaku.app") {
+        // Use ends_with("Tanku.app") which compares path components, not strings.
+        // This correctly handles paths like /Applications/Tanku.app/ (with trailing slash).
+        if !path.ends_with("Tanku.app") {
             bail!(
-                "invalid app bundle path: must end with Kaku.app: {}",
+                "invalid app bundle path: must end with Tanku.app: {}",
                 path.display()
             );
         }
@@ -806,8 +811,8 @@ mod imp {
     fn confirm_apply_update(update_label: &str, assume_yes: bool) -> anyhow::Result<bool> {
         // Set only after the GUI overlay already confirmed the restart. Menu
         // "Check for Updates" does not set this, so the CLI still prompts.
-        if std::env::var_os("KAKU_UPDATE_AUTO_CONFIRM").is_some() {
-            println!("Auto-confirming update (KAKU_UPDATE_AUTO_CONFIRM is set).");
+        if std::env::var_os("TANKU_UPDATE_AUTO_CONFIRM").is_some() {
+            println!("Auto-confirming update (TANKU_UPDATE_AUTO_CONFIRM is set).");
             return Ok(true);
         }
 
@@ -820,7 +825,7 @@ mod imp {
             }
             bail!(
                 "Refusing to apply a binary-replacing update in a non-interactive session.\n\
-                 Re-run `kaku update --yes` (or set KAKU_UPDATE_AUTO_CONFIRM=1) to proceed."
+                 Re-run `tanku update --yes` (or set TANKU_UPDATE_AUTO_CONFIRM=1) to proceed."
             );
         }
 
@@ -829,7 +834,7 @@ mod imp {
             "Ready to apply update {}.",
             format_version_for_display(update_label)
         );
-        println!("Kaku will quit and relaunch; running tasks will stop.");
+        println!("Tanku will quit and relaunch; running tasks will stop.");
         print!("Press Enter to continue, any other key to cancel. ");
         io::stdout()
             .flush()
@@ -884,7 +889,7 @@ mod imp {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            // Own process group, so the helper survives Kaku exiting even when
+            // Own process group, so the helper survives Tanku exiting even when
             // its caller belongs to a launchd job's group (#591), until it
             // hands itself to its own launchd job (scripts/update_helper.sh).
             .process_group(0)
@@ -930,7 +935,7 @@ mod imp {
     /// Strip inline HTML tags so release notes print as plain text. The GitHub
     /// release body mirrors RELEASE_NOTES.md, whose header wraps the logo and
     /// title in <div>/<img>/<h1>/<p><em>; printed verbatim those tags leak into
-    /// `kaku update` output.
+    /// `tanku update` output.
     fn strip_html_tags(line: &str) -> String {
         let mut out = String::with_capacity(line.len());
         let mut in_tag = false;
@@ -997,7 +1002,7 @@ mod imp {
                 "printf '%s %s\\n' \"$$\" \"$(ps -o pgid= -p $$ | tr -d ' ')\" > \"$3/pgid.tmp\"\nmv \"$3/pgid.tmp\" \"$3/pgid\"\n",
             )
             .unwrap();
-            let app = tmp.path().join("Kaku.app");
+            let app = tmp.path().join("Tanku.app");
             spawn_update_helper(&script, &app, &app, tmp.path()).expect("spawn helper");
 
             let deadline = Instant::now() + Duration::from_secs(5);
@@ -1024,7 +1029,7 @@ mod imp {
             assert_eq!(strip_html_tags("<div align=\"center\">"), "");
             assert_eq!(strip_html_tags("</div>"), "");
             // Tagged content keeps only the text.
-            assert_eq!(strip_html_tags("<h1>Kaku V0.12.3</h1>"), "Kaku V0.12.3");
+            assert_eq!(strip_html_tags("<h1>Tanku V0.12.3</h1>"), "Tanku V0.12.3");
             assert_eq!(
                 strip_html_tags("<p><em>A fast terminal.</em></p>"),
                 "A fast terminal."
@@ -1089,7 +1094,7 @@ mod imp {
             );
 
             assert!(
-                src.contains("Kaku will quit and relaunch; running tasks will stop."),
+                src.contains("Tanku will quit and relaunch; running tasks will stop."),
                 "CLI confirm copy must warn about quit and lost tasks"
             );
         }

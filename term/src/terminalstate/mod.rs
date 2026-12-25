@@ -662,7 +662,7 @@ impl TerminalState {
             newline_mode: false,
             current_mouse_buttons: vec![],
             tabs: TabStop::new(size.cols, 8),
-            title: "kaku".to_string(),
+            title: "tanku".to_string(),
             icon_title: None,
             palette: None,
             color_scheme_reported_palette: None,
@@ -3130,7 +3130,7 @@ impl TerminalState {
 
     /// The output of the most recent command, as `last_command_output_zone`
     /// reads it from the semantic zones, corrected by what the zones cannot
-    /// show. Kaku's zsh and fish hooks mark the prompt and the output start
+    /// show. Tanku's zsh and fish hooks mark the prompt and the output start
     /// but not the input (no OSC 133 B), so a command that prints nothing
     /// leaves two prompts side by side in one zone, and the zone before them
     /// is the previous command's output.

@@ -22,9 +22,10 @@ use crate::units::Dimension;
 use crate::unix::UnixDomain;
 use crate::{
     default_config_with_overrides_applied, default_one_point_oh, default_one_point_oh_f64,
-    default_true, CellWidth, GpuInfo, IntegratedTitleButtonColor, KeyMapPreference, LoadedConfig,
-    MouseEventTriggerMods, RgbaColor, SerialDomain, WebGpuPowerPreference, CONFIG_DIRS,
-    CONFIG_FILE_OVERRIDE, CONFIG_OVERRIDES, CONFIG_SKIP,
+    default_true, saved_tab_bar_path, CellWidth, GpuInfo, IntegratedTitleButtonColor,
+    KeyMapPreference, LoadedConfig, MouseEventTriggerMods, RgbaColor, SavedTabBar, SerialDomain,
+    TabBarPosition, WebGpuPowerPreference, CONFIG_DIRS, CONFIG_FILE_OVERRIDE, CONFIG_OVERRIDES,
+    CONFIG_SKIP,
 };
 use anyhow::Context;
 use luahelper::impl_lua_conversion_dynamic;
@@ -263,9 +264,9 @@ pub struct Config {
     #[dynamic(default)]
     pub set_environment_variables: HashMap<String, String>,
 
-    /// Controls how the Tab key behaves in zsh inside Kaku sessions.
-    /// The environment variables `KAKU_SMART_TAB_DISABLE` and
-    /// `KAKU_TAB_ACCEPT_SUGGEST_FIRST` are set automatically based on this.
+    /// Controls how the Tab key behaves in zsh inside Tanku sessions.
+    /// The environment variables `TANKU_SMART_TAB_DISABLE` and
+    /// `TANKU_TAB_ACCEPT_SUGGEST_FIRST` are set automatically based on this.
     #[dynamic(default)]
     pub smart_tab_mode: SmartTabMode,
 
@@ -293,7 +294,7 @@ pub struct Config {
     #[dynamic(default = "default_hyperlink_rules")]
     pub hyperlink_rules: Vec<hyperlink::Rule>,
 
-    /// Optional command used to open local file links. Kaku appends the
+    /// Optional command used to open local file links. Tanku appends the
     /// resolved path and, when present, its line and column.
     pub file_link_editor: Option<String>,
 
@@ -380,7 +381,7 @@ pub struct Config {
     pub webgpu_preferred_adapter: Option<GpuInfo>,
 
     /// Deprecated and ignored: WSL domains only exist on Windows. Kept so a
-    /// `kaku.lua` shared with a Windows WezTerm setup still loads, with a
+    /// `tanku.lua` shared with a Windows WezTerm setup still loads, with a
     /// warning instead of a hard error.
     #[dynamic(default, deprecated = "WSL domains only exist on Windows")]
     pub wsl_domains: Option<wezterm_dynamic::Value>,
@@ -483,7 +484,7 @@ pub struct Config {
     #[dynamic(default)]
     pub disable_default_mouse_bindings: bool,
     /// When false, completing a mouse text selection will not copy text
-    /// to the clipboard. Kaku may show a one-time in-window hint so the
+    /// to the clipboard. Tanku may show a one-time in-window hint so the
     /// selection behavior is less surprising.
     #[dynamic(default = "default_true")]
     pub copy_on_select: bool,
@@ -500,7 +501,7 @@ pub struct Config {
     #[dynamic(default = "default_macos_forward_mods")]
     pub macos_forward_to_ime_modifier_mask: Modifiers,
 
-    /// Global hotkey to show or hide Kaku on macOS.
+    /// Global hotkey to show or hide Tanku on macOS.
     /// Set this to nil to disable the system-wide hotkey.
     #[dynamic(default = "default_macos_global_hotkey")]
     pub macos_global_hotkey: Option<KeyNoAction>,
@@ -560,6 +561,25 @@ pub struct Config {
     #[dynamic(default)]
     pub tab_bar_at_bottom: bool,
 
+    /// The window edge the tab bar sits on. Unset, `tab_bar_at_bottom`
+    /// decides between Bottom and Top.
+    #[dynamic(default)]
+    pub tab_bar_position: Option<TabBarPosition>,
+
+    /// Rows a top or bottom tab bar may wrap its tabs over, 1 to 3. It never
+    /// uses more rows than there are tabs.
+    #[dynamic(default = "default_one")]
+    pub tab_bar_rows: usize,
+
+    /// Width of a left or right tab bar, in cells: 12 up to half the window.
+    #[dynamic(default = "default_tab_bar_side_width")]
+    pub tab_bar_side_width: usize,
+
+    /// Lines each tab of a left or right tab bar takes, 1 to 3. A long name
+    /// wraps over them.
+    #[dynamic(default = "default_one")]
+    pub tab_bar_side_lines: usize,
+
     /// If true, auto-generated tab titles use only the current folder name
     /// instead of the default parent/current path pair.
     #[dynamic(default)]
@@ -606,6 +626,12 @@ pub struct Config {
     #[dynamic(default = "default_tab_max_width")]
     pub tab_max_width: usize,
 
+    /// When true, the retro tab bar stretches tabs so they share the
+    /// whole bar width equally, ignoring `tab_max_width`. The fancy tab
+    /// bar is unaffected. Defaults to true.
+    #[dynamic(default = "default_true")]
+    pub tab_bar_fill_width: bool,
+
     /// If true, hide the tab bar if the window only has a single tab.
     #[dynamic(default)]
     pub hide_tab_bar_if_only_one_tab: bool,
@@ -614,7 +640,7 @@ pub struct Config {
     pub enable_scroll_bar: bool,
 
     /// When true, mouse wheel events in alternate-screen apps such as nano
-    /// and vim are sent to the app instead of scrolling Kaku's primary
+    /// and vim are sent to the app instead of scrolling Tanku's primary
     /// scrollback peek.
     #[dynamic(default)]
     pub alternate_screen_wheel_scrolls_terminal: bool,
@@ -627,19 +653,19 @@ pub struct Config {
     ///   so it follows the cursor across screens.
     /// - `ScrollOnly`: scroll the scrollback but leave the selection range
     ///   unchanged.
-    /// - `Ignore`: drop the wheel event entirely. Restores the legacy Kaku
+    /// - `Ignore`: drop the wheel event entirely. Restores the legacy Tanku
     ///   behavior from v0.10 and earlier, which kept the selection stable but
     ///   blocked cross-screen text selection.
     #[dynamic(default)]
     pub selection_wheel_scroll_behavior: SelectionWheelScrollBehavior,
 
-    /// Deprecated and ignored. The i18n support was removed and Kaku's
+    /// Deprecated and ignored. The i18n support was removed and Tanku's
     /// built-in UI is English-only. Kept as a deprecated field (rather than
-    /// dropped) so that `kaku.lua` files carrying `config.language` from
+    /// dropped) so that `tanku.lua` files carrying `config.language` from
     /// V0.11.0 still load on upgrade with a warning instead of a hard error.
     #[dynamic(
         default,
-        deprecated = "the language option was removed; Kaku's built-in UI is English-only"
+        deprecated = "the language option was removed; Tanku's built-in UI is English-only"
     )]
     pub language: String,
 
@@ -709,6 +735,11 @@ pub struct Config {
     /// Only works on MacOS
     #[dynamic(default)]
     pub macos_window_background_blur: i64,
+
+    /// The width in points of the grey line around the window, 0 to turn it
+    /// off. It keeps the edges of overlapping dark windows visible.
+    #[dynamic(default = "default_window_border_width")]
+    pub window_border_width: f64,
 
     /// Only works on KDE Wayland
     #[dynamic(default)]
@@ -1069,7 +1100,7 @@ pub struct Config {
     #[dynamic(default = "default_ulimit_nproc")]
     pub ulimit_nproc: u64,
 
-    /// Configuration for the Kaku Remote iOS bridge.
+    /// Configuration for the Tanku Remote iOS bridge.
     /// When enabled, a WebSocket server is started so the iOS app can
     /// view and control panes over the local network.
     #[dynamic(default)]
@@ -1222,6 +1253,31 @@ impl Config {
         overrides: &wezterm_dynamic::Value,
         hotkey: bool,
     ) -> LoadedConfig {
+        let mut loaded = Self::load_file_with_window_overrides(overrides, hotkey);
+        if let Ok(config) = &mut loaded.config {
+            let mut saved = if CONFIG_SKIP.load(Ordering::Relaxed) {
+                SavedTabBar::default()
+            } else {
+                SavedTabBar::load_from(&saved_tab_bar_path())
+            };
+            // A bar position set for the hotkey window alone stays its own.
+            if hotkey
+                && config
+                    .macos_global_hotkey_appearance
+                    .tab_bar_at_bottom
+                    .is_some()
+            {
+                saved.position = None;
+            }
+            config.resolve_tab_bar(&saved);
+        }
+        loaded
+    }
+
+    fn load_file_with_window_overrides(
+        overrides: &wezterm_dynamic::Value,
+        hotkey: bool,
+    ) -> LoadedConfig {
         // Note that the directories crate has methods for locating project
         // specific config directories, but only returns one of them, not
         // multiple.  In addition, it spawns a lot of subprocesses,
@@ -1229,14 +1285,14 @@ impl Config {
 
         let mut paths = vec![];
         for dir in CONFIG_DIRS.iter() {
-            paths.push(PathPossibility::optional(dir.join("kaku.lua")))
+            paths.push(PathPossibility::optional(dir.join("tanku.lua")))
         }
 
         if cfg!(target_os = "macos") {
             if let Ok(exe_name) = std::env::current_exe() {
                 if let Some(contents_dir) = exe_name.parent().and_then(|p| p.parent()) {
                     paths.push(PathPossibility::optional(
-                        contents_dir.join("Resources").join("kaku.lua"),
+                        contents_dir.join("Resources").join("tanku.lua"),
                     ));
                 }
             }
@@ -1266,11 +1322,11 @@ impl Config {
             }
         }
 
-        // We didn't find (or were asked to skip) a kaku.lua file, so
+        // We didn't find (or were asked to skip) a tanku.lua file, so
         // update the environment to make it simpler to understand this
         // state.
-        std::env::remove_var("KAKU_CONFIG_FILE");
-        std::env::remove_var("KAKU_CONFIG_DIR");
+        std::env::remove_var("TANKU_CONFIG_FILE");
+        std::env::remove_var("TANKU_CONFIG_DIR");
 
         let default = if hotkey {
             Self::try_default_hotkey(overrides)
@@ -1319,9 +1375,9 @@ impl Config {
     }
 
     /// Runtime signature embedded in every cache entry.
-    /// Changing the Kaku version automatically invalidates all cached bytecode,
+    /// Changing the Tanku version automatically invalidates all cached bytecode,
     /// preventing cross-version mismatches.
-    const CACHE_SIGNATURE: &'static str = concat!("kaku/", env!("CARGO_PKG_VERSION"), "/lua54");
+    const CACHE_SIGNATURE: &'static str = concat!("tanku/", env!("CARGO_PKG_VERSION"), "/lua54");
 
     /// Magic header for the bytecode cache file format.
     const CACHE_MAGIC: &'static [u8; 4] = b"KLBC";
@@ -1430,7 +1486,7 @@ impl Config {
     }
 
     /// `config.color_scheme = 'Auto'` written by hand, as the comment in a
-    /// generated kaku.lua suggests, follows the macOS appearance the same way
+    /// generated tanku.lua suggests, follows the macOS appearance the same way
     /// as the expression Settings writes for Auto. Without this the name
     /// reached the scheme lookup as is, which found nothing and fell back to
     /// the plain default colors. A user scheme actually named "Auto" wins.
@@ -1483,7 +1539,7 @@ impl Config {
 
         let mut s = String::new();
         file.read_to_string(&mut s)?;
-        let trace = std::env::var_os("KAKU_STARTUP_TRACE").is_some();
+        let trace = std::env::var_os("TANKU_STARTUP_TRACE").is_some();
         let t0 = std::time::Instant::now();
         let lua = make_lua_context(p)?;
         if trace {
@@ -1517,7 +1573,7 @@ impl Config {
                         anyhow::anyhow!(
                             "Config error: You may have forgotten to define the config variable.\n\
                              \n\
-                             In kaku.lua, you need to create the config table first:\n\
+                             In tanku.lua, you need to create the config table first:\n\
                              \n\
                              local wezterm = require 'wezterm'\n\
                              local config = {{}}  -- or wezterm.config_builder()\n\
@@ -1596,9 +1652,9 @@ impl Config {
                 }
                 cfg.check_consistency()?;
 
-                std::env::set_var("KAKU_CONFIG_FILE", p);
+                std::env::set_var("TANKU_CONFIG_FILE", p);
                 if let Some(dir) = p.parent() {
-                    std::env::set_var("KAKU_CONFIG_DIR", dir);
+                    std::env::set_var("TANKU_CONFIG_DIR", dir);
                 }
                 Ok(cfg)
             });
@@ -1681,6 +1737,18 @@ impl Config {
             unreachable!("typed appearance is an object")
         };
         fields.retain(|_, value| !matches!(value, wezterm_dynamic::Value::Null));
+        // The layer predates `tab_bar_position`, which would otherwise win.
+        if let Some(at_bottom) = appearance.tab_bar_at_bottom {
+            let position = if at_bottom {
+                TabBarPosition::Bottom
+            } else {
+                TabBarPosition::Top
+            };
+            fields.insert(
+                wezterm_dynamic::Value::String("tab_bar_position".into()),
+                position.to_dynamic(),
+            );
+        }
 
         if let Some(colors) = &appearance.colors {
             let base = luahelper::lua_value_to_dynamic(get.call((config.clone(), "colors"))?)?;
@@ -1801,7 +1869,9 @@ impl Config {
     }
 
     pub fn default_config() -> Self {
-        Self::default().compute_extra_defaults(None)
+        let mut config = Self::default().compute_extra_defaults(None);
+        config.resolve_tab_bar(&SavedTabBar::default());
+        config
     }
 
     pub fn key_bindings(&self) -> KeyTables {
@@ -2166,8 +2236,8 @@ impl Config {
 
         if !smart_tab_env_is_explicit(cmd) {
             match self.smart_tab_mode {
-                SmartTabMode::Off => cmd.env(KAKU_SMART_TAB_DISABLE, "1"),
-                SmartTabMode::SuggestionFirst => cmd.env(KAKU_TAB_ACCEPT_SUGGEST_FIRST, "1"),
+                SmartTabMode::Off => cmd.env(TANKU_SMART_TAB_DISABLE, "1"),
+                SmartTabMode::SuggestionFirst => cmd.env(TANKU_TAB_ACCEPT_SUGGEST_FIRST, "1"),
                 SmartTabMode::CompletionFirst => {}
             }
         }
@@ -2187,11 +2257,11 @@ impl Config {
         cmd.env("COLORTERM", "truecolor");
         // TERM_PROGRAM and TERM_PROGRAM_VERSION are an emerging
         // de-facto standard for identifying the terminal.
-        cmd.env("TERM_PROGRAM", "Kaku");
+        cmd.env("TERM_PROGRAM", "Tanku");
         cmd.env("TERM_PROGRAM_VERSION", crate::wezterm_version());
         // Sync East Asian Ambiguous width with go-runewidth (used by bubbletea/lipgloss
         // Go TUI programs). Without this, go-runewidth auto-detects CJK locale and treats
-        // ambiguous-width chars as wide=2, while Kaku defaults to narrow=1, causing
+        // ambiguous-width chars as wide=2, while Tanku defaults to narrow=1, causing
         // character misalignment and missing text in Go TUI apps.
         cmd.env(
             "RUNEWIDTH_EASTASIAN",
@@ -2385,7 +2455,7 @@ pub fn default_hyperlink_rules() -> Vec<hyperlink::Rule> {
         // Emails and scheme'd URLs are longer matches and keep priority.
         // The allowlist deliberately excludes TLDs that collide with common
         // file suffixes (sh, md, rs, py, js, go, cc, so, in, pl, pm, ml, tf,
-        // zip, mov, app) so deploy.sh or dist/Kaku.app never become web
+        // zip, mov, app) so deploy.sh or dist/Tanku.app never become web
         // links; .app in particular is wall-to-wall macOS bundle names in a
         // terminal. Lookarounds are ASCII-only so domains adjacent to CJK
         // text stay clickable, and a sentence-final dot stays out of the
@@ -2461,7 +2531,7 @@ mod tests {
     ) -> super::Config {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let path = std::env::temp_dir().join(format!(
-            "kaku-hotkey-config-{}-{}.lua",
+            "tanku-hotkey-config-{}-{}.lua",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -2860,7 +2930,7 @@ mod tests {
     #[test]
     fn bundled_tool_launchers_type_only_into_shells() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let bundled = root.join("assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let bundled = root.join("assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let script = std::fs::read_to_string(root.join("scripts/test_yazi_launcher.lua"))
             .expect("read the launcher test script");
         let lua = mlua::Lua::new();
@@ -2879,14 +2949,14 @@ mod tests {
         // Double-click stops at these characters. A path such as
         // ~/my-project/src_v2/app.rs must select in one go, as in iTerm2,
         // Ghostty, kitty and WezTerm (#635).
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let line = source
             .lines()
             .find(|l| {
                 l.trim_start()
                     .starts_with("config.selection_word_boundary =")
             })
-            .expect("bundled kaku.lua sets selection_word_boundary");
+            .expect("bundled tanku.lua sets selection_word_boundary");
         let lua = mlua::Lua::new();
         lua.load("config = {}").exec().unwrap();
         lua.load(line).exec().unwrap();
@@ -2906,7 +2976,7 @@ mod tests {
 
     #[test]
     fn bundled_lua_with_hotkey_follow_mouse_compiles() {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         mlua::Lua::new()
             .load(source)
             .into_function()
@@ -2915,7 +2985,7 @@ mod tests {
 
     #[test]
     fn bundled_resize_hook_preserves_hotkey_overrides_and_ordinary_cleanup() {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let start = source.find("local resize_state_by_window =").unwrap();
         let end = start
             + source[start..]
@@ -2987,7 +3057,7 @@ mod tests {
 
     #[test]
     fn bundled_reload_hook_preserves_hotkey_and_updates_ordinary_theme() {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let start = source.find("wezterm.on('window-config-reloaded',").unwrap();
         let end = start
             + source[start..]
@@ -3006,7 +3076,7 @@ mod tests {
             local window_has_managed_window_frame_override = {{}}
             local user_has_custom_font, user_has_custom_font_rules = false, false
             local user_has_custom_window_frame = false
-            local function resolve_kaku_color_scheme(scheme) return scheme end
+            local function resolve_tanku_color_scheme(scheme) return scheme end
             local function sync_claude_code_theme() syncs = syncs + 1 end
             local function build_font_config(light) return {{ light = light }}, {{ light }} end
             local function window_frame_matches_theme(frame, scheme)
@@ -3267,8 +3337,8 @@ mod tests {
             "file:///private/tmp/a/m-three.png"
         );
         assert_eq!(
-            file_uri("路径：~/www/kaku/README.md"),
-            "file://~/www/kaku/README.md"
+            file_uri("路径：~/www/tanku/README.md"),
+            "file://~/www/tanku/README.md"
         );
         assert_eq!(
             file_uri("（/private/tmp/a.png）"),
@@ -3448,8 +3518,8 @@ mod tests {
             "building main.rs",
             "loaded libfoo.so",
             "regenerated Makefile.in",
-            "open dist/Kaku.app",
-            "plain Kaku.app name",
+            "open dist/Tanku.app",
+            "plain Tanku.app name",
             // Method calls and namespace identifiers, not domains.
             "tensor model.to(device) done",
             "print df.info() output",
@@ -3480,7 +3550,7 @@ mod tests {
     #[test]
     fn deprecated_language_field_still_loads() {
         // V0.11.0 shipped `config.language`; the i18n revert (b4d779a) removed
-        // the field. It must remain a tolerated deprecated field so a kaku.lua
+        // the field. It must remain a tolerated deprecated field so a tanku.lua
         // carrying `config.language` still loads on upgrade with a warning
         // instead of failing config validation with a hard error.
         use std::collections::BTreeMap;
@@ -3514,7 +3584,7 @@ mod tests {
 
     #[test]
     fn windows_only_keys_still_load() {
-        // Kaku dropped its Windows code; a kaku.lua shared with a Windows
+        // Tanku dropped its Windows code; a tanku.lua shared with a Windows
         // WezTerm setup may still set these, and must load with a warning
         // rather than fail on unknown fields.
         use std::collections::BTreeMap;
@@ -3558,7 +3628,7 @@ mod tests {
 
         let options = FromDynamicOptions::default();
 
-        // snake_case variants (written by kaku config TUI)
+        // snake_case variants (written by tanku config TUI)
         let val = Value::String("completion_first".into());
         assert_eq!(
             super::SmartTabMode::from_dynamic(&val, options).unwrap(),
@@ -3707,8 +3777,8 @@ mod tests {
 
     fn smart_tab_test_command() -> portable_pty::CommandBuilder {
         let mut cmd = portable_pty::CommandBuilder::new_default_prog();
-        cmd.env_remove(super::KAKU_SMART_TAB_DISABLE);
-        cmd.env_remove(super::KAKU_TAB_ACCEPT_SUGGEST_FIRST);
+        cmd.env_remove(super::TANKU_SMART_TAB_DISABLE);
+        cmd.env_remove(super::TANKU_TAB_ACCEPT_SUGGEST_FIRST);
         cmd
     }
 
@@ -3721,14 +3791,14 @@ mod tests {
         config.apply_cmd_defaults(&mut cmd, None, None);
 
         assert_eq!(
-            cmd.get_env("KAKU_SMART_TAB_DISABLE"),
+            cmd.get_env("TANKU_SMART_TAB_DISABLE"),
             Some(std::ffi::OsStr::new("1")),
-            "SmartTabMode::Off must set KAKU_SMART_TAB_DISABLE=1"
+            "SmartTabMode::Off must set TANKU_SMART_TAB_DISABLE=1"
         );
         assert_eq!(
-            cmd.get_env("KAKU_TAB_ACCEPT_SUGGEST_FIRST"),
+            cmd.get_env("TANKU_TAB_ACCEPT_SUGGEST_FIRST"),
             None,
-            "SmartTabMode::Off must not set KAKU_TAB_ACCEPT_SUGGEST_FIRST"
+            "SmartTabMode::Off must not set TANKU_TAB_ACCEPT_SUGGEST_FIRST"
         );
     }
 
@@ -3741,14 +3811,14 @@ mod tests {
         config.apply_cmd_defaults(&mut cmd, None, None);
 
         assert_eq!(
-            cmd.get_env("KAKU_TAB_ACCEPT_SUGGEST_FIRST"),
+            cmd.get_env("TANKU_TAB_ACCEPT_SUGGEST_FIRST"),
             Some(std::ffi::OsStr::new("1")),
-            "SmartTabMode::SuggestionFirst must set KAKU_TAB_ACCEPT_SUGGEST_FIRST=1"
+            "SmartTabMode::SuggestionFirst must set TANKU_TAB_ACCEPT_SUGGEST_FIRST=1"
         );
         assert_eq!(
-            cmd.get_env("KAKU_SMART_TAB_DISABLE"),
+            cmd.get_env("TANKU_SMART_TAB_DISABLE"),
             None,
-            "SmartTabMode::SuggestionFirst must not set KAKU_SMART_TAB_DISABLE"
+            "SmartTabMode::SuggestionFirst must not set TANKU_SMART_TAB_DISABLE"
         );
     }
 
@@ -3761,14 +3831,14 @@ mod tests {
         config.apply_cmd_defaults(&mut cmd, None, None);
 
         assert_eq!(
-            cmd.get_env("KAKU_SMART_TAB_DISABLE"),
+            cmd.get_env("TANKU_SMART_TAB_DISABLE"),
             None,
-            "SmartTabMode::CompletionFirst must not set KAKU_SMART_TAB_DISABLE"
+            "SmartTabMode::CompletionFirst must not set TANKU_SMART_TAB_DISABLE"
         );
         assert_eq!(
-            cmd.get_env("KAKU_TAB_ACCEPT_SUGGEST_FIRST"),
+            cmd.get_env("TANKU_TAB_ACCEPT_SUGGEST_FIRST"),
             None,
-            "SmartTabMode::CompletionFirst must not set KAKU_TAB_ACCEPT_SUGGEST_FIRST"
+            "SmartTabMode::CompletionFirst must not set TANKU_TAB_ACCEPT_SUGGEST_FIRST"
         );
     }
 
@@ -3778,14 +3848,14 @@ mod tests {
         config.smart_tab_mode = super::SmartTabMode::SuggestionFirst;
 
         let mut cmd = smart_tab_test_command();
-        cmd.env(super::KAKU_SMART_TAB_DISABLE, "1");
+        cmd.env(super::TANKU_SMART_TAB_DISABLE, "1");
         config.apply_cmd_defaults(&mut cmd, None, None);
 
         assert_eq!(
-            cmd.get_env(super::KAKU_SMART_TAB_DISABLE),
+            cmd.get_env(super::TANKU_SMART_TAB_DISABLE),
             Some(std::ffi::OsStr::new("1"))
         );
-        assert_eq!(cmd.get_env(super::KAKU_TAB_ACCEPT_SUGGEST_FIRST), None);
+        assert_eq!(cmd.get_env(super::TANKU_TAB_ACCEPT_SUGGEST_FIRST), None);
     }
 
     #[test]
@@ -3794,12 +3864,12 @@ mod tests {
         config.smart_tab_mode = super::SmartTabMode::Off;
 
         let mut cmd = smart_tab_test_command();
-        cmd.env(super::KAKU_TAB_ACCEPT_SUGGEST_FIRST, "1");
+        cmd.env(super::TANKU_TAB_ACCEPT_SUGGEST_FIRST, "1");
         config.apply_cmd_defaults(&mut cmd, None, None);
 
-        assert_eq!(cmd.get_env(super::KAKU_SMART_TAB_DISABLE), None);
+        assert_eq!(cmd.get_env(super::TANKU_SMART_TAB_DISABLE), None);
         assert_eq!(
-            cmd.get_env(super::KAKU_TAB_ACCEPT_SUGGEST_FIRST),
+            cmd.get_env(super::TANKU_TAB_ACCEPT_SUGGEST_FIRST),
             Some(std::ffi::OsStr::new("1"))
         );
     }
@@ -3808,7 +3878,7 @@ mod tests {
     fn colorfgbg_matches_final_resolved_palette() {
         // (background rgb, expected COLORFGBG, stale value pre-seeded via
         // set_environment_variables that the palette must override — mirrors
-        // the bundled kaku.lua line that hard-codes COLORFGBG from the scheme
+        // the bundled tanku.lua line that hard-codes COLORFGBG from the scheme
         // name and may disagree with the final resolved background.)
         let cases = [
             ((232, 240, 232), "0;15", "15;0"),
@@ -3837,7 +3907,7 @@ mod tests {
 }
 
 fn default_term() -> String {
-    // WezTerm sets `wezterm` here, but `kaku` causes SSH issues since its
+    // WezTerm sets `wezterm` here, but `tanku` causes SSH issues since its
     // terminfo doesn't exist on remote servers. So we default to `xterm-256color`.
     "xterm-256color".into()
 }
@@ -3877,26 +3947,26 @@ fn default_font_size() -> f64 {
 
 pub(crate) fn compute_cache_dir() -> anyhow::Result<PathBuf> {
     if let Some(runtime) = dirs_next::cache_dir() {
-        return Ok(runtime.join("kaku"));
+        return Ok(runtime.join("tanku"));
     }
 
-    Ok(crate::HOME_DIR.join(".local/share/kaku"))
+    Ok(crate::HOME_DIR.join(".local/share/tanku"))
 }
 
 pub(crate) fn compute_data_dir() -> anyhow::Result<PathBuf> {
     if let Some(runtime) = dirs_next::data_dir() {
-        return Ok(runtime.join("kaku"));
+        return Ok(runtime.join("tanku"));
     }
 
-    Ok(crate::HOME_DIR.join(".local/share/kaku"))
+    Ok(crate::HOME_DIR.join(".local/share/tanku"))
 }
 
 pub(crate) fn compute_runtime_dir() -> anyhow::Result<PathBuf> {
     if let Some(runtime) = dirs_next::runtime_dir() {
-        return Ok(runtime.join("kaku"));
+        return Ok(runtime.join("tanku"));
     }
 
-    Ok(crate::HOME_DIR.join(".local/share/kaku"))
+    Ok(crate::HOME_DIR.join(".local/share/tanku"))
 }
 
 pub fn pki_dir() -> anyhow::Result<PathBuf> {
@@ -4021,12 +4091,20 @@ fn default_tab_max_width() -> usize {
     16
 }
 
+fn default_window_border_width() -> f64 {
+    2.0
+}
+
+fn default_tab_bar_side_width() -> usize {
+    crate::TAB_BAR_DEFAULT_SIDE_WIDTH
+}
+
 fn default_update_interval() -> u64 {
     10800
 }
 
 fn default_prefer_egl() -> bool {
-    // Kaku no longer bundles ANGLE: the copy inherited from WezTerm was
+    // Tanku no longer bundles ANGLE: the copy inherited from WezTerm was
     // x86_64-only, so Apple Silicon could never load it, and Intel Macs kept
     // EGL opt-in because they aborted inside it. EGL is used only when a
     // libEGL.dylib is found next to the executable, in Frameworks or on
@@ -4207,12 +4285,12 @@ pub enum VerticalWindowContentAlignment {
 pub enum SelectionWheelScrollBehavior {
     /// Scroll the viewport and stretch the selection so its endpoint tracks
     /// the cursor under the new viewport. This is the macOS `NSTextView`
-    /// idiom and the new Kaku default.
+    /// idiom and the new Tanku default.
     #[default]
     Extend,
     /// Scroll the viewport but do not update the selection endpoint.
     ScrollOnly,
-    /// Drop the wheel event. Equivalent to Kaku v0.10 and earlier behavior.
+    /// Drop the wheel event. Equivalent to Tanku v0.10 and earlier behavior.
     Ignore,
 }
 
@@ -4418,15 +4496,15 @@ impl FromDynamic for BoldBrightening {
     }
 }
 
-const KAKU_SMART_TAB_DISABLE: &str = "KAKU_SMART_TAB_DISABLE";
-const KAKU_TAB_ACCEPT_SUGGEST_FIRST: &str = "KAKU_TAB_ACCEPT_SUGGEST_FIRST";
+const TANKU_SMART_TAB_DISABLE: &str = "TANKU_SMART_TAB_DISABLE";
+const TANKU_TAB_ACCEPT_SUGGEST_FIRST: &str = "TANKU_TAB_ACCEPT_SUGGEST_FIRST";
 
 fn smart_tab_env_is_explicit(cmd: &CommandBuilder) -> bool {
-    cmd.get_env(KAKU_SMART_TAB_DISABLE).is_some()
-        || cmd.get_env(KAKU_TAB_ACCEPT_SUGGEST_FIRST).is_some()
+    cmd.get_env(TANKU_SMART_TAB_DISABLE).is_some()
+        || cmd.get_env(TANKU_TAB_ACCEPT_SUGGEST_FIRST).is_some()
 }
 
-/// Controls how the Tab key behaves in zsh inside Kaku sessions.
+/// Controls how the Tab key behaves in zsh inside Tanku sessions.
 #[derive(Debug, ToDynamic, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SmartTabMode {
     /// Tab shows the completion list; use arrow keys to accept autosuggestions.

@@ -82,13 +82,13 @@ impl Default for AudibleBell {
     }
 }
 
-/// How the Dock icon bounces when a bell fires while Kaku is in the background.
+/// How the Dock icon bounces when a bell fires while Tanku is in the background.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromDynamic, ToDynamic)]
 pub enum DockBounce {
     Disabled,
     /// Bounce once.
     Once,
-    /// Keep bouncing until Kaku is brought to the front.
+    /// Keep bouncing until Tanku is brought to the front.
     UntilFocused,
 }
 

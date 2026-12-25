@@ -2,19 +2,19 @@
 
 ## Config File
 
-Kaku creates `~/.config/kaku/kaku.lua` with a commented template on first launch, and `kaku init` or `kaku config` recreate it if it is missing. Open it with `kaku config` or `Cmd + ,`.
+Tanku creates `~/.config/tanku/tanku.lua` with a commented template on first launch, and `tanku init` or `tanku config` recreate it if it is missing. Open it with `tanku config` or `Cmd + ,`.
 
-The file loads the bundled Kaku defaults first, then applies your overrides on top:
+The file loads the bundled Tanku defaults first, then applies your overrides on top:
 
 ```lua
 local wezterm = require 'wezterm'
 
 local function resolve_bundled_config()
   local resource_dir = wezterm.executable_dir:gsub('MacOS/?$', 'Resources')
-  local bundled = resource_dir .. '/kaku.lua'
+  local bundled = resource_dir .. '/tanku.lua'
   local f = io.open(bundled, 'r')
   if f then f:close(); return bundled end
-  return '/Applications/Kaku.app/Contents/Resources/kaku.lua'
+  return '/Applications/Tanku.app/Contents/Resources/tanku.lua'
 end
 
 local config = {}
@@ -46,15 +46,15 @@ config.window_background_opacity = 0.95
 -- config.color_scheme = "Auto"  -- follow macOS appearance
 ```
 
-Keep terminal behavior, appearance, key bindings, launch behavior, and other WezTerm-compatible settings in `kaku.lua`.
+Keep terminal behavior, appearance, key bindings, launch behavior, and other WezTerm-compatible settings in `tanku.lua`.
 
-Manage Kaku Assistant settings with `kaku ai`. That command writes `~/.config/kaku/assistant.toml` for model, base URL, auth, API keys, and tool settings. The Lua/TOML split is intentional: `kaku.lua` stays compatible with WezTerm-style terminal configuration, while `assistant.toml` is managed by the AI setup flow.
+Manage Tanku Assistant settings with `tanku ai`. That command writes `~/.config/tanku/assistant.toml` for model, base URL, auth, API keys, and tool settings. The Lua/TOML split is intentional: `tanku.lua` stays compatible with WezTerm-style terminal configuration, while `assistant.toml` is managed by the AI setup flow.
 
 ## Appearance
 
 **Theme**
 
-New installs start in Kaku Dark, because the generated `kaku.lua` sets `config.color_scheme = "Kaku Dark"`. Installs whose config has no `color_scheme` line keep following macOS appearance, switching between Kaku Dark and Kaku Light automatically. To follow macOS appearance, choose **Auto** in `kaku config` or remove the `config.color_scheme` line. To force one theme:
+New installs start in Kaku Dark, because the generated `tanku.lua` sets `config.color_scheme = "Kaku Dark"`. Installs whose config has no `color_scheme` line keep following macOS appearance, switching between Kaku Dark and Kaku Light automatically. To follow macOS appearance, choose **Auto** in `tanku config` or remove the `config.color_scheme` line. To force one theme:
 
 ```lua
 config.color_scheme = "Kaku Dark"   -- always dark
@@ -65,10 +65,10 @@ config.color_scheme = "Pure White"  -- always light, on a pure white background
 
 **Custom themes**
 
-Kaku reads WezTerm-compatible color scheme files from the `colors` directory next to your config: `~/.config/kaku/colors/*.toml` by default, plus any directory listed in `config.color_scheme_dirs`. Everything `kaku config` needs to list a theme comes from those files, so no registration step is required.
+Tanku reads WezTerm-compatible color scheme files from the `colors` directory next to your config: `~/.config/tanku/colors/*.toml` by default, plus any directory listed in `config.color_scheme_dirs`. Everything `tanku config` needs to list a theme comes from those files, so no registration step is required.
 
 ```toml
-# ~/.config/kaku/colors/example-dark.toml
+# ~/.config/tanku/colors/example-dark.toml
 [colors]
 background = "#101014"
 foreground = "#e6e2d8"
@@ -83,9 +83,9 @@ brights = ["#6b6478", "#ea586c", "#45b787", "#eed045", "#8fb2c9", "#d1c2d3", "#9
 name = "Example Dark"
 ```
 
-The selected value is the scheme's `[metadata].name`, or the file name when that field is absent. Keep the file name equal to `name` so the scheme loads without scanning the whole directory. A scheme your `kaku.lua` defines directly (`config.color_schemes["Name"] = { ... }`) is listed too.
+The selected value is the scheme's `[metadata].name`, or the file name when that field is absent. Keep the file name equal to `name` so the scheme loads without scanning the whole directory. A scheme your `tanku.lua` defines directly (`config.color_schemes["Name"] = { ... }`) is listed too.
 
-After the file is in place, open `kaku config` and pick it from **Theme**; the command writes `config.color_scheme = "Example Dark"` for you. **Auto** still switches only between Kaku Dark and Kaku Light, so a custom theme is a manual choice. With a custom theme, the title bar, the Yazi theme and the Claude Code theme Kaku keeps in sync stay on Kaku Dark colors, even when the theme itself is light.
+After the file is in place, open `tanku config` and pick it from **Theme**; the command writes `config.color_scheme = "Example Dark"` for you. **Auto** still switches only between Kaku Dark and Kaku Light, so a custom theme is a manual choice. With a custom theme, the title bar, the Yazi theme and the Claude Code theme Tanku keeps in sync stay on Kaku Dark colors, even when the theme itself is light.
 
 **Color overrides**
 
@@ -103,13 +103,13 @@ config.foreground_color_overrides = {
 
 **Font**
 
-Kaku defaults to JetBrains Mono with PingFang SC as CJK fallback. Change font:
+Tanku defaults to JetBrains Mono with PingFang SC as CJK fallback. Change font:
 
 ```lua
 config.font = wezterm.font("Fira Code")
 ```
 
-Kaku disables ligatures by default. Re-enable:
+Tanku disables ligatures by default. Re-enable:
 
 ```lua
 config.harfbuzz_features = {}
@@ -117,7 +117,7 @@ config.harfbuzz_features = {}
 
 **Font size**
 
-Kaku auto-selects 15px (low-res) or 17px (high-res) based on your display. Override:
+Tanku auto-selects 15px (low-res) or 17px (high-res) based on your display. Override:
 
 ```lua
 config.font_size = 16
@@ -138,9 +138,17 @@ config.window_background_opacity = 0.92
 config.macos_window_background_blur = 20  -- optional blur (0–100)
 ```
 
+**Window border**
+
+```lua
+config.window_border_width = 2  -- default, in points; 0 turns it off
+```
+
+A grey line around each window, so you can tell overlapping windows apart. It is hidden in full screen and takes no room from the terminal. You can also change it in Settings > Window Border.
+
 **Traffic lights (macOS)**
 
-By default, Kaku embeds the macOS traffic light buttons into the tab bar area using `INTEGRATED_BUTTONS|RESIZE`. To hide the traffic lights while keeping resize edges and tab-bar dragging:
+By default, Tanku embeds the macOS traffic light buttons into the tab bar area using `INTEGRATED_BUTTONS|RESIZE`. To hide the traffic lights while keeping resize edges and tab-bar dragging:
 
 ```lua
 config.window_decorations = "RESIZE"
@@ -150,13 +158,13 @@ config.window_decorations = "RESIZE"
 
 **Agent title**
 
-While Claude Code, Codex, Kimi, pi or Antigravity CLI (`agy`) runs in the active pane, its mark and current topic show at the top right of the window, and at the right end of the remote access page's tab bar. When the agent already shows the same topic on its input box border, only the mark stays. To turn it off, choose Off for Agent Title in `kaku config`, or:
+While Claude Code, Codex, Kimi, pi or Antigravity CLI (`agy`) runs in the active pane, its mark and current topic show at the top right of the window, and at the right end of the remote access page's tab bar. When the agent already shows the same topic on its input box border, only the mark stays. To turn it off, choose Off for Agent Title in `tanku config`, or:
 
 ```lua
 config.show_agent_title = false
 ```
 
-Antigravity CLI reports conversation titles through the `title` field of OSC 7501 program status reports. No custom `title` command is needed. When no title is available, Kaku shows "Antigravity".
+Antigravity CLI reports conversation titles through the `title` field of OSC 7501 program status reports. No custom `title` command is needed. When no title is available, Tanku shows "Antigravity".
 
 **Padding**
 
@@ -184,14 +192,14 @@ config.scrollback_lines = 10000  -- default
 
 **File link editor**
 
-Set an editor command for local file links printed in the terminal. Kaku appends the resolved `path`, or `path:line:column` when the link includes a location. Shell-style quoting is supported for command arguments:
+Set an editor command for local file links printed in the terminal. Tanku appends the resolved `path`, or `path:line:column` when the link includes a location. Shell-style quoting is supported for command arguments:
 
 ```lua
 config.file_link_editor = "zed"
 -- config.file_link_editor = "cursor --goto"
 ```
 
-This setting takes priority over Kaku's automatic VS Code detection. When it is unset, Kaku keeps the existing VS Code and `$VISUAL` / `$EDITOR` fallback behavior. Directory links always open in Finder, whether or not this setting is set.
+This setting takes priority over Tanku's automatic VS Code detection. When it is unset, Tanku keeps the existing VS Code and `$VISUAL` / `$EDITOR` fallback behavior. Directory links always open in Finder, whether or not this setting is set.
 
 **Copy on select**
 
@@ -249,7 +257,21 @@ config.tab_title_show_basename_only = true         -- show "dirname" instead of 
 config.tab_title_show_foreground_process = true    -- show "dirname·codex" while commands run
 config.tab_title_use_pane_title = true             -- show application titles set via OSC 0/2
 config.show_tab_index_in_tab_bar = true            -- number tabs: "1:dirname", "2:dirname"
+config.tab_bar_fill_width = false                  -- stop stretching tabs across the bar
 ```
+
+```lua
+config.tab_bar_position = 'Left'                   -- 'Bottom' (default), 'Top', 'Left' or 'Right'
+config.tab_bar_rows = 2                            -- top or bottom: up to 1, 2 or 3 rows
+config.tab_bar_side_width = 30                     -- left or right: width in cells, 12 to half the window
+config.tab_bar_side_lines = 2                      -- left or right: each tab is 1, 2 or 3 lines high
+```
+
+The same choices are in View > Tab Bar, the right-click menu of the tab bar, the command palette and Settings; drag the inner edge of a side bar to change its width. A choice made there is stored in `tab_bar.json` next to `tanku.lua`, wins over these four keys and applies to every window. "Reset" in the same menu deletes the file. Without `tab_bar_position`, `tab_bar_at_bottom` decides between top and bottom. A side bar always uses the retro style.
+
+Double-click a tab to rename it. Enter, clicking away or switching to another app saves; Esc discards. An empty name restores the automatic title.
+
+`tab_bar_fill_width` (on by default) stretches the tabs of the default (retro) tab bar so they and the new-tab button fill the bar edge to edge, like browser tabs, with any number of tabs. It ignores `tab_max_width` and leaves no room for a right status. The fancy tab bar (`use_fancy_tab_bar = true`) is unaffected.
 
 `show_tab_index_in_tab_bar` (Settings: Tab Numbers) prefixes each tab with its position, so `Cmd + 1` through `Cmd + 8` select the tabs numbered 1 to 8. `Cmd + 9` always selects the last tab, whatever its number.
 
@@ -261,24 +283,24 @@ The trailing cell stays blank until a pane wants your attention, then shows an a
 config.bell_tab_indicator = false
 ```
 
-The Dock icon can count panes with an unread bell, and bounce when a bell fires while Kaku is in the background. Both are off by default:
+The Dock icon can count panes with an unread bell, and bounce when a bell fires while Tanku is in the background. Both are off by default:
 
 ```lua
 config.bell_dock_badge = true          -- panes with an unread bell, on the Dock icon
 config.bell_dock_bounce = 'Once'       -- 'Disabled', 'Once', or 'UntilFocused'
 ```
 
-`'Once'` bounces the icon once for each pane that rings while Kaku is in the background. `'UntilFocused'` keeps it bouncing until you bring Kaku to the front.
+`'Once'` bounces the icon once for each pane that rings while Tanku is in the background. `'UntilFocused'` keeps it bouncing until you bring Tanku to the front.
 
 **Scrollbar**
 
-Disabled by default. Enable via `kaku config` (toggle the scrollbar style option) or in Lua:
+Disabled by default. Enable via `tanku config` (toggle the scrollbar style option) or in Lua:
 
 ```lua
 config.enable_scroll_bar = true
 ```
 
-If you want the mouse wheel to scroll inside alternate-screen apps such as nano and vim, instead of peeking into Kaku's primary scrollback, enable:
+If you want the mouse wheel to scroll inside alternate-screen apps such as nano and vim, instead of peeking into Tanku's primary scrollback, enable:
 
 ```lua
 config.alternate_screen_wheel_scrolls_terminal = true
@@ -313,25 +335,11 @@ config.send_composed_key_when_right_alt_is_pressed = true  -- default: right = C
 
 ## Updates
 
-Kaku checks GitHub for new releases in the background (enabled by default) and quietly downloads a newer version when it finds one. It never installs on its own: it shows a notification, and clicking it asks you to confirm first, since applying an update closes every window and stops running tasks.
-
-Turn off background checks entirely:
-
-```lua
-config.check_for_updates = false
-```
-
-Change how often it checks (default `10800`, i.e. every 3 hours):
-
-```lua
-config.check_for_updates_interval_seconds = 86400  -- once a day
-```
-
-You can always update manually with `kaku update` or from the app menu, regardless of these settings.
+Tanku does not check for or install updates by itself. "Check for Updates" in the app menu opens the [releases page](https://github.com/enf-alan/Tanku/releases), and `tanku update` prints its address.
 
 ## Custom Keybindings
 
-Always **insert** into `config.keys`, never replace it. Replacing erases all Kaku defaults.
+Always **insert** into `config.keys`, never replace it. Replacing erases all Tanku defaults.
 
 ```lua
 -- Navigate pane right
@@ -355,10 +363,10 @@ Full list of available actions: [WezTerm KeyAssignment reference](https://wezfur
 
 **Enterprise proxy headers**
 
-Add custom HTTP headers to Kaku Assistant API requests (for corporate proxies or API gateways):
+Add custom HTTP headers to Tanku Assistant API requests (for corporate proxies or API gateways):
 
 ```toml
-# ~/.config/kaku/assistant.toml
+# ~/.config/tanku/assistant.toml
 custom_headers = ["X-Customer-ID: your-id", "X-Org: your-org"]
 ```
 
@@ -366,7 +374,7 @@ Note: `Authorization` and `Content-Type` are reserved and cannot be overridden.
 
 **Extend Command Palette**
 
-Add a custom command to Command Palette (`Cmd + Shift + P`) via `kaku.lua`:
+Add a custom command to Command Palette (`Cmd + Shift + P`) via `tanku.lua`:
 
 ```lua
 wezterm.on('augment-command-palette', function(window, pane)
@@ -399,7 +407,7 @@ end)
 
 **Full WezTerm Lua API**
 
-Kaku uses WezTerm's configuration system. Any WezTerm config option works in `kaku.lua`. For the complete reference, see:
+Tanku uses WezTerm's configuration system. Any WezTerm config option works in `tanku.lua`. For the complete reference, see:
 
 - [WezTerm config options](https://wezfurlong.org/wezterm/config/)
 - [WezTerm Lua API](https://wezfurlong.org/wezterm/config/lua/)

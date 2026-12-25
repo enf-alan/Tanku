@@ -2,7 +2,7 @@
 """Exercise Show and update confirmation in an isolated macOS app bundle.
 
 Run after make app:
-    python3 scripts/test_fullscreen_show.py dist/Kaku.app
+    python3 scripts/test_fullscreen_show.py dist/Tanku.app
 
 Requires a logged-in macOS desktop. Only the test instance enters fullscreen.
 No update is downloaded or applied; every update overlay is cancelled.
@@ -19,9 +19,9 @@ import unittest
 
 LUA = r"""
 local wezterm = require 'wezterm'
-local mode = os.getenv('KAKU_SHOW_TEST_MODE')
+local mode = os.getenv('TANKU_SHOW_TEST_MODE')
 local function record(message)
-  local file = assert(io.open(os.getenv('KAKU_SHOW_TEST_RESULT'), 'a'))
+  local file = assert(io.open(os.getenv('TANKU_SHOW_TEST_RESULT'), 'a'))
   file:write(message .. '\n')
   file:close()
 end
@@ -67,7 +67,7 @@ wezterm.on('gui-startup', function()
       end)
       local overlay = window:active_pane()
       wait_until('update-prompt', function()
-        return overlay:get_lines_as_text():find('Update Kaku now?', 1, true) ~= nil
+        return overlay:get_lines_as_text():find('Update Tanku now?', 1, true) ~= nil
       end)
       window:perform_action(wezterm.action.SendKey { key = 'Escape' }, overlay)
       wait_until('update-cancelled', function()
@@ -118,18 +118,18 @@ return {
 
 class FullscreenShowTests(unittest.TestCase):
     def run_mode(self, mode):
-        with tempfile.TemporaryDirectory(prefix="kaku-show-", dir="/tmp") as temporary:
+        with tempfile.TemporaryDirectory(prefix="tanku-show-", dir="/tmp") as temporary:
             root = Path(temporary)
             home = root / "home"
             scratch = root / "tmp"
             home.mkdir()
             scratch.mkdir()
-            config = root / "kaku.lua"
+            config = root / "tanku.lua"
             config.write_text(LUA)
             result = root / "result.txt"
             env = {
                 key: value for key, value in os.environ.items()
-                if not key.startswith(("KAKU_", "WEZTERM_", "XDG_"))
+                if not key.startswith(("TANKU_", "WEZTERM_", "XDG_"))
                 and key not in ("SSH_AUTH_SOCK", "SSH_AGENT_PID")
             }
             env.update({
@@ -138,10 +138,10 @@ class FullscreenShowTests(unittest.TestCase):
                 "XDG_CONFIG_HOME": str(home / ".config"),
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_CACHE_HOME": str(home / ".cache"),
-                "KAKU_SHOW_TEST_MODE": mode,
-                "KAKU_SHOW_TEST_RESULT": str(result),
-                "KAKU_UPDATE_PROVIDER": "disabled-for-show-test",
-                "KAKU_UPDATE_TARGET_APP": str(root / "updates-disabled"),
+                "TANKU_SHOW_TEST_MODE": mode,
+                "TANKU_SHOW_TEST_RESULT": str(result),
+                "TANKU_UPDATE_PROVIDER": "disabled-for-show-test",
+                "TANKU_UPDATE_TARGET_APP": str(root / "updates-disabled"),
                 "RUST_BACKTRACE": "1",
             })
             with (root / "stderr.log").open("w+") as output:
@@ -192,7 +192,7 @@ class FullscreenShowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("app", nargs="?", default="dist/Kaku.app")
+    parser.add_argument("app", nargs="?", default="dist/Tanku.app")
     options, remaining = parser.parse_known_args()
     BINARY = Path(options.app).absolute() / "Contents/MacOS/kaku-gui"
     if not BINARY.is_file():

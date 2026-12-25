@@ -22,8 +22,8 @@ EOF
 
 STRICT=0
 FORCE_KILL_EXISTING=0
-BINARY="/Applications/Kaku.app/Contents/MacOS/kaku-gui"
-BASE_CONFIG="/Applications/Kaku.app/Contents/Resources/kaku.lua"
+BINARY="/Applications/Tanku.app/Contents/MacOS/kaku-gui"
+BASE_CONFIG="/Applications/Tanku.app/Contents/Resources/tanku.lua"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -72,11 +72,11 @@ for cmd in vmmap pgrep mktemp awk rg; do
 done
 
 tmp_dir="$(mktemp -d -t kaku-webgpu-fallback.XXXXXX)"
-cfg_file="$tmp_dir/kaku-fallback.lua"
-log_file="$tmp_dir/kaku-fallback.log"
+cfg_file="$tmp_dir/tanku-fallback.lua"
+log_file="$tmp_dir/tanku-fallback.log"
 vmmap_file="$tmp_dir/vmmap.txt"
 summary_file="$tmp_dir/vmmap-summary.txt"
-class_name="fun.tw93.kaku.fallback.$RANDOM.$RANDOM"
+class_name="me.enf.tanku.fallback.$RANDOM.$RANDOM"
 
 cleanup() {
   local exit_code=$?
@@ -107,7 +107,7 @@ if [[ -n "$before_pids" ]]; then
     before_pids=""
   else
     echo "Found existing kaku-gui process(es): $before_pids" >&2
-    echo "Close Kaku first, or rerun with --force-kill-existing." >&2
+    echo "Close Tanku first, or rerun with --force-kill-existing." >&2
     exit 1
   fi
 fi

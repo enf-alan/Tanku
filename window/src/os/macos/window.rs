@@ -79,7 +79,7 @@ const MOVE_PERSIST_DELAY_SECS: f64 = 0.35;
 #[cfg(test)]
 const HOTKEY_SLIDE_DURATION: Duration = Duration::from_millis(200);
 // cocoa 0.25 does not expose these newer AppKit collection-behavior bits.
-// Keep the raw values local so Kaku can opt into native macOS window tiling
+// Keep the raw values local so Tanku can opt into native macOS window tiling
 // without broadening the dependency surface.
 const NS_WINDOW_COLLECTION_BEHAVIOR_FULLSCREEN_ALLOWS_TILING_BITS: NSUInteger = 1 << 11;
 const NS_WINDOW_COLLECTION_BEHAVIOR_FULLSCREEN_DISALLOWS_TILING_BITS: NSUInteger = 1 << 12;
@@ -960,7 +960,7 @@ struct PersistedWindowPosition {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct PersistedState {
     // Never serialize an absent version as `null`. A missing version marks an
-    // incomplete initialization that bundled kaku.lua will retry while
+    // incomplete initialization that bundled tanku.lua will retry while
     // preserving the window fields written here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     config_version: Option<u64>,
@@ -984,7 +984,7 @@ fn config_dir_file(name: &str) -> PathBuf {
     config::CONFIG_DIRS
         .first()
         .cloned()
-        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("kaku"))
+        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("tanku"))
         .join(name)
 }
 
@@ -993,7 +993,7 @@ fn state_file() -> PathBuf {
 }
 
 fn legacy_window_geometry_file() -> PathBuf {
-    config_dir_file(".kaku_window_geometry")
+    config_dir_file(".tanku_window_geometry")
 }
 
 fn window_position(window: *mut Object) -> Option<ScreenPoint> {
@@ -1940,7 +1940,7 @@ impl Window {
             window.setReleasedWhenClosed_(NO);
             // Opt out of AppKit's Windows menu: on macOS 26 a closed window can
             // leave a dangling NSWindowRepresentingMenuItem, and a later
-            // setTitle: PAC-faults in _rebuildWindowsMenu. Kaku has its own
+            // setTitle: PAC-faults in _rebuildWindowsMenu. Tanku has its own
             // tab/window switching, so we don't need the system menu.
             let _: () = msg_send![*window, setExcludedFromWindowsMenu: YES];
             window.setBackgroundColor_(cocoa::appkit::NSColor::clearColor(nil));
@@ -2157,7 +2157,7 @@ impl WindowOps for Window {
     fn show_context_menu(&self, menu: crate::os::macos::menu::Menu, point: ScreenPoint) {
         if self.ns_window().is_some() {
             unsafe {
-                // ScreenPoint uses Kaku's global top-left coordinate space,
+                // ScreenPoint uses Tanku's global top-left coordinate space,
                 // which is normalized against the primary display in
                 // cartesian_to_screen_point. Invert that same transform;
                 // using the secondary display frame here introduces an
@@ -2902,6 +2902,8 @@ impl WindowInner {
                 }
             }
         }
+        let fullscreen = self.is_fullscreen();
+        update_window_border(*self.window, &self.config, fullscreen);
     }
 
     fn update_titlebar_background(&self) {
@@ -3296,7 +3298,7 @@ impl WindowInner {
         }
     }
 
-    /// A nonactivating panel can take keyboard focus without activating Kaku
+    /// A nonactivating panel can take keyboard focus without activating Tanku
     /// or leaving the foreground app's fullscreen Space. Keep the same NSView
     /// (and Metal surface) when installing the terminal's native panel host.
     /// The height the drawer opens at: the user's last drag, else the config.
@@ -3963,6 +3965,91 @@ fn native_macos_fullscreen_collection_behavior(
     behavior
 }
 
+const WINDOW_BORDER_LAYER: &str = "TankuWindowBorder";
+const WINDOW_BORDER_MAX_WIDTH: f64 = 10.0;
+
+/// The border's width in points, or `None` for no border. Full screen has no
+/// neighbors to stand out from and the hotkey drawer sits against the screen.
+fn window_border_width(configured: f64, fullscreen: bool, hotkey_panel: bool) -> Option<f64> {
+    if fullscreen || hotkey_panel || !configured.is_finite() || configured <= 0.0 {
+        return None;
+    }
+    Some(configured.min(WINDOW_BORDER_MAX_WIDTH))
+}
+
+/// Draws the line around the window that `window_border_width` asks for. It is
+/// a layer of the frame view, over the content and the titlebar, so it follows
+/// the rounded corners and takes no room from the terminal.
+fn update_window_border(window: id, config: &ConfigHandle, fullscreen: bool) {
+    let width = window_border_width(
+        config.window_border_width,
+        fullscreen,
+        is_hotkey_panel(window),
+    );
+    unsafe {
+        let content_view: id = msg_send![window, contentView];
+        if content_view.is_null() {
+            return;
+        }
+        let frame_view: id = msg_send![content_view, superview];
+        if frame_view.is_null() {
+            return;
+        }
+        let frame_layer: id = msg_send![frame_view, layer];
+        if frame_layer.is_null() {
+            return;
+        }
+
+        let name = nsstring(WINDOW_BORDER_LAYER);
+        let mut border: id = nil;
+        let sublayers: id = msg_send![frame_layer, sublayers];
+        if !sublayers.is_null() {
+            for i in 0..sublayers.count() {
+                let layer = sublayers.objectAtIndex(i);
+                let layer_name: id = msg_send![layer, name];
+                if !layer_name.is_null() {
+                    let same: BOOL = msg_send![layer_name, isEqualToString: *name];
+                    if same == YES {
+                        border = layer;
+                        break;
+                    }
+                }
+            }
+        }
+        if border.is_null() && width.is_none() {
+            return;
+        }
+
+        // Without this a resize would animate the line after the window edge.
+        let () = msg_send![class!(CATransaction), begin];
+        let () = msg_send![class!(CATransaction), setDisableActions: YES];
+        if border.is_null() {
+            border = msg_send![class!(CALayer), layer];
+            let () = msg_send![border, setName: *name];
+            let () = msg_send![border, setZPosition: 1000.0 as CGFloat];
+            let () = msg_send![frame_layer, addSublayer: border];
+        }
+        let () = msg_send![border, setHidden: if width.is_some() { NO } else { YES }];
+        if let Some(width) = width {
+            let bounds: NSRect = msg_send![frame_layer, bounds];
+            // The compositor rounds the window, also with
+            // MACOS_FORCE_SQUARE_CORNERS. The frame view knows by how much.
+            let has_radius: BOOL = msg_send![frame_view, respondsToSelector: sel!(_cornerRadius)];
+            let radius: CGFloat = if has_radius == YES {
+                msg_send![frame_view, _cornerRadius]
+            } else {
+                10.0
+            };
+            let color = objc2_core_graphics::CGColor::new_srgb(0.55, 0.55, 0.58, 0.6);
+            let () = msg_send![border, setFrame: bounds];
+            let () = msg_send![border, setCornerRadius: radius];
+            let () = msg_send![border, setBorderWidth: width as CGFloat];
+            let () = msg_send![border, setBorderColor: color];
+        }
+        let () = msg_send![class!(CATransaction), commit];
+    }
+}
+
 fn apply_decorations_to_window(
     window: &StrongPtr,
     decorations: WindowDecorations,
@@ -4600,8 +4687,8 @@ fn dead_key_composing_text(
     Ok(Some(composing.text))
 }
 
-const VIEW_CLS_NAME: &str = "KakuWindowView";
-const WINDOW_CLS_NAME: &str = "KakuWindow";
+const VIEW_CLS_NAME: &str = "TankuWindowView";
+const WINDOW_CLS_NAME: &str = "TankuWindow";
 const TITLEBAR_VIEW_NAME: &str = "NSTitlebarContainerView";
 
 #[derive(Debug, Clone, Copy)]
@@ -4881,7 +4968,7 @@ fn should_intercept_special_shortcut(chars: &str, modifiers: Modifiers, virtual_
         // Preserve macOS built-in Cmd+` and Cmd+Shift+` window cycling.
         && virtual_key != kVK_ANSI_Grave;
     // Intercept Cmd+Shift+Space so the system "select previous input source"
-    // shortcut cannot consume it before Kaku's own kaku-ai-chat binding fires.
+    // shortcut cannot consume it before Tanku's own tanku-ai-chat binding fires.
     let command_shift_space =
         modifiers == (Modifiers::SUPER | Modifiers::SHIFT) && virtual_key == kVK_Space;
 
@@ -5357,7 +5444,7 @@ mod tests {
     fn ordinary_input_host_fixture() -> StrongPtr {
         static CLASS: std::sync::OnceLock<&'static Class> = std::sync::OnceLock::new();
         let cls = CLASS.get_or_init(|| {
-            let mut cls = ClassDecl::new("KakuOrdinaryInputFixture", class!(NSObject)).unwrap();
+            let mut cls = ClassDecl::new("TankuOrdinaryInputFixture", class!(NSObject)).unwrap();
             cls.add_ivar::<NSUInteger>("focusStep");
             cls.add_ivar::<NSUInteger>("responderStep");
             cls.add_ivar::<id>("responder");
@@ -5640,7 +5727,7 @@ mod tests {
     fn native_screen_fixture(link: id, top: CGFloat, scale: CGFloat) -> StrongPtr {
         static CLASS: std::sync::OnceLock<&'static Class> = std::sync::OnceLock::new();
         let cls = CLASS.get_or_init(|| {
-            let mut cls = ClassDecl::new("KakuOsParameterFixture", class!(NSObject)).unwrap();
+            let mut cls = ClassDecl::new("TankuOsParameterFixture", class!(NSObject)).unwrap();
             cls.add_ivar::<id>("fixtureLink");
             cls.add_ivar::<CGFloat>("fixtureTop");
             cls.add_ivar::<CGFloat>("fixtureScale");
@@ -7133,6 +7220,26 @@ mod tests {
     }
 
     #[test]
+    fn window_border_width_is_off_in_fullscreen_and_clamped() {
+        assert_eq!(window_border_width(2.0, false, false), Some(2.0));
+        assert_eq!(window_border_width(0.5, false, false), Some(0.5));
+        assert_eq!(window_border_width(500.0, false, false), Some(10.0));
+        for off in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(window_border_width(off, false, false), None);
+        }
+        assert_eq!(window_border_width(2.0, true, false), None);
+        assert_eq!(window_border_width(2.0, false, true), None);
+        // The line has to follow every resize, config reload and full screen change.
+        let source = include_str!("window.rs");
+        for method in [
+            "fn update_window_shadow(&mut self)",
+            "extern \"C\" fn did_resize(",
+        ] {
+            assert!(production_method(source, method).contains("update_window_border("));
+        }
+    }
+
+    #[test]
     fn hotkey_panel_clears_layer_rounding_on_creation_and_config_reload() {
         let source = include_str!("window.rs");
         let update = production_method(source, "fn update_window_shadow(&mut self)");
@@ -7775,7 +7882,7 @@ fn get_window_class() -> &'static Class {
 }
 
 fn get_hotkey_window_class() -> &'static Class {
-    register_window_class("KakuHotkeyPanel", class!(NSPanel), true)
+    register_window_class("TankuHotkeyPanel", class!(NSPanel), true)
 }
 
 fn register_window_class(name: &str, base: &'static Class, panel: bool) -> &'static Class {
@@ -7959,7 +8066,7 @@ impl WindowView {
             let _: () = msg_send![
                 class!(NSObject),
                 cancelPreviousPerformRequestsWithTarget: view
-                selector: sel!(kakuPersistWindowStateAfterMove:)
+                selector: sel!(tankuPersistWindowStateAfterMove:)
                 object: nil
             ];
             let _: () = msg_send![
@@ -8555,7 +8662,7 @@ impl WindowView {
 
     /// Tell accessibility clients to read the focused element again. Input
     /// tools cache it and only refresh on this notification, which AppKit
-    /// does not send when Kaku switches the pane behind the same view.
+    /// does not send when Tanku switches the pane behind the same view.
     fn post_focused_element_changed(view: id) {
         log::trace!("ax: post AXFocusedUIElementChanged");
         unsafe {
@@ -8566,15 +8673,15 @@ impl WindowView {
         }
     }
 
-    extern "C" fn kaku_perform_key_assignment(
+    extern "C" fn tanku_perform_key_assignment(
         this: &mut Object,
         _sel: Sel,
         menu_item: *mut Object,
     ) {
         let menu_item = MenuItem::with_menu_item(menu_item);
-        // Safe because kakuPerformKeyAssignment: is only used with RepresentedItem
+        // Safe because tankuPerformKeyAssignment: is only used with RepresentedItem
         let action = menu_item.get_represented_item();
-        log::debug!("kaku_perform_key_assignment {action:?}",);
+        log::debug!("tanku_perform_key_assignment {action:?}",);
         match action {
             Some(RepresentedItem::KeyAssignment(action)) => {
                 if let Some(this) = Self::get_this(this) {
@@ -8622,7 +8729,7 @@ impl WindowView {
                 // Extract the raw window pointer while holding the borrow, then drop the
                 // borrow *before* calling into AppKit. persist_window_size_and_position
                 // and remember_last_closed_window_position both call Cocoa APIs that can
-                // spin the event loop and re-enter kaku_perform_key_assignment, which
+                // spin the event loop and re-enter tanku_perform_key_assignment, which
                 // would fail with a double-borrow panic if we held the borrow here.
                 let raw_window = this.inner.borrow().window.as_ref().map(|w| w.load());
                 if let Some(window) = raw_window {
@@ -8661,12 +8768,12 @@ impl WindowView {
             let _: () = msg_send![
                 class!(NSObject),
                 cancelPreviousPerformRequestsWithTarget: this as *mut Object
-                selector: sel!(kakuPersistWindowStateAfterMove:)
+                selector: sel!(tankuPersistWindowStateAfterMove:)
                 object: nil
             ];
             let _: () = msg_send![
                 this,
-                performSelector: sel!(kakuPersistWindowStateAfterMove:)
+                performSelector: sel!(tankuPersistWindowStateAfterMove:)
                 withObject: nil
                 afterDelay: MOVE_PERSIST_DELAY_SECS
             ];
@@ -9762,6 +9869,10 @@ impl WindowView {
                         })
                 };
 
+            if let Some(window) = inner.window.as_ref().map(|w| w.load()) {
+                update_window_border(*window, &inner.config, is_full_screen);
+            }
+
             let live_resizing = inner.live_resizing;
             let screen_changed = std::mem::take(&mut inner.screen_changed);
 
@@ -10290,8 +10401,8 @@ impl WindowView {
             );
 
             cls.add_method(
-                sel!(kakuPerformKeyAssignment:),
-                Self::kaku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
+                sel!(tankuPerformKeyAssignment:),
+                Self::tanku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
             );
 
             cls.add_method(
@@ -10406,7 +10517,7 @@ impl WindowView {
                 Self::did_change_screen as extern "C" fn(&mut Object, Sel, id),
             );
             cls.add_method(
-                sel!(kakuPersistWindowStateAfterMove:),
+                sel!(tankuPersistWindowStateAfterMove:),
                 Self::persist_window_state_after_move as extern "C" fn(&mut Object, Sel, id),
             );
 

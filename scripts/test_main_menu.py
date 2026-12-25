@@ -17,13 +17,13 @@ import time
 import unittest
 
 
-BINARY = str(Path(sys.argv.pop(1) if len(sys.argv) > 1 else "dist/Kaku.app/Contents/MacOS/kaku").absolute())
+BINARY = str(Path(sys.argv.pop(1) if len(sys.argv) > 1 else "dist/Tanku.app/Contents/MacOS/tanku").absolute())
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 class Menu:
     def __init__(self, cols, rows):
-        self.home = tempfile.TemporaryDirectory(prefix="kaku-menu-test-")
+        self.home = tempfile.TemporaryDirectory(prefix="tanku-menu-test-")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))

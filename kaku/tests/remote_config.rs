@@ -18,12 +18,12 @@ fn command(home: &Path) -> Command {
         .env("XDG_DATA_HOME", home.join(".local/share"))
         .env("XDG_CACHE_HOME", home.join(".cache"))
         .env("XDG_RUNTIME_DIR", home.join("run"))
-        .env_remove("KAKU_CONFIG_FILE");
+        .env_remove("TANKU_CONFIG_FILE");
     command
 }
 
 fn default_config(home: &Path) -> PathBuf {
-    let path = home.join(".config/kaku/kaku.lua");
+    let path = home.join(".config/tanku/tanku.lua");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, ORIGINAL).unwrap();
     path
@@ -39,10 +39,10 @@ fn remote_off_updates_only_the_loaded_config() {
         fs::write(&selected, ORIGINAL).unwrap();
         fs::write(&inherited, ORIGINAL).unwrap();
 
-        // KAKU_CONFIG_FILE reports the loaded config. An inherited value
+        // TANKU_CONFIG_FILE reports the loaded config. An inherited value
         // must not override either the default or an explicit CLI path.
         let mut cli = command(home.path());
-        cli.env("KAKU_CONFIG_FILE", &inherited);
+        cli.env("TANKU_CONFIG_FILE", &inherited);
         if explicit {
             cli.arg("--config-file").arg(&selected);
         }
@@ -141,13 +141,13 @@ fn remote_errors_reach_the_terminal() {
     let home = tempfile::tempdir().unwrap();
     default_config(home.path());
 
-    // Remote access is on in the config, but no Kaku has written its state.
+    // Remote access is on in the config, but no Tanku has written its state.
     let output = command(home.path()).arg("remote").output().unwrap();
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("Kaku is not serving it right now"),
-        "kaku remote failed silently: {:?}",
+        stderr.contains("Tanku is not serving it right now"),
+        "tanku remote failed silently: {:?}",
         output
     );
 

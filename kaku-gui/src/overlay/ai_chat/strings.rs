@@ -19,13 +19,13 @@ pub(crate) fn header_assistant() -> String {
 }
 
 /// Title shown by the system notification when an approval is required
-/// and the Kaku window is unfocused.
+/// and the Tanku window is unfocused.
 pub(crate) fn approval_notification_title() -> String {
-    "Kaku AI Needs Confirmation".to_string()
+    "Tanku AI Needs Confirmation".to_string()
 }
 
 /// Title shown by the system notification when a chat task finishes
-/// while the Kaku window is unfocused.
+/// while the Tanku window is unfocused.
 pub(crate) fn task_complete_notification_title() -> String {
-    "Kaku AI Task Complete".to_string()
+    "Tanku AI Task Complete".to_string()
 }

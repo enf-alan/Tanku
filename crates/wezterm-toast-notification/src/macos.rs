@@ -18,9 +18,9 @@ use std::ptr::NonNull;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Once;
 
-/// Opens System Settings > Notifications > Kaku.
+/// Opens System Settings > Notifications > Tanku.
 pub const NOTIFICATION_SETTINGS_URL: &str =
-    "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=fun.tw93.kaku";
+    "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=me.enf.tanku";
 
 const BLOCKED_NONE: u8 = 0;
 const BLOCKED_PENDING: u8 = 1;
@@ -54,7 +54,7 @@ fn take_blocked(state: &AtomicU8) -> bool {
 }
 
 /// True once per launch, after a notification was dropped because
-/// notifications are turned off for Kaku in System Settings.
+/// notifications are turned off for Tanku in System Settings.
 pub fn take_blocked_notice() -> bool {
     take_blocked(&BLOCKED_NOTICE)
 }
@@ -67,7 +67,7 @@ fn note_if_blocked(center: &UNUserNotificationCenter) {
                 && mark_blocked(&BLOCKED_NOTICE)
             {
                 log::warn!(
-                    "notification dropped: notifications are turned off for Kaku in \
+                    "notification dropped: notifications are turned off for Tanku in \
                      System Settings > Notifications"
                 );
             }
@@ -157,8 +157,8 @@ define_class!(
                 if let Some(url) = url {
                     if let Ok(url_str) = url.downcast::<NSString>() {
                         let url_string = url_str.to_string();
-                        if url_string == "kaku://update" {
-                            spawn_kaku_update();
+                        if url_string == "tanku://update" {
+                            spawn_tanku_update();
                         } else {
                             wezterm_open_url::open_url(&url_string);
                         }
@@ -339,7 +339,7 @@ const SHOW_URL_ACTION_IDENTIFIER: &str = "SHOW_URL";
 
 /// The notification category opts into CustomDismissAction, so a dismissal is
 /// delivered to the delegate too; only a tap or the Show action may act on
-/// the url (e.g. start the in-app update for `kaku://update`).
+/// the url (e.g. start the in-app update for `tanku://update`).
 fn action_opens_url(action: &str) -> bool {
     action == DEFAULT_ACTION_IDENTIFIER || action == SHOW_URL_ACTION_IDENTIFIER
 }
@@ -348,38 +348,38 @@ fn parse_pane_id(value: &str) -> Option<usize> {
     value.trim().parse().ok()
 }
 
-fn spawn_kaku_update() {
+fn spawn_tanku_update() {
     if crate::invoke_update_callback() {
-        log::info!("spawn_kaku_update: handled via registered callback");
+        log::info!("spawn_tanku_update: handled via registered callback");
         return;
     }
 
     // Fallback: spawn a new window if no callback is registered
-    log::info!("spawn_kaku_update: no callback registered, falling back to direct spawn");
+    log::info!("spawn_tanku_update: no callback registered, falling back to direct spawn");
     std::thread::spawn(|| {
         let kaku_gui = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(|p| p.join("kaku-gui")))
             .filter(|p| p.exists())
             .unwrap_or_else(|| {
-                std::path::PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku-gui")
+                std::path::PathBuf::from("/Applications/Tanku.app/Contents/MacOS/kaku-gui")
             });
 
-        let kaku_cli = kaku_gui
+        let tanku_cli = kaku_gui
             .parent()
-            .map(|p| p.join("kaku"))
+            .map(|p| p.join("tanku"))
             .filter(|p| p.exists())
             .unwrap_or_else(|| {
-                std::path::PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku")
+                std::path::PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku")
             });
 
         let result = std::process::Command::new(&kaku_gui)
-            .args(["start", "--", kaku_cli.to_str().unwrap_or("kaku"), "update"])
+            .args(["start", "--", tanku_cli.to_str().unwrap_or("tanku"), "update"])
             .spawn();
 
         match result {
-            Ok(_) => log::info!("spawn_kaku_update: process spawned successfully"),
-            Err(e) => log::error!("spawn_kaku_update: failed to spawn: {}", e),
+            Ok(_) => log::info!("spawn_tanku_update: process spawned successfully"),
+            Err(e) => log::error!("spawn_tanku_update: failed to spawn: {}", e),
         }
     });
 }

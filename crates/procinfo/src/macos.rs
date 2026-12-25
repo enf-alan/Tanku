@@ -96,7 +96,7 @@ impl LocalProcessInfo {
 
         unsafe { buffer.set_len(x as usize) };
         let path: PathBuf = OsString::from_vec(buffer).into();
-        Some(kaku_multicall_path(pid, path))
+        Some(tanku_multicall_path(pid, path))
     }
 
     pub fn with_root_pid(pid: u32) -> Option<Self> {
@@ -241,15 +241,15 @@ fn exe_and_args_for_pid_sysctl(pid: libc::pid_t) -> Option<(PathBuf, Vec<String>
     parse_exe_and_argv_sysctl(buf)
 }
 
-/// Kaku's bundle ships one binary: `Contents/MacOS/kaku` and
+/// Tanku's bundle ships one binary: `Contents/MacOS/tanku` and
 /// `Contents/MacOS/k` are symlinks to `kaku-gui`, which runs the CLI or the
 /// chat CLI by the name it was started under (`multicall_entry` in
 /// `kaku-gui/src/main.rs`, whose rule this mirrors). proc_pidpath reports the
-/// resolved file, so without this a running `kaku config` would show up as
+/// resolved file, so without this a running `tanku config` would show up as
 /// `kaku-gui` to every foreground-process consumer (#583's opaque TUI
 /// background, title fallbacks, Lua). Only that one binary is mapped; other
 /// programs keep their resolved paths.
-fn kaku_multicall_path(pid: u32, resolved: PathBuf) -> PathBuf {
+fn tanku_multicall_path(pid: u32, resolved: PathBuf) -> PathBuf {
     if resolved.file_name() != Some(OsStr::new("kaku-gui")) {
         return resolved;
     }
@@ -276,7 +276,7 @@ fn multicall_name(argv0: &str) -> Option<&'static str> {
     } else if name.eq_ignore_ascii_case("k") {
         Some("k")
     } else {
-        Some("kaku")
+        Some("tanku")
     }
 }
 
@@ -334,31 +334,31 @@ mod tests {
     #[test]
     fn multicall_name_matches_the_bundle_dispatch() {
         assert_eq!(
-            multicall_name("/Applications/Kaku.app/Contents/MacOS/kaku-gui"),
+            multicall_name("/Applications/Tanku.app/Contents/MacOS/kaku-gui"),
             None
         );
-        assert_eq!(multicall_name("/opt/homebrew/bin/kaku"), Some("kaku"));
-        assert_eq!(multicall_name("Kaku"), Some("kaku"));
+        assert_eq!(multicall_name("/opt/homebrew/bin/tanku"), Some("tanku"));
+        assert_eq!(multicall_name("Tanku"), Some("tanku"));
         assert_eq!(
-            multicall_name("/Applications/Kaku.app/Contents/MacOS/k"),
+            multicall_name("/Applications/Tanku.app/Contents/MacOS/k"),
             Some("k")
         );
-        assert_eq!(multicall_name("/usr/local/bin/wezterm"), Some("kaku"));
-        assert_eq!(multicall_name(""), Some("kaku"));
+        assert_eq!(multicall_name("/usr/local/bin/wezterm"), Some("tanku"));
+        assert_eq!(multicall_name(""), Some("tanku"));
     }
 
     #[test]
     fn executable_path_reports_the_bundle_name_a_kaku_gui_process_started_as() {
-        // A stand-in bundle: any binary named kaku-gui, linked as kaku and k
+        // A stand-in bundle: any binary named kaku-gui, linked as tanku and k
         // the way build.sh links them.
         let dir = tempfile::tempdir().unwrap();
         let gui = dir.path().join("kaku-gui");
         std::fs::copy("/bin/sleep", &gui).unwrap();
-        for name in ["kaku", "k"] {
+        for name in ["tanku", "k"] {
             std::os::unix::fs::symlink("kaku-gui", dir.path().join(name)).unwrap();
         }
         let resolved = std::fs::canonicalize(&gui).unwrap();
-        for (started_as, expected) in [("kaku", "kaku"), ("k", "k"), ("kaku-gui", "kaku-gui")] {
+        for (started_as, expected) in [("tanku", "tanku"), ("k", "k"), ("kaku-gui", "kaku-gui")] {
             let mut child = std::process::Command::new(dir.path().join(started_as))
                 .arg("5")
                 .spawn()

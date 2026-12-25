@@ -1,4 +1,4 @@
-//! Interactive TUI for `kaku ai`.
+//! Interactive TUI for `tanku ai`.
 
 use crate::assistant_config;
 use crate::utils::{is_jsonc_path, open_path_in_editor, parse_json_or_jsonc, write_atomic};
@@ -32,7 +32,7 @@ use providers::*;
 const FOLLOW_CODEX_MODEL: &str = "Follow Codex";
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Tool {
-    KakuAssistant,
+    TankuAssistant,
     ClaudeCode,
     Codex,
     Kimi,
@@ -46,7 +46,7 @@ pub(crate) enum Tool {
 impl Tool {
     fn label(&self) -> &'static str {
         match self {
-            Tool::KakuAssistant => "Kaku Assistant",
+            Tool::TankuAssistant => "Tanku Assistant",
             Tool::ClaudeCode => "Claude Code",
             Tool::Codex => "Codex",
             Tool::Kimi => "Kimi Code",
@@ -61,10 +61,10 @@ impl Tool {
     fn config_path(&self) -> PathBuf {
         let home = config::HOME_DIR.clone();
         match self {
-            Tool::KakuAssistant => assistant_config::assistant_toml_path().unwrap_or_else(|_| {
+            Tool::TankuAssistant => assistant_config::assistant_toml_path().unwrap_or_else(|_| {
                 config::HOME_DIR
                     .join(".config")
-                    .join("kaku")
+                    .join("tanku")
                     .join("assistant.toml")
             }),
             Tool::ClaudeCode => home.join(".claude").join("settings.json"),
@@ -95,7 +95,7 @@ impl Tool {
 }
 
 const ALL_TOOLS: [Tool; 9] = [
-    Tool::KakuAssistant,
+    Tool::TankuAssistant,
     Tool::ClaudeCode,
     Tool::Codex,
     Tool::Kimi,
@@ -192,7 +192,7 @@ impl ToolState {
     }
 
     fn load_with_usage(tool: Tool, eager_remote_usage: bool) -> Self {
-        let path = if tool == Tool::KakuAssistant {
+        let path = if tool == Tool::TankuAssistant {
             match assistant_config::ensure_assistant_toml_exists() {
                 Ok(path) => path,
                 Err(err) => {
@@ -232,7 +232,7 @@ impl ToolState {
             };
         }
 
-        if tool != Tool::KakuAssistant && !path.exists() && !extra_exists {
+        if tool != Tool::TankuAssistant && !path.exists() && !extra_exists {
             return ToolState {
                 tool,
                 installed: false,
@@ -261,7 +261,7 @@ impl ToolState {
         };
 
         let (fields, usage_summary) = match tool {
-            Tool::KakuAssistant => (extract_kaku_assistant_fields(&raw), None),
+            Tool::TankuAssistant => (extract_tanku_assistant_fields(&raw), None),
             Tool::ClaudeCode => {
                 let parsed = parse_json_or_jsonc_with_debug(&raw, tool.label());
                 (
@@ -374,7 +374,7 @@ fn summarize_tool_fields(
         return None;
     }
 
-    if tool == Tool::KakuAssistant {
+    if tool == Tool::TankuAssistant {
         let model = field_value(fields, "Deep Model")
             .or_else(|| field_value(fields, "Chat Model"))
             .or_else(|| field_value(fields, "Simple Model"))
@@ -644,13 +644,13 @@ fn parse_exit_codes_toml(value: Option<&toml::Value>) -> Vec<i32> {
     }
 }
 
-/// Configuration for the Kaku built-in AI assistant.
+/// Configuration for the Tanku built-in AI assistant.
 ///
-/// This struct holds the configuration for Kaku's AI-powered command analysis
+/// This struct holds the configuration for Tanku's AI-powered command analysis
 /// feature. It ensures that model and base_url always have valid values
 /// by falling back to defaults when empty strings are provided.
 #[derive(Debug, Clone)]
-struct KakuAssistantConfig {
+struct TankuAssistantConfig {
     /// Whether the AI assistant is enabled
     enabled: bool,
     /// API key for the AI service (may be empty if not configured)
@@ -681,7 +681,7 @@ struct KakuAssistantConfig {
     web_search_api_key: String,
 }
 
-impl KakuAssistantConfig {
+impl TankuAssistantConfig {
     /// Creates a new configuration with the given values.
     ///
     /// # Arguments
@@ -809,7 +809,7 @@ impl KakuAssistantConfig {
     /// The TUI edits `chat_model`, but not the curated `chat_model_choices`;
     /// without this passthrough, every save would silently drop direct edits
     /// or GUI-curated choices.
-    fn with_chat_model_passthrough(mut self, src: &KakuAssistantConfig) -> Self {
+    fn with_chat_model_passthrough(mut self, src: &TankuAssistantConfig) -> Self {
         if self.chat_model.is_empty() {
             self.chat_model = src.chat_model.clone();
         }
@@ -820,7 +820,7 @@ impl KakuAssistantConfig {
     /// Carry over only `chat_model_choices` from another config, leaving
     /// `chat_model` untouched. Use this in save arms that set `chat_model`
     /// explicitly, including clearing it to empty.
-    fn with_chat_model_choices_passthrough(mut self, src: &KakuAssistantConfig) -> Self {
+    fn with_chat_model_choices_passthrough(mut self, src: &TankuAssistantConfig) -> Self {
         self.chat_model_choices = src.chat_model_choices.clone();
         self
     }
@@ -831,7 +831,7 @@ impl KakuAssistantConfig {
     }
 }
 
-impl Default for KakuAssistantConfig {
+impl Default for TankuAssistantConfig {
     fn default() -> Self {
         Self::new(true, String::new(), String::new(), String::new())
     }
@@ -887,7 +887,7 @@ fn save_assistant_models_cache(path: &Path, base_url: &str, models: &[String]) {
 ///
 /// The API key is passed via stdin (curl --config -) to avoid exposing it in
 /// process arguments visible to ps/audit logs.
-fn fetch_kaku_assistant_models(api_key: &str, base_url: &str) -> Vec<String> {
+fn fetch_tanku_assistant_models(api_key: &str, base_url: &str) -> Vec<String> {
     let api_key = api_key.trim();
     let base_url = base_url.trim().trim_end_matches('/');
     if api_key.is_empty() || base_url.is_empty() {
@@ -1000,7 +1000,7 @@ fn normalize_assistant_model_options(
     ordered
 }
 
-fn assistant_model_options_for_config(cfg: &KakuAssistantConfig) -> Vec<String> {
+fn assistant_model_options_for_config(cfg: &TankuAssistantConfig) -> Vec<String> {
     let cache_path = assistant_models_cache_path();
     let base_url = cfg.base_url().trim().trim_end_matches('/');
     let mut models = load_assistant_models_cache(&cache_path, base_url)
@@ -1016,8 +1016,8 @@ fn assistant_model_options_for_config(cfg: &KakuAssistantConfig) -> Vec<String> 
     normalize_assistant_model_options(models, cfg.model(), cfg.deep_model())
 }
 
-fn assistant_model_options_for_config_remote(cfg: &KakuAssistantConfig) -> Vec<String> {
-    let mut models = fetch_kaku_assistant_models(cfg.api_key(), cfg.base_url());
+fn assistant_model_options_for_config_remote(cfg: &TankuAssistantConfig) -> Vec<String> {
+    let mut models = fetch_tanku_assistant_models(cfg.api_key(), cfg.base_url());
 
     if models.is_empty() {
         models = ASSISTANT_MODEL_FALLBACKS
@@ -1230,10 +1230,10 @@ fn title_case_first(s: &str) -> String {
     }
 }
 
-/// Fetch models.dev data, cached to ~/.cache/kaku/models.json.
+/// Fetch models.dev data, cached to ~/.cache/tanku/models.json.
 /// No TTL - use `r` key in TUI to force refresh.
 fn load_models_dev_json() -> Option<serde_json::Value> {
-    let cache_dir = config::HOME_DIR.join(".cache").join("kaku");
+    let cache_dir = config::HOME_DIR.join(".cache").join("tanku");
     let cache_path = cache_dir.join("models.json");
 
     // Use cache if exists
@@ -1249,7 +1249,7 @@ fn load_models_dev_json() -> Option<serde_json::Value> {
 
 /// Force fetch from models.dev and update cache.
 fn fetch_models_dev_json() -> Option<serde_json::Value> {
-    let cache_dir = config::HOME_DIR.join(".cache").join("kaku");
+    let cache_dir = config::HOME_DIR.join(".cache").join("tanku");
     let cache_path = cache_dir.join("models.json");
 
     let output = match std::process::Command::new("curl")
@@ -1980,7 +1980,7 @@ fn status_value_for_display(field_key: &str, new_val: &str) -> String {
 }
 
 fn field_accepts_custom_select_value(tool: Tool, field_key: &str) -> bool {
-    tool == Tool::KakuAssistant
+    tool == Tool::TankuAssistant
         && matches!(
             field_key,
             "Simple Model" | "Deep Model" | "Model" | "Chat Model"
@@ -2016,7 +2016,7 @@ impl App {
         ALL_TOOLS
             .iter()
             .map(|t| ToolState::load_without_remote_usage(*t))
-            .filter(|t| t.tool == Tool::KakuAssistant || t.installed)
+            .filter(|t| t.tool == Tool::TankuAssistant || t.installed)
             .collect()
     }
 
@@ -2024,7 +2024,7 @@ impl App {
         let Some(tool) = self.tools.get(tool_index) else {
             return 0;
         };
-        if tool.tool == Tool::KakuAssistant {
+        if tool.tool == Tool::TankuAssistant {
             return 1 + if self.assistant_collapsed {
                 0
             } else {
@@ -2045,7 +2045,7 @@ impl App {
     fn tool_is_collapsed(&self, tool_index: usize) -> bool {
         self.tools
             .get(tool_index)
-            .is_some_and(|tool| tool.tool == Tool::KakuAssistant && self.assistant_collapsed)
+            .is_some_and(|tool| tool.tool == Tool::TankuAssistant && self.assistant_collapsed)
     }
 
     fn selected_field_index(&self) -> Option<usize> {
@@ -2054,7 +2054,7 @@ impl App {
             return None;
         }
 
-        if tool.tool == Tool::KakuAssistant {
+        if tool.tool == Tool::TankuAssistant {
             self.field_index.checked_sub(1)
         } else {
             Some(self.field_index)
@@ -2062,18 +2062,18 @@ impl App {
     }
 
     fn display_index_for_field(&self, tool: Tool, field_index: usize) -> usize {
-        if tool == Tool::KakuAssistant {
+        if tool == Tool::TankuAssistant {
             field_index + 1
         } else {
             field_index
         }
     }
 
-    fn toggle_kaku_assistant_collapsed(&mut self) {
+    fn toggle_tanku_assistant_collapsed(&mut self) {
         if !self
             .tools
             .iter()
-            .any(|tool| tool.tool == Tool::KakuAssistant && !tool.fields.is_empty())
+            .any(|tool| tool.tool == Tool::TankuAssistant && !tool.fields.is_empty())
         {
             return;
         }
@@ -2081,14 +2081,14 @@ impl App {
         self.assistant_collapsed = !self.assistant_collapsed;
         if self
             .current_tool()
-            .is_some_and(|tool| tool.tool == Tool::KakuAssistant)
+            .is_some_and(|tool| tool.tool == Tool::TankuAssistant)
         {
             self.field_index = 0;
         }
         self.set_status(if self.assistant_collapsed {
-            "Kaku Assistant hidden"
+            "Tanku Assistant hidden"
         } else {
-            "Kaku Assistant expanded"
+            "Tanku Assistant expanded"
         });
     }
 
@@ -2102,7 +2102,7 @@ impl App {
         self.tools
             .iter()
             .map(|tool| {
-                1 + if tool.tool == Tool::KakuAssistant && self.assistant_collapsed {
+                1 + if tool.tool == Tool::TankuAssistant && self.assistant_collapsed {
                     1
                 } else {
                     tool.fields.len() + 1
@@ -2428,9 +2428,9 @@ impl App {
     fn start_edit(&mut self) {
         if self
             .current_tool()
-            .is_some_and(|tool| tool.tool == Tool::KakuAssistant && self.field_index == 0)
+            .is_some_and(|tool| tool.tool == Tool::TankuAssistant && self.field_index == 0)
         {
-            self.toggle_kaku_assistant_collapsed();
+            self.toggle_tanku_assistant_collapsed();
             return;
         }
 
@@ -2488,8 +2488,8 @@ impl App {
         let edit_buf = if field.value == "-" {
             // Empty placeholder
             String::new()
-        } else if tool.tool == Tool::KakuAssistant && field.key == "API Key" {
-            get_kaku_assistant_api_key().unwrap_or_else(String::new)
+        } else if tool.tool == Tool::TankuAssistant && field.key == "API Key" {
+            get_tanku_assistant_api_key().unwrap_or_else(String::new)
         } else {
             field.value.clone()
         };
@@ -2582,7 +2582,7 @@ impl App {
         }) else {
             return;
         };
-        self.field_index = if tool_kind == Tool::KakuAssistant {
+        self.field_index = if tool_kind == Tool::TankuAssistant {
             field_idx + 1
         } else {
             field_idx
@@ -2634,7 +2634,7 @@ impl App {
         if let Some(tool) = self.current_tool_mut() {
             *tool = refreshed;
         }
-        if tool_type == Tool::KakuAssistant {
+        if tool_type == Tool::TankuAssistant {
             self.assistant_collapsed = false;
         }
         let Some(tool) = self.current_tool() else {
@@ -2645,7 +2645,7 @@ impl App {
             .or_else(|| prior_field_idx.and_then(|p| (p < tool.fields.len()).then_some(p)));
         self.field_index = match new_field_idx {
             Some(idx) => self.display_index_for_field(tool_type, idx),
-            None if tool_type == Tool::KakuAssistant => 0,
+            None if tool_type == Tool::TankuAssistant => 0,
             None => 0,
         };
         self.schedule_usage_reload(tool_type);
@@ -2706,21 +2706,21 @@ impl App {
         let _ = self.sync_transient_errors();
     }
 
-    /// Open a shell command in a new Kaku tab (preferred) or fall back to Terminal.app.
+    /// Open a shell command in a new Tanku tab (preferred) or fall back to Terminal.app.
     fn open_in_terminal(&mut self, cmd: &str) {
-        // Prefer a new tab in the current Kaku window.
-        // kaku cli spawn reads WEZTERM_PANE from the environment to target the right window.
+        // Prefer a new tab in the current Tanku window.
+        // tanku cli spawn reads WEZTERM_PANE from the environment to target the right window.
         // Append `exec $SHELL` so the pane stays alive after the command finishes.
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_string());
         let shell_cmd = format!("{}; exec \"{}\"", cmd, shell);
-        let kaku_status = std::process::Command::new("kaku")
+        let tanku_status = std::process::Command::new("tanku")
             .args(["cli", "spawn", "--", &shell, "-c", &shell_cmd])
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .status();
-        if kaku_status.as_ref().is_ok_and(|status| status.success()) {
-            self.set_status("Opening in new Kaku tab...");
+        if tanku_status.as_ref().is_ok_and(|status| status.success()) {
+            self.set_status("Opening in new Tanku tab...");
             return;
         }
 
@@ -2742,7 +2742,7 @@ impl App {
 /// a prompt and starts a session instead of a login.
 fn reauth_command(tool: Tool) -> Option<&'static str> {
     match tool {
-        Tool::KakuAssistant | Tool::OpenClaw => None,
+        Tool::TankuAssistant | Tool::OpenClaw => None,
         // Gemini CLI has no auth subcommand; it signs in when launched.
         Tool::Gemini => Some("gemini"),
         Tool::Codex => Some("codex login"),
@@ -2755,8 +2755,8 @@ fn reauth_command(tool: Tool) -> Option<&'static str> {
 }
 
 fn save_field(tool: Tool, field_key: &str, new_val: &str) -> anyhow::Result<()> {
-    if tool == Tool::KakuAssistant {
-        return save_kaku_assistant_field(field_key, new_val);
+    if tool == Tool::TankuAssistant {
+        return save_tanku_assistant_field(field_key, new_val);
     }
 
     // Codex uses TOML; delegate immediately before any JSON parsing attempt.
@@ -2777,7 +2777,7 @@ fn save_field(tool: Tool, field_key: &str, new_val: &str) -> anyhow::Result<()> 
         parse_json_or_jsonc(&raw).with_context(|| format!("parse {}", path.display()))?;
 
     match tool {
-        Tool::KakuAssistant => unreachable!("Kaku Assistant is handled before JSON parsing"),
+        Tool::TankuAssistant => unreachable!("Tanku Assistant is handled before JSON parsing"),
         Tool::Antigravity => return Ok(()),
         Tool::Gemini => {
             if field_key == "Model" {
@@ -2975,7 +2975,7 @@ fn save_field(tool: Tool, field_key: &str, new_val: &str) -> anyhow::Result<()> 
     let output = serde_json::to_string_pretty(&parsed).context("serialize config")?;
     if is_jsonc_path(&path) {
         log::info!(
-            "Note: {} comments will be removed when Kaku rewrites this file.",
+            "Note: {} comments will be removed when Tanku rewrites this file.",
             path.display()
         );
     }
@@ -3386,7 +3386,7 @@ mod tests {
         assert_eq!(reauth_command(Tool::Codex), Some("codex login"));
         assert_eq!(reauth_command(Tool::Gemini), Some("gemini"));
         assert_eq!(reauth_command(Tool::ClaudeCode), Some("claude auth login"));
-        assert_eq!(reauth_command(Tool::KakuAssistant), None);
+        assert_eq!(reauth_command(Tool::TankuAssistant), None);
     }
 
     fn encode_varint(mut value: u64) -> Vec<u8> {
@@ -3567,35 +3567,35 @@ mod tests {
     }
 
     #[test]
-    fn kaku_assistant_fields_include_enabled_toggle() {
-        let fields = extract_kaku_assistant_fields("enabled = true\n");
+    fn tanku_assistant_fields_include_enabled_toggle() {
+        let fields = extract_tanku_assistant_fields("enabled = true\n");
         assert!(fields.iter().any(|field| field.key == "Enabled"));
-        let fields = extract_kaku_assistant_fields("enabled = false\n");
+        let fields = extract_tanku_assistant_fields("enabled = false\n");
         assert!(fields.iter().any(|field| field.key == "Enabled"));
     }
 
     #[test]
-    fn kaku_assistant_model_fields_accept_custom_select_values() {
+    fn tanku_assistant_model_fields_accept_custom_select_values() {
         assert!(field_accepts_custom_select_value(
-            Tool::KakuAssistant,
+            Tool::TankuAssistant,
             "Simple Model"
         ));
         assert!(field_accepts_custom_select_value(
-            Tool::KakuAssistant,
+            Tool::TankuAssistant,
             "Deep Model"
         ));
         assert!(!field_accepts_custom_select_value(
-            Tool::KakuAssistant,
+            Tool::TankuAssistant,
             "Web Search"
         ));
         assert!(!field_accepts_custom_select_value(Tool::Codex, "Model"));
     }
 
     #[test]
-    fn summarize_kaku_assistant_requires_api_key() {
-        let fields = extract_kaku_assistant_fields("enabled = false\n");
+    fn summarize_tanku_assistant_requires_api_key() {
+        let fields = extract_tanku_assistant_fields("enabled = false\n");
         assert_eq!(
-            summarize_tool_fields(Tool::KakuAssistant, true, &fields, None),
+            summarize_tool_fields(Tool::TankuAssistant, true, &fields, None),
             Some(format!(
                 "Setup required · {}",
                 assistant_config::DEFAULT_MODEL
@@ -3604,12 +3604,12 @@ mod tests {
     }
 
     #[test]
-    fn summarize_kaku_assistant_prefers_status_and_model() {
-        let fields = extract_kaku_assistant_fields(
+    fn summarize_tanku_assistant_prefers_status_and_model() {
+        let fields = extract_tanku_assistant_fields(
             "enabled = true\napi_key = \"sk-test\"\nmodel = \"gpt-5-mini\"\n",
         );
         assert_eq!(
-            summarize_tool_fields(Tool::KakuAssistant, true, &fields, None),
+            summarize_tool_fields(Tool::TankuAssistant, true, &fields, None),
             Some("Ready · gpt-5-mini".into())
         );
     }
@@ -4278,7 +4278,7 @@ provider = "managed:kimi-code"
     #[test]
     fn kimi_save_round_trip_for_default_model() {
         let path = std::env::temp_dir().join(format!(
-            "kaku-kimi-{}.toml",
+            "tanku-kimi-{}.toml",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .expect("unix epoch")
@@ -4421,8 +4421,8 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_fields_show_simple_and_deep_models() {
-        let fields = extract_kaku_assistant_fields(
+    fn tanku_assistant_fields_show_simple_and_deep_models() {
+        let fields = extract_tanku_assistant_fields(
             "enabled = true\napi_key = \"sk-test\"\nmodel = \"gpt-5.4-mini\"\nbase_url = \"https://api.openai.com/v1\"\n",
         );
         // No Provider row.
@@ -4453,19 +4453,19 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_legacy_fast_model_collapses_into_simple_model() {
+    fn tanku_assistant_legacy_fast_model_collapses_into_simple_model() {
         let raw = "enabled = true\napi_key = \"sk-test\"\nmodel = \"gpt-5.4\"\nfast_model = \"gpt-5.4-mini\"\nchat_model = \"gpt-5.5\"\nbase_url = \"https://api.openai.com/v1\"\n";
-        let fields = extract_kaku_assistant_fields(raw);
+        let fields = extract_tanku_assistant_fields(raw);
 
         let simple_model = fields.iter().find(|f| f.key == "Simple Model").unwrap();
         assert_eq!(simple_model.value, "gpt-5.4-mini");
         let deep_model = fields.iter().find(|f| f.key == "Deep Model").unwrap();
         assert_eq!(deep_model.value, "gpt-5.5");
 
-        let cfg = parse_kaku_assistant_config(raw);
+        let cfg = parse_tanku_assistant_config(raw);
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
-        write_kaku_assistant_config(&path, &cfg).expect("write config");
+        write_tanku_assistant_config(&path, &cfg).expect("write config");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(saved.contains("model = \"gpt-5.4-mini\""));
         assert!(
@@ -4479,19 +4479,19 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_legacy_fast_model_preserves_old_model_as_deep_model() {
+    fn tanku_assistant_legacy_fast_model_preserves_old_model_as_deep_model() {
         let raw = "enabled = true\napi_key = \"sk-test\"\nmodel = \"gpt-5.4\"\nfast_model = \"gpt-5.4-mini\"\nbase_url = \"https://api.openai.com/v1\"\n";
-        let fields = extract_kaku_assistant_fields(raw);
+        let fields = extract_tanku_assistant_fields(raw);
 
         let simple_model = fields.iter().find(|f| f.key == "Simple Model").unwrap();
         assert_eq!(simple_model.value, "gpt-5.4-mini");
         let deep_model = fields.iter().find(|f| f.key == "Deep Model").unwrap();
         assert_eq!(deep_model.value, "gpt-5.4");
 
-        let cfg = parse_kaku_assistant_config(raw);
+        let cfg = parse_tanku_assistant_config(raw);
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
-        write_kaku_assistant_config(&path, &cfg).expect("write config");
+        write_tanku_assistant_config(&path, &cfg).expect("write config");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(saved.contains("model = \"gpt-5.4-mini\""));
         assert!(saved.contains("chat_model = \"gpt-5.4\""));
@@ -4542,7 +4542,7 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_save_base_url_and_model_round_trip() {
+    fn tanku_assistant_save_base_url_and_model_round_trip() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4553,8 +4553,8 @@ provider = "managed:kimi-code"
 
         // Parse, change base_url and model, write back.
         let raw = std::fs::read_to_string(&path).expect("read");
-        let cfg = parse_kaku_assistant_config(&raw);
-        let mut updated = KakuAssistantConfig::new(
+        let cfg = parse_tanku_assistant_config(&raw);
+        let mut updated = TankuAssistantConfig::new(
             cfg.is_enabled(),
             cfg.api_key(),
             "my-model",
@@ -4562,18 +4562,18 @@ provider = "managed:kimi-code"
         )
         .with_custom_headers(cfg.custom_headers().to_vec());
         updated.auth_type = cfg.auth_type().to_string();
-        write_kaku_assistant_config(&path, &updated).expect("write config");
+        write_tanku_assistant_config(&path, &updated).expect("write config");
 
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(saved.contains("model = \"my-model\""));
         assert!(saved.contains("base_url = \"https://my-proxy.example.com/v1\""));
     }
 
-    /// The GUI reads what `kaku ai` writes; both sides assert this fixture.
+    /// The GUI reads what `tanku ai` writes; both sides assert this fixture.
     /// The CLI half also re-reads its own rendered file, so a rewrite through
     /// the TUI must not drop anything the GUI depends on.
     #[test]
-    fn kaku_assistant_config_matches_shared_gui_contract() {
+    fn tanku_assistant_config_matches_shared_gui_contract() {
         let cases: serde_json::Value = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../tests/fixtures/assistant-config.json"
@@ -4581,8 +4581,8 @@ provider = "managed:kimi-code"
         .expect("shared assistant config fixtures");
         for case in cases.as_array().unwrap() {
             let name = case["name"].as_str().unwrap();
-            let parsed = parse_kaku_assistant_config(case["toml"].as_str().unwrap());
-            let rewritten = parse_kaku_assistant_config(&render_kaku_assistant_config(&parsed));
+            let parsed = parse_tanku_assistant_config(case["toml"].as_str().unwrap());
+            let rewritten = parse_tanku_assistant_config(&render_tanku_assistant_config(&parsed));
             for (stage, cfg) in [("parse", &parsed), ("rewrite", &rewritten)] {
                 let ctx = format!("{} ({})", name, stage);
                 assert_eq!(
@@ -4627,7 +4627,7 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_save_auth_type_codex_round_trip() {
+    fn tanku_assistant_save_auth_type_codex_round_trip() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4637,7 +4637,7 @@ provider = "managed:kimi-code"
         .expect("write temp config");
 
         // Switch auth to codex via the TUI save path.
-        save_kaku_assistant_field_to_path(&path, "Auth Type", "codex").expect("save auth type");
+        save_tanku_assistant_field_to_path(&path, "Auth Type", "codex").expect("save auth type");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(
             saved.contains("auth_type = \"codex\""),
@@ -4649,7 +4649,7 @@ provider = "managed:kimi-code"
         assert!(saved.contains("model = \"Follow Codex\""));
         assert!(!saved.contains("chat_model ="));
 
-        let fields = extract_kaku_assistant_fields(&saved);
+        let fields = extract_tanku_assistant_fields(&saved);
         assert!(fields
             .iter()
             .any(|f| f.key == "Auth Type" && f.value == "codex"));
@@ -4676,16 +4676,16 @@ provider = "managed:kimi-code"
         assert_eq!(fields.get(1).map(|f| f.key.as_str()), Some("Auth Type"));
 
         // Switching back to api_key drops the auth_type line and restores the field.
-        save_kaku_assistant_field_to_path(&path, "Auth Type", "api_key").expect("save api_key");
+        save_tanku_assistant_field_to_path(&path, "Auth Type", "api_key").expect("save api_key");
         let saved2 = std::fs::read_to_string(&path).expect("read saved2");
         assert!(!saved2.contains("auth_type ="));
         assert!(saved2.contains("model = \"gpt-5.4-mini\""));
-        let fields2 = extract_kaku_assistant_fields(&saved2);
+        let fields2 = extract_tanku_assistant_fields(&saved2);
         assert!(fields2.iter().any(|f| f.key == "API Key"));
     }
 
     #[test]
-    fn kaku_assistant_switch_to_codex_preserves_explicit_model_overrides() {
+    fn tanku_assistant_switch_to_codex_preserves_explicit_model_overrides() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4694,7 +4694,7 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Auth Type", "codex").expect("save auth type");
+        save_tanku_assistant_field_to_path(&path, "Auth Type", "codex").expect("save auth type");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(saved.contains("auth_type = \"codex\""));
         assert!(saved.contains("model = \"provider-fast\""));
@@ -4702,7 +4702,7 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_responses_and_native_search_round_trip() {
+    fn tanku_assistant_responses_and_native_search_round_trip() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4711,9 +4711,9 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "API Mode", "responses")
+        save_tanku_assistant_field_to_path(&path, "API Mode", "responses")
             .expect("save responses mode");
-        let fields = extract_kaku_assistant_fields(
+        let fields = extract_tanku_assistant_fields(
             &std::fs::read_to_string(&path).expect("read responses config"),
         );
         assert!(fields
@@ -4723,32 +4723,32 @@ provider = "managed:kimi-code"
             .iter()
             .any(|field| { field.key == "Native Web Search" && field.value == "Off" }));
 
-        save_kaku_assistant_field_to_path(&path, "Native Web Search", "On")
+        save_tanku_assistant_field_to_path(&path, "Native Web Search", "On")
             .expect("enable native search");
-        save_kaku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4")
+        save_tanku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4")
             .expect("round-trip transport fields");
         let saved = std::fs::read_to_string(&path).expect("read saved config");
         assert!(saved.lines().any(|line| line == "api_mode = \"responses\""));
         assert!(saved.lines().any(|line| line == "native_web_search = true"));
 
-        save_kaku_assistant_field_to_path(&path, "API Mode", "chat_completions")
+        save_tanku_assistant_field_to_path(&path, "API Mode", "chat_completions")
             .expect("restore chat completions");
         let saved = std::fs::read_to_string(&path).expect("read restored config");
         assert!(!saved.lines().any(|line| line == "native_web_search = true"));
     }
 
     #[test]
-    fn kaku_assistant_save_preserves_chat_model_keys() {
+    fn tanku_assistant_save_preserves_chat_model_keys() {
         // Regression: saving any field through the TUI must not drop chat_model
         // or chat_model_choices, which the GUI overlay relies on.
         let raw = "enabled = true\nmodel = \"gpt-5.4-mini\"\nchat_model = \"gpt-5.4\"\nchat_model_choices = [\"gpt-5.4\", \"claude-sonnet-4-6\"]\nbase_url = \"https://api.openai.com/v1\"\n";
-        let cfg = parse_kaku_assistant_config(raw);
+        let cfg = parse_tanku_assistant_config(raw);
         assert_eq!(cfg.chat_model(), "gpt-5.4");
         assert_eq!(cfg.chat_model_choices(), &["gpt-5.4", "claude-sonnet-4-6"]);
 
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
-        write_kaku_assistant_config(&path, &cfg).expect("write config");
+        write_tanku_assistant_config(&path, &cfg).expect("write config");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(
             saved.contains("chat_model = \"gpt-5.4\""),
@@ -4762,13 +4762,13 @@ provider = "managed:kimi-code"
         );
 
         // Re-parse and confirm full round trip.
-        let cfg2 = parse_kaku_assistant_config(&saved);
+        let cfg2 = parse_tanku_assistant_config(&saved);
         assert_eq!(cfg2.chat_model(), "gpt-5.4");
         assert_eq!(cfg2.chat_model_choices(), &["gpt-5.4", "claude-sonnet-4-6"]);
     }
 
     #[test]
-    fn kaku_assistant_tui_save_preserves_runtime_and_unknown_keys() {
+    fn tanku_assistant_tui_save_preserves_runtime_and_unknown_keys() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4785,7 +4785,7 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4").expect("save model");
+        save_tanku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4").expect("save model");
         let saved = std::fs::read_to_string(&path).expect("read saved config");
 
         for expected in [
@@ -4804,13 +4804,13 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_tui_save_preserves_comments() {
+    fn tanku_assistant_tui_save_preserves_comments() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
             &path,
             concat!(
-                "# Kaku assistant configuration\n",
+                "# Tanku assistant configuration\n",
                 "enabled = true\n",
                 "model = \"gpt-5.4-mini\"\n",
                 "# Custom option kept across saves\n",
@@ -4819,11 +4819,11 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4").expect("save model");
+        save_tanku_assistant_field_to_path(&path, "Simple Model", "gpt-5.4").expect("save model");
         let saved = std::fs::read_to_string(&path).expect("read saved config");
 
         assert!(
-            saved.contains("# Kaku assistant configuration"),
+            saved.contains("# Tanku assistant configuration"),
             "{}",
             saved
         );
@@ -4836,23 +4836,23 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_auto_fix_ignored_exit_codes_parse_and_normalize() {
-        let cfg = parse_kaku_assistant_config(
+    fn tanku_assistant_auto_fix_ignored_exit_codes_parse_and_normalize() {
+        let cfg = parse_tanku_assistant_config(
             "enabled = true\nmodel = \"gpt-5.4-mini\"\nauto_fix_ignored_exit_codes = [2, -1, 2, 130]\n",
         );
         assert_eq!(cfg.auto_fix_ignored_exit_codes(), &[2, 130]);
 
-        let cfg = parse_kaku_assistant_config(
+        let cfg = parse_tanku_assistant_config(
             "enabled = true\nmodel = \"gpt-5.4-mini\"\nauto_fix_ignored_exit_codes = \"2,nope,-1,2\"\n",
         );
         assert_eq!(cfg.auto_fix_ignored_exit_codes(), &[2]);
 
-        let cfg = parse_kaku_assistant_config("enabled = true\nmodel = \"gpt-5.4-mini\"\n");
+        let cfg = parse_tanku_assistant_config("enabled = true\nmodel = \"gpt-5.4-mini\"\n");
         assert!(cfg.auto_fix_ignored_exit_codes().is_empty());
     }
 
     #[test]
-    fn kaku_assistant_save_preserves_auto_fix_ignored_exit_codes() {
+    fn tanku_assistant_save_preserves_auto_fix_ignored_exit_codes() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4861,7 +4861,7 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Base URL", "https://proxy.example.com/v1")
+        save_tanku_assistant_field_to_path(&path, "Base URL", "https://proxy.example.com/v1")
             .expect("save base url");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(
@@ -4872,7 +4872,7 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_deep_model_field_is_editable() {
+    fn tanku_assistant_deep_model_field_is_editable() {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
         std::fs::write(
@@ -4881,7 +4881,7 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Deep Model", "claude-sonnet-4-6")
+        save_tanku_assistant_field_to_path(&path, "Deep Model", "claude-sonnet-4-6")
             .expect("save deep model");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(saved.contains("model = \"gpt-5.4-mini\""));
@@ -4889,7 +4889,7 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_deep_model_clears_when_dash_selected() {
+    fn tanku_assistant_deep_model_clears_when_dash_selected() {
         // Regression: picking "-" in the Deep Model selector must drop the key,
         // not silently restore the previous value via passthrough.
         let dir = tempdir().expect("tempdir");
@@ -4900,7 +4900,7 @@ provider = "managed:kimi-code"
         )
         .expect("write temp config");
 
-        save_kaku_assistant_field_to_path(&path, "Deep Model", "-")
+        save_tanku_assistant_field_to_path(&path, "Deep Model", "-")
             .expect("save cleared deep model");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(
@@ -4929,13 +4929,13 @@ provider = "managed:kimi-code"
     ];
 
     #[test]
-    fn kaku_assistant_save_errors_on_malformed_toml() {
+    fn tanku_assistant_save_errors_on_malformed_toml() {
         for (field, value) in MALFORMED_ASSISTANT_TOML_SAVES {
             let dir = tempdir().expect("tempdir");
             let path = dir.path().join("assistant.toml");
             std::fs::write(&path, MALFORMED_ASSISTANT_TOML).expect("write temp config");
 
-            let result = save_kaku_assistant_field_to_path(&path, field, value);
+            let result = save_tanku_assistant_field_to_path(&path, field, value);
             assert!(
                 result.is_err(),
                 "saving {} over malformed assistant.toml must fail",
@@ -4945,13 +4945,13 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_save_leaves_malformed_toml_bytes_unchanged() {
+    fn tanku_assistant_save_leaves_malformed_toml_bytes_unchanged() {
         for (field, value) in MALFORMED_ASSISTANT_TOML_SAVES {
             let dir = tempdir().expect("tempdir");
             let path = dir.path().join("assistant.toml");
             std::fs::write(&path, MALFORMED_ASSISTANT_TOML).expect("write temp config");
 
-            let _ = save_kaku_assistant_field_to_path(&path, field, value);
+            let _ = save_tanku_assistant_field_to_path(&path, field, value);
             let after = std::fs::read(&path).expect("read after save");
             assert_eq!(
                 String::from_utf8_lossy(&after),
@@ -4963,18 +4963,18 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_save_omits_chat_model_when_unset() {
+    fn tanku_assistant_save_omits_chat_model_when_unset() {
         // When the user has no chat_model, neither key should appear in the
         // file (keeps the default template clean).
         let raw =
             "enabled = true\nmodel = \"gpt-5.4-mini\"\nbase_url = \"https://api.openai.com/v1\"\n";
-        let cfg = parse_kaku_assistant_config(raw);
+        let cfg = parse_tanku_assistant_config(raw);
         assert!(cfg.chat_model().is_empty());
         assert!(cfg.chat_model_choices().is_empty());
 
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
-        write_kaku_assistant_config(&path, &cfg).expect("write config");
+        write_tanku_assistant_config(&path, &cfg).expect("write config");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         assert!(
             !saved.lines().any(|l| {
@@ -4987,14 +4987,14 @@ provider = "managed:kimi-code"
     }
 
     #[test]
-    fn kaku_assistant_provider_round_trip_preserves_headers() {
+    fn tanku_assistant_provider_round_trip_preserves_headers() {
         let raw = "enabled = true\napi_key = \"sk-test\"\nmodel = \"gpt-5.4-mini\"\nbase_url = \"https://api.openai.com/v1\"\ncustom_headers = [\"X-Foo: bar\"]\n";
-        let cfg = parse_kaku_assistant_config(raw);
+        let cfg = parse_tanku_assistant_config(raw);
         assert_eq!(cfg.custom_headers(), &["X-Foo: bar"]);
 
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("assistant.toml");
-        write_kaku_assistant_config(&path, &cfg).expect("write config");
+        write_tanku_assistant_config(&path, &cfg).expect("write config");
         let saved = std::fs::read_to_string(&path).expect("read saved");
         // The AI provider preset (e.g. "OpenAI") must not be persisted because
         // it is derived from base_url at load time, not a stored field.

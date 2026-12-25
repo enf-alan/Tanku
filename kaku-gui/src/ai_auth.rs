@@ -93,13 +93,15 @@ fn now_unix_secs() -> u64 {
 pub fn get_copilot_token(client: &reqwest::blocking::Client) -> Result<String> {
     let mut auth = load_copilot_auth().ok_or_else(|| {
         anyhow::anyhow!(
-            "Copilot: not logged in. Open `kaku ai` and select Copilot, then press Enter on \
+            "Copilot: not logged in. Open `tanku ai` and select Copilot, then press Enter on \
              the GitHub Auth field to authenticate."
         )
     })?;
 
     if auth.github_token.trim().is_empty() {
-        anyhow::bail!("Copilot: GitHub token missing. Open `kaku ai` and authenticate via GitHub.");
+        anyhow::bail!(
+            "Copilot: GitHub token missing. Open `tanku ai` and authenticate via GitHub."
+        );
     }
 
     // Refresh 60 seconds before expiry so tokens don't expire mid-request.
@@ -114,7 +116,7 @@ pub fn get_copilot_token(client: &reqwest::blocking::Client) -> Result<String> {
                 format!("Bearer {}", auth.github_token.trim()),
             )
             .header("Accept", "application/json")
-            .header("User-Agent", "kaku/1.0")
+            .header("User-Agent", "tanku/1.0")
             .header("Editor-Version", "vscode/1.110.1")
             .header("Editor-Plugin-Version", "copilot-chat/0.38.2")
             .header("Copilot-Integration-Id", "vscode-chat")

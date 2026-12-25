@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug or issue with Kaku
+about: Report a bug or issue with Tanku
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -24,7 +24,7 @@ What happened? A short description is enough.
 ## Environment
 
 Please include:
-- **Kaku version**: (e.g. `0.4.0`)
+- **Tanku version**: (e.g. `0.4.0`)
 - **macOS version**: (e.g. `macOS 15.3`)
 - **Machine**: (e.g. MacBook Pro M3)
 - **Shell**: (e.g. `zsh`, `bash`, `fish`)
@@ -32,9 +32,9 @@ Please include:
 ## Optional details
 
 Add anything helpful if available:
-- the diagnostic zip from `kaku doctor`: run it (in Terminal.app if Kaku is frozen) and attach `~/.local/share/kaku/diagnostics/Kaku-Diagnose.zip`
+- the diagnostic zip from `tanku doctor`: run it (in Terminal.app if Tanku is frozen) and attach `~/.local/share/tanku/diagnostics/Tanku-Diagnose.zip`
 - screenshots or recordings
-- relevant config snippet from `~/.config/kaku/kaku.lua`
+- relevant config snippet from `~/.config/tanku/tanku.lua`
 
 You can submit first with minimal info; maintainers may ask follow-up questions.
 

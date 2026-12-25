@@ -31,13 +31,13 @@ fn shell_exec_wrapper(command: &str, cwd_tmp_path: &Path, shell: &str) -> String
 
     if is_fish {
         format!(
-            "{}; set __kaku_rc $status; printf '%s' (pwd) > {}; exit $__kaku_rc",
+            "{}; set __tanku_rc $status; printf '%s' (pwd) > {}; exit $__tanku_rc",
             command,
             cwd_tmp_path.display()
         )
     } else {
         format!(
-            "{}; __kaku_rc=$?; printf '%s' \"$(pwd)\" > {}; exit $__kaku_rc",
+            "{}; __tanku_rc=$?; printf '%s' \"$(pwd)\" > {}; exit $__tanku_rc",
             command,
             cwd_tmp_path.display()
         )
@@ -113,7 +113,7 @@ pub(super) fn exec_shell_exec(
         .map(|d| d.subsec_nanos())
         .unwrap_or(0);
     let cwd_tmp_path =
-        std::env::temp_dir().join(format!("kaku_cwd_{}_{}.txt", std::process::id(), ts));
+        std::env::temp_dir().join(format!("tanku_cwd_{}_{}.txt", std::process::id(), ts));
     // create_new + mode 0o600 ensures we own the file exclusively before the shell writes to it.
     // Propagate on failure: an EEXIST or symlink collision here would allow the shell redirection
     // to follow a pre-placed symlink, turning this into a write-anywhere primitive.
@@ -193,7 +193,7 @@ pub(super) fn exec_shell_exec(
     let _ = std::fs::remove_file(&cwd_tmp_path);
 
     let mut stdout_lines: Vec<&str> = stdout_raw.lines().collect();
-    stdout_lines.retain(|l| !l.starts_with("__KAKU_CWD__:"));
+    stdout_lines.retain(|l| !l.starts_with("__TANKU_CWD__:"));
     let mut out = stdout_lines.join("\n");
     if stdout_raw.ends_with('\n') && !out.ends_with('\n') {
         out.push('\n');
@@ -359,22 +359,22 @@ mod tests {
     #[test]
     fn shell_exec_wrapper_uses_fish_syntax() {
         let wrapped =
-            shell_exec_wrapper("false", Path::new("/tmp/kaku-cwd"), "/usr/local/bin/fish");
+            shell_exec_wrapper("false", Path::new("/tmp/tanku-cwd"), "/usr/local/bin/fish");
 
         assert_eq!(
             wrapped,
-            "false; set __kaku_rc $status; printf '%s' (pwd) > /tmp/kaku-cwd; exit $__kaku_rc"
+            "false; set __tanku_rc $status; printf '%s' (pwd) > /tmp/tanku-cwd; exit $__tanku_rc"
         );
     }
 
     #[test]
     fn shell_exec_wrapper_keeps_posix_syntax_for_zsh_and_bash() {
         for shell in ["/bin/bash", "/bin/zsh"] {
-            let wrapped = shell_exec_wrapper("false", Path::new("/tmp/kaku-cwd"), shell);
+            let wrapped = shell_exec_wrapper("false", Path::new("/tmp/tanku-cwd"), shell);
 
             assert_eq!(
                 wrapped,
-                "false; __kaku_rc=$?; printf '%s' \"$(pwd)\" > /tmp/kaku-cwd; exit $__kaku_rc"
+                "false; __tanku_rc=$?; printf '%s' \"$(pwd)\" > /tmp/tanku-cwd; exit $__tanku_rc"
             );
         }
     }

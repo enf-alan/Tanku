@@ -1,4 +1,4 @@
-//! AI conversation overlay for Kaku.
+//! AI conversation overlay for Tanku.
 //!
 //! Activated via Cmd+L. Renders a full-pane chat TUI using raw termwiz
 //! change sequences, communicating with the LLM via a background thread and
@@ -89,7 +89,7 @@ fn setup_lines_wrap_long_errors_above_the_hint() {
     assert!(lines[3].ends_with("中文"));
 }
 
-const NOT_SET_UP: &str = "Kaku AI is not set up yet";
+const NOT_SET_UP: &str = "Tanku AI is not set up yet";
 const SETUP_HINT: &str = "Enter  Open AI settings    Esc  Close";
 
 fn setup_lines(title: &str, detail: &str, cols: usize) -> Vec<String> {
@@ -135,7 +135,7 @@ fn setup_screen(term: &mut TermWizTerminal, title: &str, detail: &str) -> anyhow
             Some(InputEvent::Key(key)) => match (key.key, key.modifiers) {
                 (KeyCode::Enter, _) => {
                     promise::spawn::spawn_into_main_thread(async {
-                        crate::frontend::open_kaku_ai_config();
+                        crate::frontend::open_tanku_ai_config();
                     })
                     .detach();
                     return Ok(());
@@ -172,7 +172,7 @@ pub fn ai_chat_overlay(
         }
         Err(e) => {
             let detail = format!("{e:#}");
-            return setup_screen(&mut term, "Kaku AI could not read its settings", &detail);
+            return setup_screen(&mut term, "Tanku AI could not read its settings", &detail);
         }
     };
     if let Some(problem) = client_cfg.setup_problem() {

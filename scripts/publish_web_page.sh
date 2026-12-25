@@ -5,15 +5,15 @@
 #   scripts/publish_web_page.sh            build and deploy to production
 #   scripts/publish_web_page.sh --dry-run  build only, print the directory
 #
-# The page goes to its own Vercel project (KAKU_WEB_PROJECT, default
+# The page goes to its own Vercel project (TANKU_WEB_PROJECT, default
 # kaku-web) that holds nothing else, so no other page shares its origin and
 # the browser keys stored there. One-time setup: `vercel project add
 # kaku-web`, then `vercel domains add t.kaku.fun kaku-web`.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-RELAY="${KAKU_WEB_RELAY:-wss://r.kaku.fun}"
-PROJECT="${KAKU_WEB_PROJECT:-kaku-web}"
+RELAY="${TANKU_WEB_RELAY:-wss://r.kaku.fun}"
+PROJECT="${TANKU_WEB_PROJECT:-kaku-web}"
 WEB="$ROOT/crates/kaku-remote/assets/web"
 
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/kaku-web.XXXXXX")"

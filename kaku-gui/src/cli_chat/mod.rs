@@ -31,11 +31,11 @@ pub struct CliArgs {
 
 /// Main entry point for the `k` binary.
 pub fn run(args: CliArgs) -> anyhow::Result<()> {
-    // When running inside a Kaku pane with no extra args, trigger the Cmd+L
+    // When running inside a Tanku pane with no extra args, trigger the Cmd+L
     // overlay directly via OSC 1337 SetUserVar and exit. This gives the exact
     // same experience as pressing Cmd+L from the keyboard.
-    let inside_kaku = std::env::var_os("KAKU_UNIX_SOCKET").is_some();
-    if inside_kaku && args.prompt.is_none() && !args.new && args.resume.is_none() {
+    let inside_tanku = std::env::var_os("TANKU_UNIX_SOCKET").is_some();
+    if inside_tanku && args.prompt.is_none() && !args.new && args.resume.is_none() {
         use base64::engine::general_purpose::STANDARD;
         use base64::Engine as _;
         // The receiving terminal suppresses SetUserVar alerts when the decoded
@@ -46,11 +46,11 @@ pub fn run(args: CliArgs) -> anyhow::Result<()> {
             .map(|d| d.as_nanos())
             .unwrap_or(0);
         let control_value = crate::inline_ai_control::encode_control_value(
-            "kaku_open_ai_chat",
+            "tanku_open_ai_chat",
             &nonce.to_string(),
         )?;
         let encoded = STANDARD.encode(control_value);
-        print!("\x1b]1337;SetUserVar=kaku_open_ai_chat={}\x07", encoded);
+        print!("\x1b]1337;SetUserVar=tanku_open_ai_chat={}\x07", encoded);
         let _ = std::io::stdout().flush();
         return Ok(());
     }
@@ -61,7 +61,7 @@ pub fn run(args: CliArgs) -> anyhow::Result<()> {
     // a question that cannot be answered is saved to the conversation.
     if !matches!(args.resume, Some(None)) {
         if let Some(problem) = cfg.setup_problem() {
-            anyhow::bail!("{}. Run `kaku ai` to set it up.", problem);
+            anyhow::bail!("{}. Run `tanku ai` to set it up.", problem);
         }
     }
     let model = cfg.chat_model.clone();

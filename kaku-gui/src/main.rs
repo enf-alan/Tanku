@@ -122,6 +122,7 @@ mod ssh_image_paste;
 mod stall_watchdog;
 mod startup_trace;
 mod stats;
+mod tab_layout;
 mod tabbar;
 mod termwindow;
 mod thread_util;
@@ -137,9 +138,12 @@ pub use selection::SelectionMode;
 pub use termwindow::{set_window_class, set_window_position, TermWindow, ICON_DATA};
 
 #[derive(Debug, Parser)]
-#[command(about = "Kaku Terminal Emulator\nhttp://github.com/tw93/Kaku", version)]
+#[command(
+    about = "Tanku Terminal Emulator\nhttp://github.com/enf-alan/Tanku",
+    version
+)]
 struct Opt {
-    /// Skip loading kaku.lua
+    /// Skip loading tanku.lua
     #[arg(long, short = 'n')]
     skip_config: bool,
 
@@ -209,7 +213,7 @@ fn have_panes_in_domain_and_ws(domain: &Arc<dyn Domain>, workspace: &Option<Stri
     }
 }
 
-/// Where the default cold-start tab opens: the directory `kaku.lua` saved from
+/// Where the default cold-start tab opens: the directory `tanku.lua` saved from
 /// the last active pane, while it still exists. None leaves the choice to
 /// `default_cwd`.
 fn remembered_start_cwd(state_dir: &std::path::Path) -> Option<String> {
@@ -276,7 +280,7 @@ async fn spawn_tab_in_domain_if_mux_is_empty(
     let dpi = config.dpi.unwrap_or_else(|| ::window::default_dpi());
     let is_default_cold_start_tab = cmd.is_none() && !is_connecting;
     let start_cwd = if is_default_cold_start_tab && config.remember_last_cwd {
-        remembered_start_cwd(&config::HOME_DIR.join(".config").join("kaku"))
+        remembered_start_cwd(&config::HOME_DIR.join(".config").join("tanku"))
     } else {
         None
     };
@@ -376,7 +380,7 @@ async fn async_run_terminal_gui(
 ) -> anyhow::Result<()> {
     let unix_socket_path =
         config::RUNTIME_DIR.join(format!("gui-sock-{}", unsafe { libc::getpid() }));
-    std::env::set_var("KAKU_UNIX_SOCKET", unix_socket_path.clone());
+    std::env::set_var("TANKU_UNIX_SOCKET", unix_socket_path.clone());
     wezterm_blob_leases::register_storage(Arc::new(
         wezterm_blob_leases::simple_tempdir::SimpleTempDir::new_in(&*config::CACHE_DIR)?,
     ))?;
@@ -642,7 +646,7 @@ impl Publish {
                                 "Running GUI is a different executable from us, will start a new one");
                         }
                         if vers.config_file_path
-                            != std::env::var_os("KAKU_CONFIG_FILE").map(Into::into)
+                            != std::env::var_os("TANKU_CONFIG_FILE").map(Into::into)
                         {
                             *self = Publish::NoConnectNoPublish;
                             anyhow::bail!(
@@ -703,7 +707,7 @@ impl Publish {
                         Ok(res) => {
                             log::debug!(
                                 "Spawned your command via the existing GUI instance. \
-                             Use kaku start --always-new-process if you do not want this behavior. \
+                             Use tanku start --always-new-process if you do not want this behavior. \
                              Result={:?}",
                                 res
                             );
@@ -862,7 +866,7 @@ fn run_terminal_gui(opts: StartCommand, default_domain_name: Option<String>) -> 
     )?;
     startup_trace::mark("build_initial_mux() done");
 
-    // First, let's see if we can ask an already running Kaku instance to do this.
+    // First, let's see if we can ask an already running Tanku instance to do this.
     // We must do this before we start the gui frontend as the scheduler
     // requirements are different.
     startup_trace::mark("Publish::resolve start");
@@ -930,7 +934,7 @@ fn run_terminal_gui(opts: StartCommand, default_domain_name: Option<String>) -> 
 
 fn fatal_toast_notification(title: &str, message: &str) {
     let should_show = if cfg!(debug_assertions) {
-        std::env::var_os("KAKU_DEV_FATAL_TOAST").is_some()
+        std::env::var_os("TANKU_DEV_FATAL_TOAST").is_some()
     } else {
         true
     };
@@ -951,9 +955,9 @@ fn notify_on_panic() {
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         if let Some(s) = info.payload().downcast_ref::<&str>() {
-            fatal_toast_notification("Kaku panic", s);
+            fatal_toast_notification("Tanku panic", s);
         } else if let Some(s) = info.payload().downcast_ref::<String>() {
-            fatal_toast_notification("Kaku panic", s);
+            fatal_toast_notification("Tanku panic", s);
         }
         default_hook(info);
     }));
@@ -961,7 +965,7 @@ fn notify_on_panic() {
 
 fn terminate_with_error_message(err: &str) -> ! {
     log::error!("{}; terminating", err);
-    fatal_toast_notification("Kaku Error", &err);
+    fatal_toast_notification("Tanku Error", &err);
     std::process::exit(1);
 }
 
@@ -992,10 +996,10 @@ fn start_termination_listener(on_terminate: impl FnOnce() + Send + 'static) -> a
     Ok(())
 }
 
-/// The release bundle ships one binary: `Contents/MacOS/kaku` and
+/// The release bundle ships one binary: `Contents/MacOS/tanku` and
 /// `Contents/MacOS/k` are symlinks to `kaku-gui`, told apart by the name they
 /// were started under. Only `kaku-gui` starts the GUI, the name every GUI
-/// launch uses (LaunchServices, `kaku start`, restart_kaku.sh); every other
+/// launch uses (LaunchServices, `tanku start`, restart_tanku.sh); every other
 /// name runs the CLI, as the standalone CLI binary did under any name a user
 /// linked or copied it to. `crates/procinfo/src/macos.rs` mirrors this rule.
 #[derive(Debug, PartialEq)]
@@ -1005,8 +1009,8 @@ enum MulticallEntry {
 }
 
 fn multicall_entry(argv0: &std::ffi::OsStr) -> Option<MulticallEntry> {
-    // APFS is case-insensitive by default, so a typed `Kaku` reaches the
-    // `kaku` symlink under that spelling.
+    // APFS is case-insensitive by default, so a typed `Tanku` reaches the
+    // `tanku` symlink under that spelling.
     let name = std::path::Path::new(argv0)
         .file_name()
         .and_then(|name| name.to_str())
@@ -1165,19 +1169,19 @@ mod tests {
     #[test]
     fn multicall_entry_follows_the_invoked_name() {
         let entry = |argv0: &str| multicall_entry(std::ffi::OsStr::new(argv0));
-        assert_eq!(entry("kaku"), Some(MulticallEntry::Cli));
+        assert_eq!(entry("tanku"), Some(MulticallEntry::Cli));
         assert_eq!(
-            entry("/Applications/Kaku.app/Contents/MacOS/kaku"),
+            entry("/Applications/Tanku.app/Contents/MacOS/tanku"),
             Some(MulticallEntry::Cli)
         );
-        assert_eq!(entry("/opt/homebrew/bin/Kaku"), Some(MulticallEntry::Cli));
+        assert_eq!(entry("/opt/homebrew/bin/Tanku"), Some(MulticallEntry::Cli));
         assert_eq!(entry("k"), Some(MulticallEntry::Chat));
         assert_eq!(
-            entry("/Applications/Kaku.app/Contents/MacOS/k"),
+            entry("/Applications/Tanku.app/Contents/MacOS/k"),
             Some(MulticallEntry::Chat)
         );
         assert_eq!(
-            entry("/Applications/Kaku.app/Contents/MacOS/kaku-gui"),
+            entry("/Applications/Tanku.app/Contents/MacOS/kaku-gui"),
             None
         );
         assert_eq!(entry("kaku-gui"), None);

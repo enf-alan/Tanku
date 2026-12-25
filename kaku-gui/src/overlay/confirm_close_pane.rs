@@ -97,7 +97,7 @@ pub fn confirm_apply_update(
     running_processes: Vec<String>,
 ) -> anyhow::Result<()> {
     let message = format_confirmation_message(
-        "Update Kaku now?\nAll windows will close and running tasks will stop.",
+        "Update Tanku now?\nAll windows will close and running tasks will stop.",
         &running_processes,
     );
     if confirm::run_confirmation(&message, frame, &mut term)? {
@@ -119,7 +119,7 @@ pub fn confirm_quit_program(
     running_processes: Vec<String>,
 ) -> anyhow::Result<()> {
     let message = format_confirmation_message(
-        "Quit Kaku?\nAll open tabs and panes will be closed.",
+        "Quit Tanku?\nAll open tabs and panes will be closed.",
         &running_processes,
     );
     if confirm::run_confirmation(&message, frame, &mut term)? {
@@ -142,18 +142,21 @@ mod tests {
 
     #[test]
     fn confirmation_message_lists_running_processes_and_truncates_long_lists() {
-        assert_eq!(format_confirmation_message("Quit Kaku?", &[]), "Quit Kaku?");
         assert_eq!(
-            format_confirmation_message("Quit Kaku?", &["claude".to_string(), "node".to_string()],),
-            "Quit Kaku?\nRunning: claude, node"
+            format_confirmation_message("Quit Tanku?", &[]),
+            "Quit Tanku?"
+        );
+        assert_eq!(
+            format_confirmation_message("Quit Tanku?", &["claude".to_string(), "node".to_string()],),
+            "Quit Tanku?\nRunning: claude, node"
         );
         let many: Vec<String> = ["a", "b", "c", "d", "e", "f", "g"]
             .iter()
             .map(|s| s.to_string())
             .collect();
         assert_eq!(
-            format_confirmation_message("Quit Kaku?", &many),
-            "Quit Kaku?\nRunning: a, b, c, d, e (+2 more)"
+            format_confirmation_message("Quit Tanku?", &many),
+            "Quit Tanku?\nRunning: a, b, c, d, e (+2 more)"
         );
     }
 }

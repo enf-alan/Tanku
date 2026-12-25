@@ -1,4 +1,4 @@
-//! Keeps macOS from napping Kaku while a browser is connected.
+//! Keeps macOS from napping Tanku while a browser is connected.
 //!
 //! With the window in the background (the usual case when the Mac is used
 //! remotely), App Nap throttles the main thread, where pty output becomes
@@ -51,7 +51,7 @@ mod platform {
     pub(super) fn begin() -> Option<Activity> {
         let options = NSActivityOptions::UserInitiatedAllowingIdleSystemSleep
             | NSActivityOptions::LatencyCritical;
-        let reason = NSString::from_str("Kaku web terminal session");
+        let reason = NSString::from_str("Tanku web terminal session");
         let token = NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, &reason);
         log::info!("kaku-remote: web session connected, App Nap held off");
         Some(Activity(token))

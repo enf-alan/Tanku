@@ -1,4 +1,4 @@
-//! Resolve the user-level Codex model-provider connection for Kaku Assistant.
+//! Resolve the user-level Codex model-provider connection for Tanku Assistant.
 //!
 //! This is intentionally a concrete Codex module, not a provider abstraction.
 //! It reads only `$CODEX_HOME` (falling back to `~/.codex`) and never applies
@@ -137,7 +137,7 @@ where
         .unwrap_or_else(|| "responses".to_string());
     if wire_api != "responses" {
         anyhow::bail!(
-            "Codex provider `{provider_id}` uses unsupported wire_api `{wire_api}`; Kaku sent no request"
+            "Codex provider `{provider_id}` uses unsupported wire_api `{wire_api}`; Tanku sent no request"
         );
     }
     let base_url = required_string(provider.get("base_url"), "base_url", &provider_id)?;
@@ -233,7 +233,7 @@ fn resolve_builtin_openai(
             )
         }
         Some(other) => {
-            anyhow::bail!("Codex auth_mode `{other}` is unsupported; Kaku sent no request")
+            anyhow::bail!("Codex auth_mode `{other}` is unsupported; Tanku sent no request")
         }
         None => anyhow::bail!("Codex is not logged in; run `codex login`"),
     };
@@ -281,7 +281,7 @@ fn reject_unsupported_auth(provider: &toml::value::Table, provider_id: &str) -> 
     for field in ["experimental_bearer_token", "aws", "auth"] {
         if provider.contains_key(field) {
             anyhow::bail!(
-                "Codex provider `{provider_id}` uses unsupported authentication field `{field}`; Kaku sent no request"
+                "Codex provider `{provider_id}` uses unsupported authentication field `{field}`; Tanku sent no request"
             );
         }
     }
@@ -305,7 +305,7 @@ where
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
             anyhow::anyhow!(
-                "Codex provider `{provider_id}` requires environment variable `{name}` in the Kaku process"
+                "Codex provider `{provider_id}` requires environment variable `{name}` in the Tanku process"
             )
         })
 }
@@ -467,7 +467,7 @@ model_provider = "local"
 base_url = "http://localhost:58424/v1"
 wire_api = "responses"
 requires_openai_auth = false
-query_params = { tenant = "kaku" }
+query_params = { tenant = "tanku" }
 http_headers = { x-static = "yes" }
 env_http_headers = { x-secret = "SECRET_HEADER" }
 request_max_retries = 4
@@ -488,7 +488,7 @@ stream_idle_timeout_ms = 30000
             .contains(&("x-secret".to_string(), "secret-value".to_string())));
         assert_eq!(
             connection.query_params,
-            vec![("tenant".into(), "kaku".into())]
+            vec![("tenant".into(), "tanku".into())]
         );
     }
 

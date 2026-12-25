@@ -1064,7 +1064,7 @@ mod tests {
         out
     }
 
-    /// Like `open`, running `before` with Kaku's answer before the page
+    /// Like `open`, running `before` with Tanku's answer before the page
     /// takes it.
     async fn open_with<F, Fut>(before: F) -> Option<Opened>
     where
@@ -1105,7 +1105,7 @@ mod tests {
             ))
             .await
         );
-        // Kaku's side opens a moment later and tells the helper.
+        // Tanku's side opens a moment later and tells the helper.
         let told = tokio::select! {
             told = session_in.recv() => told,
             _ = drive(&mut page, &socket, |_, _| false) => None,
@@ -1165,7 +1165,7 @@ mod tests {
                     let _ = stranger.send_to(packet, to).await;
                 }
             }
-            // Let Kaku read them before the page starts its own.
+            // Let Tanku read them before the page starts its own.
             tokio::time::sleep(Duration::from_millis(200)).await;
         })
         .await;
@@ -1273,11 +1273,11 @@ mod tests {
     }
 
     /// A real browser on the other side: `tests/p2p_probe.cjs` writes the
-    /// page's offer to `$KAKU_P2P_DIR/offer.sdp` and reads the answer.
+    /// page's offer to `$TANKU_P2P_DIR/offer.sdp` and reads the answer.
     #[tokio::test]
     #[ignore]
     async fn browser_probe() {
-        let dir = std::path::PathBuf::from(std::env::var("KAKU_P2P_DIR").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("TANKU_P2P_DIR").unwrap());
         let offer_path = dir.join("offer.sdp");
         while !offer_path.exists() {
             tokio::time::sleep(Duration::from_millis(50)).await;

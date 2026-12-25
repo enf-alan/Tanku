@@ -5,7 +5,7 @@ TARGET_APP="$1"
 NEW_APP="$2"
 WORK_DIR="$3"
 LOG_FILE="$WORK_DIR/update.log"
-# Kaku spawns the helper with stderr closed; keep its own errors in the log.
+# Tanku spawns the helper with stderr closed; keep its own errors in the log.
 exec 2>>"$LOG_FILE"
 
 strip_trailing_slashes() {
@@ -22,17 +22,17 @@ TARGET_APP="$TARGET_APP_NORM"
 NEW_APP="$NEW_APP_NORM"
 BACKUP_APP="${TARGET_APP}.backup.$(date +%s).$$"
 TARGET_GUI="$TARGET_APP/Contents/MacOS/kaku-gui"
-TARGET_CLI="$TARGET_APP/Contents/MacOS/kaku"
+TARGET_CLI="$TARGET_APP/Contents/MacOS/tanku"
 
-# Validate that paths end with Kaku.app for safety (allow trailing slashes).
-# Final component match mirrors Rust Path::ends_with("Kaku.app") semantics.
-# After stripping trailing slashes, the final component must be Kaku.app
-if [[ ! "$TARGET_APP_NORM" == */Kaku.app && ! "$TARGET_APP_NORM" == Kaku.app ]]; then
-    echo "Error: TARGET_APP must end with Kaku.app" >&2
+# Validate that paths end with Tanku.app for safety (allow trailing slashes).
+# Final component match mirrors Rust Path::ends_with("Tanku.app") semantics.
+# After stripping trailing slashes, the final component must be Tanku.app
+if [[ ! "$TARGET_APP_NORM" == */Tanku.app && ! "$TARGET_APP_NORM" == Tanku.app ]]; then
+    echo "Error: TARGET_APP must end with Tanku.app" >&2
     exit 1
 fi
-if [[ ! "$NEW_APP_NORM" == */Kaku.app && ! "$NEW_APP_NORM" == Kaku.app ]]; then
-    echo "Error: NEW_APP must end with Kaku.app" >&2
+if [[ ! "$NEW_APP_NORM" == */Tanku.app && ! "$NEW_APP_NORM" == Tanku.app ]]; then
+    echo "Error: NEW_APP must end with Tanku.app" >&2
     exit 1
 fi
 
@@ -66,13 +66,13 @@ ensure_app_present() {
 schedule_job_removal() {
   # A finished one-shot job stays loaded until logout; unload it once this
   # process is gone. AbandonProcessGroup keeps launchd from killing this child.
-  if [[ -n "${KAKU_UPDATE_JOB_LABEL:-}" ]]; then
-    /usr/bin/nohup /bin/bash -c '/bin/sleep 2; /bin/launchctl remove "$1"' _ "$KAKU_UPDATE_JOB_LABEL" \
+  if [[ -n "${TANKU_UPDATE_JOB_LABEL:-}" ]]; then
+    /usr/bin/nohup /bin/bash -c '/bin/sleep 2; /bin/launchctl remove "$1"' _ "$TANKU_UPDATE_JOB_LABEL" \
       </dev/null >/dev/null 2>&1 &
   fi
 }
 
-KAKU_STOPPED=0
+TANKU_STOPPED=0
 INTERRUPTED=0
 # One helper at a time per installed app: a second Restart to Update (two GUI
 # processes, or a retry while the first job still runs) would otherwise delete
@@ -108,10 +108,10 @@ on_exit() {
   if [[ -d "$INCOMING_APP" ]]; then
     /bin/rm -rf "$INCOMING_APP"
   fi
-  # A failure after Kaku was stopped must not leave the user without Kaku
+  # A failure after Tanku was stopped must not leave the user without Tanku
   # running; reopen whichever app is installed now. Not after a signal: that
   # is usually logout or shutdown, and reopening would fight it.
-  if [[ "$rc" != 0 && "$KAKU_STOPPED" == 1 && "$INTERRUPTED" == 0 && -d "$TARGET_APP" ]]; then
+  if [[ "$rc" != 0 && "$TANKU_STOPPED" == 1 && "$INTERRUPTED" == 0 && -d "$TARGET_APP" ]]; then
     log "update failed, reopening $TARGET_APP"
     /usr/bin/open "$TARGET_APP" || true
   fi
@@ -131,7 +131,7 @@ read_persisted_managed_shell() {
     fi
     config_base="$HOME/.config"
   fi
-  state_file="$config_base/kaku/state.json"
+  state_file="$config_base/tanku/state.json"
   if [[ ! -f "$state_file" ]]; then
     return
   fi
@@ -141,14 +141,14 @@ read_persisted_managed_shell() {
   esac
 }
 
-install_kaku_wrapper_fallback() {
+install_tanku_wrapper_fallback() {
   local home_dir shell_candidate wrapper_shell wrapper_path wrapper_dir
   home_dir="${HOME:-}"
   if [[ -z "$home_dir" ]]; then
     return 1
   fi
 
-  shell_candidate="${KAKU_TARGET_SHELL:-}"
+  shell_candidate="${TANKU_TARGET_SHELL:-}"
   if [[ -z "$shell_candidate" ]]; then
     shell_candidate="$(read_persisted_managed_shell || true)"
   fi
@@ -164,7 +164,7 @@ install_kaku_wrapper_fallback() {
       ;;
   esac
 
-  wrapper_path="$home_dir/.config/kaku/$wrapper_shell/bin/kaku"
+  wrapper_path="$home_dir/.config/tanku/$wrapper_shell/bin/tanku"
   wrapper_dir="${wrapper_path%/*}"
   /bin/mkdir -p "$wrapper_dir"
 
@@ -172,20 +172,20 @@ install_kaku_wrapper_fallback() {
 #!/bin/bash
 set -euo pipefail
 
-if [[ -n "\${KAKU_BIN:-}" && -x "\${KAKU_BIN}" ]]; then
-  exec "\${KAKU_BIN}" "\$@"
+if [[ -n "\${TANKU_BIN:-}" && -x "\${TANKU_BIN}" ]]; then
+  exec "\${TANKU_BIN}" "\$@"
 fi
 
 for candidate in \
   "$TARGET_CLI" \
-  "/Applications/Kaku.app/Contents/MacOS/kaku" \
-  "\${HOME:-}/Applications/Kaku.app/Contents/MacOS/kaku"; do
+  "/Applications/Tanku.app/Contents/MacOS/tanku" \
+  "\${HOME:-}/Applications/Tanku.app/Contents/MacOS/tanku"; do
   if [[ -n "\$candidate" && -x "\$candidate" ]]; then
     exec "\$candidate" "\$@"
   fi
 done
 
-  echo "kaku: Kaku.app not found. Expected /Applications/Kaku.app." >&2
+  echo "tanku: Tanku.app not found. Expected /Applications/Tanku.app." >&2
   exit 127
 EOF
 
@@ -193,18 +193,18 @@ EOF
   printf '%s\n' "$wrapper_path"
 }
 
-# Run as a one-shot launchd job rather than as Kaku's child. On macOS 27 the
-# helper was still killed about a second after Kaku quit, while it was halfway
+# Run as a one-shot launchd job rather than as Tanku's child. On macOS 27 the
+# helper was still killed about a second after Tanku quit, while it was halfway
 # through replacing the app, though it already led its own process group: a new
 # group does not leave the app's coalition, and the system may reap an app's
 # subordinate processes (#591). A launchd job belongs to no app. When the gui
 # domain refuses the job (an ssh session, say), keep running inline.
 detach_to_launchd() {
-  if [[ -n "${KAKU_UPDATE_JOB_LABEL:-}" || "${KAKU_UPDATE_INLINE:-}" == 1 ]]; then
+  if [[ -n "${TANKU_UPDATE_JOB_LABEL:-}" || "${TANKU_UPDATE_INLINE:-}" == 1 ]]; then
     return 1
   fi
   local label plist name
-  label="fun.tw93.kaku.update.$(date +%s).$$"
+  label="me.enf.tanku.update.$(date +%s).$$"
   plist="$WORK_DIR/$label.plist"
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
@@ -220,18 +220,18 @@ detach_to_launchd() {
       /usr/bin/plutil -insert ProgramArguments.2 -string "$TARGET_APP" "$plist" &&
       /usr/bin/plutil -insert ProgramArguments.3 -string "$NEW_APP" "$plist" &&
       /usr/bin/plutil -insert ProgramArguments.4 -string "$WORK_DIR" "$plist" &&
-      /usr/bin/plutil -insert EnvironmentVariables.KAKU_UPDATE_JOB_LABEL -string "$label" "$plist"
+      /usr/bin/plutil -insert EnvironmentVariables.TANKU_UPDATE_JOB_LABEL -string "$label" "$plist"
   } >/dev/null 2>&1; then
     /bin/rm -f "$plist"
     log "could not write the launchd job, applying inline"
     return 1
   fi
   # The job gets launchd's bare environment otherwise; keep what the helper
-  # and `kaku init` read from the caller.
+  # and `tanku init` read from the caller.
   for name in $(compgen -e); do
     case "$name" in
-      HOME | USER | LOGNAME | SHELL | ZDOTDIR | PATH | TMPDIR | LANG | LC_* | XDG_* | KAKU_*)
-        [[ "$name" == KAKU_UPDATE_JOB_LABEL ]] && continue
+      HOME | USER | LOGNAME | SHELL | ZDOTDIR | PATH | TMPDIR | LANG | LC_* | XDG_* | TANKU_*)
+        [[ "$name" == TANKU_UPDATE_JOB_LABEL ]] && continue
         /usr/bin/plutil -insert "EnvironmentVariables.$name" -string "${!name}" "$plist" >/dev/null 2>&1 || true
         ;;
     esac
@@ -259,7 +259,7 @@ if ! acquire_lock; then
   exit 0
 fi
 
-# Stage the new bundle while Kaku still runs: a failed copy leaves Kaku running
+# Stage the new bundle while Tanku still runs: a failed copy leaves Tanku running
 # and untouched, and the installed app is only missing between two renames
 # instead of for a whole copy (#591).
 for stale in "${TARGET_APP}".incoming.*; do
@@ -277,7 +277,7 @@ fi
 # pgrep/pkill -f treats the pattern as a regex, but TARGET_GUI/TARGET_CLI may contain
 # regex metacharacters. Match against the full command line via ps and shell pattern
 # literals instead. Use ps -axww so long command lines are not truncated.
-collect_kaku_pids() {
+collect_tanku_pids() {
   ps -axww -o pid= -o args= | while read -r pid args; do
     [[ -z "$pid" ]] && continue
     [[ "$pid" == "$$" ]] && continue
@@ -287,14 +287,14 @@ collect_kaku_pids() {
   done | sort -u
 }
 
-KAKU_STOPPED=1
-KAKU_PIDS=""
+TANKU_STOPPED=1
+TANKU_PIDS=""
 for _ in $(seq 1 20); do
-  KAKU_PIDS=$(collect_kaku_pids | tr '\n' ' ')
-  if [[ -z "$KAKU_PIDS" ]]; then
+  TANKU_PIDS=$(collect_tanku_pids | tr '\n' ' ')
+  if [[ -z "$TANKU_PIDS" ]]; then
     break
   fi
-  for pid in $KAKU_PIDS; do
+  for pid in $TANKU_PIDS; do
     if ! kill -TERM "$pid" 2>/dev/null; then
       log "failed to send TERM to pid $pid"
     fi
@@ -302,9 +302,9 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 # Final force-kill if any remain
-KAKU_PIDS=$(collect_kaku_pids | tr '\n' ' ')
-if [[ -n "$KAKU_PIDS" ]]; then
-  for pid in $KAKU_PIDS; do
+TANKU_PIDS=$(collect_tanku_pids | tr '\n' ' ')
+if [[ -n "$TANKU_PIDS" ]]; then
+  for pid in $TANKU_PIDS; do
     if ! kill -KILL "$pid" 2>/dev/null; then
       log "failed to send KILL to pid $pid"
     fi
@@ -325,18 +325,18 @@ log "refresh shell integration"
 if "$TARGET_CLI" init --update-only >>"$LOG_FILE" 2>&1; then
   log "shell integration refreshed"
 else
-  log "warning: failed to refresh shell integration via kaku init"
-  if fallback_wrapper_path="$(install_kaku_wrapper_fallback)"; then
-    log "installed fallback kaku wrapper at ${fallback_wrapper_path:-~/.config/kaku/<unknown>/bin/kaku}"
+  log "warning: failed to refresh shell integration via tanku init"
+  if fallback_wrapper_path="$(install_tanku_wrapper_fallback)"; then
+    log "installed fallback tanku wrapper at ${fallback_wrapper_path:-~/.config/tanku/<unknown>/bin/tanku}"
   else
-    log "warning: failed to install fallback kaku wrapper"
+    log "warning: failed to install fallback tanku wrapper"
   fi
 fi
 
 # Write update completed marker with new version
 NEW_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$TARGET_APP/Contents/Info.plist" 2>/dev/null || echo "")
 if [[ -n "$NEW_VERSION" ]]; then
-  DATA_DIR="${XDG_DATA_HOME:-$HOME/Library/Application Support}/kaku"
+  DATA_DIR="${XDG_DATA_HOME:-$HOME/Library/Application Support}/tanku"
   /bin/mkdir -p "$DATA_DIR" 2>/dev/null
   printf '%s\n' "$NEW_VERSION" > "$DATA_DIR/update_completed"
   log "wrote update_completed marker: $NEW_VERSION"
@@ -361,13 +361,13 @@ else
   log "open path failed (exit code: $?), trying open -a"
   sleep 1
   # Method 2: open by app name
-  if /usr/bin/open -a Kaku 2>>"$LOG_FILE"; then
+  if /usr/bin/open -a Tanku 2>>"$LOG_FILE"; then
     log "relaunch via open -a succeeded"
   else
     log "open -a failed (exit code: $?), trying osascript"
     sleep 1
     # Method 3: AppleScript as last resort
-    /usr/bin/osascript -e 'tell application "Kaku" to activate' 2>>"$LOG_FILE" || log "osascript also failed"
+    /usr/bin/osascript -e 'tell application "Tanku" to activate' 2>>"$LOG_FILE" || log "osascript also failed"
   fi
 fi
 

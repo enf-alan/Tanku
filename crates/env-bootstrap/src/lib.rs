@@ -200,7 +200,7 @@ fn register_panic_hook() {
 }
 
 fn register_lua_modules() {
-    // Essential modules needed by kaku.lua during config evaluation
+    // Essential modules needed by tanku.lua during config evaluation
     for func in [
         color_funcs::register,
         termwiz_funcs::register,
@@ -242,12 +242,12 @@ const CLAUDE_SESSION_MARKERS: &[&str] = &[
     "CLAUDE_CODE_HARBOR_KITE",
 ];
 
-/// When Kaku itself is launched from inside a Claude Code session (an agent
-/// running `open -a Kaku`), every shell it starts would inherit that
+/// When Tanku itself is launched from inside a Claude Code session (an agent
+/// running `open -a Tanku`), every shell it starts would inherit that
 /// session's markers, and a `claude` started there then treats itself as a
-/// nested child session and stops saving transcripts. Kaku is a new
+/// nested child session and stops saving transcripts. Tanku is a new
 /// terminal, not part of that session, so drop the markers. Nothing is
-/// touched unless Kaku was started from such a session.
+/// touched unless Tanku was started from such a session.
 fn unset_claude_session_markers() {
     let from_claude_session = std::env::var_os("CLAUDECODE").is_some()
         || std::env::var_os("CLAUDE_CODE_CHILD_SESSION").is_some();

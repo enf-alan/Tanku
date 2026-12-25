@@ -13,14 +13,14 @@ export CMAKE_OSX_DEPLOYMENT_TARGET="${CMAKE_OSX_DEPLOYMENT_TARGET:-11.0}"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
-APP_NAME="Kaku"
+APP_NAME="Tanku"
 TARGET_DIR="${TARGET_DIR:-target}"
 PROFILE="${PROFILE:-release}"
 OUT_DIR="${OUT_DIR:-dist}"
 OPEN_APP="${OPEN_APP:-0}"
 APP_ONLY="${APP_ONLY:-0}"
 BUILD_ARCH="${BUILD_ARCH:-}"
-KAKU_REQUIRE_SIGNED_RELEASE="${KAKU_REQUIRE_SIGNED_RELEASE:-0}"
+TANKU_REQUIRE_SIGNED_RELEASE="${TANKU_REQUIRE_SIGNED_RELEASE:-0}"
 
 if [[ -z "$BUILD_ARCH" ]]; then
 	if [[ "$PROFILE" == "release" || "$PROFILE" == "release-opt" ]]; then
@@ -82,9 +82,9 @@ is_developer_id_application_identity() {
 detect_signing_identity() {
 	local identities count
 
-	if [[ -n "${KAKU_SIGNING_IDENTITY:-}" ]]; then
-		if ! is_developer_id_application_identity "$KAKU_SIGNING_IDENTITY"; then
-			echo "Warning: KAKU_SIGNING_IDENTITY is not a Developer ID Application certificate: $KAKU_SIGNING_IDENTITY" >&2
+	if [[ -n "${TANKU_SIGNING_IDENTITY:-}" ]]; then
+		if ! is_developer_id_application_identity "$TANKU_SIGNING_IDENTITY"; then
+			echo "Warning: TANKU_SIGNING_IDENTITY is not a Developer ID Application certificate: $TANKU_SIGNING_IDENTITY" >&2
 			echo "Notarization requires Developer ID Application signing." >&2
 			return 1
 		fi
@@ -95,12 +95,12 @@ detect_signing_identity() {
 	count=$(printf '%s\n' "$identities" | grep -c '^Developer ID Application:' || true)
 
 	if [[ "$count" -ge 1 ]]; then
-		KAKU_SIGNING_IDENTITY=$(printf '%s\n' "$identities" | head -n1)
-		export KAKU_SIGNING_IDENTITY
+		TANKU_SIGNING_IDENTITY=$(printf '%s\n' "$identities" | head -n1)
+		export TANKU_SIGNING_IDENTITY
 		if [[ "$count" -gt 1 ]]; then
-			echo "Release build: found multiple Developer ID Application certificates, auto-selecting: $KAKU_SIGNING_IDENTITY"
+			echo "Release build: found multiple Developer ID Application certificates, auto-selecting: $TANKU_SIGNING_IDENTITY"
 		else
-			echo "Release build: auto-detected signing identity: $KAKU_SIGNING_IDENTITY"
+			echo "Release build: auto-detected signing identity: $TANKU_SIGNING_IDENTITY"
 		fi
 		return 0
 	fi
@@ -178,7 +178,7 @@ done
 require_command cargo
 require_command rustup
 
-APP_BUNDLE_SRC="assets/macos/Kaku.app"
+APP_BUNDLE_SRC="assets/macos/Tanku.app"
 APP_BUNDLE_OUT="$OUT_DIR/$APP_NAME.app"
 
 echo "[1/7] Building binaries ($PROFILE, $BUILD_ARCH)..."
@@ -304,7 +304,7 @@ chmod +x "$APP_BUNDLE_OUT/Contents/MacOS/kaku-gui"
 # under those names (multicall_entry in kaku-gui/src/main.rs). Separate CLI
 # binaries were 93% and 87% the same code as kaku-gui. The links are relative
 # so they stay inside the bundle, which `codesign --strict` requires.
-for bin in kaku k; do
+for bin in tanku k; do
 	ln -s kaku-gui "$APP_BUNDLE_OUT/Contents/MacOS/$bin"
 done
 
@@ -314,10 +314,10 @@ xattr -cr "$APP_BUNDLE_OUT"
 echo "[5/7] Signing app bundle..."
 # Signing strategy:
 # - Dev builds (PROFILE=dev): Always use ad-hoc signing (-) for speed
-# - Release builds (PROFILE=release/release-opt): Use KAKU_SIGNING_IDENTITY or auto-detect a Developer ID Application certificate
+# - Release builds (PROFILE=release/release-opt): Use TANKU_SIGNING_IDENTITY or auto-detect a Developer ID Application certificate
 # Usage with developer certificate:
-#   KAKU_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build.sh
-if [[ "$KAKU_REQUIRE_SIGNED_RELEASE" == "1" && ( "$PROFILE" == "dev" || "$PROFILE" == "debug" ) ]]; then
+#   TANKU_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build.sh
+if [[ "$TANKU_REQUIRE_SIGNED_RELEASE" == "1" && ( "$PROFILE" == "dev" || "$PROFILE" == "debug" ) ]]; then
 	echo "Error: signed release requires PROFILE=release or PROFILE=release-opt, got PROFILE=$PROFILE" >&2
 	exit 1
 fi
@@ -327,15 +327,15 @@ if [[ "$PROFILE" == "dev" || "$PROFILE" == "debug" ]]; then
 	echo "Dev build: using ad-hoc signing"
 else
 	if detect_signing_identity; then
-		SIGNING_IDENTITY="$KAKU_SIGNING_IDENTITY"
+		SIGNING_IDENTITY="$TANKU_SIGNING_IDENTITY"
 		echo "Release build: signing with developer certificate"
 	else
-		if [[ "$KAKU_REQUIRE_SIGNED_RELEASE" == "1" ]]; then
-			echo "Error: release build requires a Developer ID Application certificate. Set KAKU_SIGNING_IDENTITY or install one in Keychain." >&2
+		if [[ "$TANKU_REQUIRE_SIGNED_RELEASE" == "1" ]]; then
+			echo "Error: release build requires a Developer ID Application certificate. Set TANKU_SIGNING_IDENTITY or install one in Keychain." >&2
 			exit 1
 		fi
 		SIGNING_IDENTITY="-"
-		echo "Release build: using ad-hoc signing (set KAKU_SIGNING_IDENTITY or install a single Developer ID Application certificate for notarization)"
+		echo "Release build: using ad-hoc signing (set TANKU_SIGNING_IDENTITY or install a single Developer ID Application certificate for notarization)"
 	fi
 fi
 
@@ -347,7 +347,7 @@ BASE_SIGN_ARGS=(
 RUNTIME_SIGN_ARGS=(
 	"${BASE_SIGN_ARGS[@]}"
 	--options runtime
-	--entitlements assets/macos/Kaku.entitlements
+	--entitlements assets/macos/Tanku.entitlements
 )
 
 if [[ "$SIGNING_IDENTITY" == "-" ]]; then
@@ -366,7 +366,7 @@ touch "$APP_BUNDLE_OUT/Contents/Info.plist"
 touch "$APP_BUNDLE_OUT"
 
 # kaku-gui is CFBundleExecutable and the only executable in Contents/MacOS;
-# `kaku` and `k` are symlinks to it, sealed as links, not signed.
+# `tanku` and `k` are symlinks to it, sealed as links, not signed.
 codesign_with_retry "${RUNTIME_SIGN_ARGS[@]}" "$APP_BUNDLE_OUT/Contents/MacOS/kaku-gui"
 
 APP_SIGN_ARGS=("${RUNTIME_SIGN_ARGS[@]}")
@@ -382,7 +382,7 @@ if [[ "$APP_ONLY" == "1" ]]; then
 	exit 0
 fi
 
-UPDATE_ZIP_NAME="kaku_for_update.zip"
+UPDATE_ZIP_NAME="tanku_for_update.zip"
 UPDATE_ZIP_PATH="$OUT_DIR/$UPDATE_ZIP_NAME"
 UPDATE_SHA_PATH="$OUT_DIR/${UPDATE_ZIP_NAME}.sha256"
 
@@ -534,7 +534,7 @@ while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
 	if [[ "$LAYOUT_OK" != "1" ]]; then
 		# A published DMG without its layout opens as a bare file list, so a
 		# release-grade build stops here instead of shipping one.
-		if [[ "$KAKU_REQUIRE_SIGNED_RELEASE" == "1" ]]; then
+		if [[ "$TANKU_REQUIRE_SIGNED_RELEASE" == "1" ]]; then
 			hdiutil_cmd detach "$DEVICE" -force >/dev/null 2>&1 || true
 			echo "Error: Failed to configure Finder layout for DMG."
 			exit 1

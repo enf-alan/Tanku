@@ -4,7 +4,7 @@ paths:
   - "kaku-gui/src/termwindow/**"
 ---
 
-# Kaku macOS Platform Rules
+# Tanku macOS Platform Rules
 
 > macOS 26 上 AppKit 自动注入是 PAC-fault / 崩溃的高频来源。改 menubar / window handling 前必读本文。
 
@@ -19,7 +19,7 @@ paths:
 
 ## 默认渲染后端是 WebGpu，CGL-only 的 wake 修复护不住它
 
-bundled `kaku.lua` 设了 `front_end = 'WebGpu'`（Metal via wgpu）。`window/src/os/macos` 里的睡眠/唤醒防护（`SYSTEM_SLEEPING` flush 闸门、`BackendImpl::update`、display-change present defer）全部只作用于 CGL 路径，对默认用户是 no-op。给 sleep/wake/display-reconfig 加修复时必须同时考虑 WebGpu 路径（#458）。
+bundled `tanku.lua` 设了 `front_end = 'WebGpu'`（Metal via wgpu）。`window/src/os/macos` 里的睡眠/唤醒防护（`SYSTEM_SLEEPING` flush 闸门、`BackendImpl::update`、display-change present defer）全部只作用于 CGL 路径，对默认用户是 no-op。给 sleep/wake/display-reconfig 加修复时必须同时考虑 WebGpu 路径（#458）。
 
 WebGpu surface 失效的恢复入口在 `TermWindow::do_paint_webgpu`：休眠唤醒会让 Metal drawable 失效但窗口尺寸不变，`WebGpuState::resize` 对相同尺寸是故意 no-op（热路径），所以恢复必须走 `reconfigure_surface()` 强制 `surface.configure`，不能用 `resize(dims)` 代替。wgpu Metal 后端把 nil `nextDrawable` 映射成 `SurfaceError::Timeout`，所以 Timeout 连续出现同样要触发重配，不能永远静默跳帧。症状签名：键盘输入照常进 PTY、画面停在旧帧，说明是渲染管线死了而不是主线程卡死。
 
@@ -33,8 +33,8 @@ NSApplication 默认会向 Window menu 和 Help menu 注入自己的项（Tile /
 
 ## 必须执行的兜底
 
-- 不要调 `setWindowsMenu:` 让 AppKit 接管 Windows menu。Kaku 有自己的 tab/window 切换器。
-- 不要调 `setHelpMenu:` 让 AppKit 注入 Help Search。Kaku 没有 help book。
+- 不要调 `setWindowsMenu:` 让 AppKit 接管 Windows menu。Tanku 有自己的 tab/window 切换器。
+- 不要调 `setHelpMenu:` 让 AppKit 注入 Help Search。Tanku 没有 help book。
 - 窗口创建时调 `setExcludedFromWindowsMenu:` 让 AppKit 看不见我们的 NSWindow，避免它把窗口加到 Windows menu。
 
 参考历史 commit：
@@ -49,14 +49,14 @@ Menubar **必须同步初始化**。延后到 async block 会丢早期按键事�
 
 ## Key Equivalent
 
-新增 KeyAssignment 前确认走 Kaku 自己的按键分发路径，不要走 AppKit menu 的 `performKeyEquivalent`。后者会经过被 PAC-fault 的注入项。
+新增 KeyAssignment 前确认走 Tanku 自己的按键分发路径，不要走 AppKit menu 的 `performKeyEquivalent`。后者会经过被 PAC-fault 的注入项。
 
 ### menu keyEquivalent 会拦 keyDown，吞掉 raw-mode TUI 的 Ctrl+letter
 
 macOS 26 上 NSMenu 的 keyEquivalent modifier 匹配并不严格相等。给 menu item 装 `Ctrl+letter` 形式的快捷键，即使带额外 modifier（如 `NSFunctionKeyMask` 想做 `Fn+Ctrl+letter`），仍会拦截 plain `Ctrl+letter` 的 keyDown。后果：
 
 - AppKit 把 keyDown 路由给 menu item action，NSWindow 收不到。
-- keyUp 不走 `performKeyEquivalent:`，所以 keyUp 照常进 Kaku。
+- keyUp 不走 `performKeyEquivalent:`，所以 keyUp 照常进 Tanku。
 - `termwiz/src/input.rs` 的 `encode` 对 `is_down=false` 直接返回空字符串，PTY 上一个字节都不会到。
 - 普通 shell `cat -v` 测试看到 `^C` 不代表 raw-mode 也工作；启动时机和 cooked vs raw 都会让 menu 拦截表现不一致。**必须**在 raw-mode TUI (claude / codex / vim / htop) 里实测。
 
@@ -66,7 +66,7 @@ macOS 26 上 NSMenu 的 keyEquivalent modifier 匹配并不严格相等。给 me
 
 ### 排查 keyDown 丢失
 
-`config.debug_key_events = true` 重启 Kaku，复现按键，看 `~/.local/share/kaku/kaku-gui-log-<pid>.txt`：
+`config.debug_key_events = true` 重启 Tanku，复现按键，看 `~/.local/share/tanku/kaku-gui-log-<pid>.txt`：
 
 - grep `key_event.*CTRL`。
 - 如果只有 `key_is_down: false`、没有 `key_is_down: true`，就是 menu keyEquivalent 拦了 keyDown。
@@ -79,7 +79,7 @@ macOS 26 上 NSMenu 的 keyEquivalent modifier 匹配并不严格相等。给 me
 - 崩溃签名：主线程 `objc_release > AutoreleasePoolPage::releaseUntil > objc_autoreleasePoolPop > -[NSApplication run]`，紧跟在一次原生菜单动作之后。看到它先审 `StrongPtr::new` 包的是不是非 alloc/new/copy 来的对象，再怀疑 AppKit。
 - 拿不准某个 API 返回 +0 还是 +1，用 `clang -fno-objc-arc` 写个十行的 MRC 程序在 `@autoreleasepool` 里打印 `retainCount`，实测，不靠记忆。
 - 新增在事件处理中构建的 `NSMenu`（右键菜单等），必须在 `make app` 的包里真的右键点一次菜单项再下结论，单元测试看不到 autorelease pool 的时序。
-- 配置重载后菜单栏在 macOS 上也会重建（#570）：`frontend.rs` 的 reload 回调在 `spawn_into_main_thread` 任务里调 `recreate_menubar`，不在可能持有 config 锁的回调里直接调。原先挡住它的 TODO 疑似就是上面这个分隔线多释放，修复后放开。外观切换也会触发 `config::reload()`，所以这条重建路径在每次深浅色切换时都会走。`recreate_menubar` 给 Kaku 加的每一项打 `KAKU_MENU_ITEM_TAG`，重建时只删带这个 tag 的项、保留顶层菜单对象，再从每个菜单的开头按 rank 插入新项。不要改成 `remove_all_items` 清空主菜单或换新的 NSMenu：AppKit 只在启动时往 Edit 菜单注入 AutoFill、Start Dictation、Emoji & Symbols，菜单对象一换这些项就再也回不来，再调一次 `setMainMenu:` 也不行（MRC 小程序实测）。也不要换回旧的 mark-sweep：它只扫 `kakuPerformKeyAssignment:` 项，Kaku 菜单的固定项只在子菜单新建时创建、分隔线每次都追加，复用旧菜单会丢固定项、分隔线越积越多、新项排到末尾。`config_reload_rebuilds_menubar_on_macos_in_place` 守这几点。随 mux 状态变化的命令（Attach/Detach Domain、非 local 的 New Tab (Domain X)、Switch to workspace）只进命令面板不进菜单栏：菜单栏只在配置重载时重建，启动时 domain 还没注册，放进去会在一次深浅色切换后突然多出 `~/.ssh/config` 每个 Host 两条 Attach 项，之后又随 attach 状态过时，`mux_state_commands_stay_out_of_the_menubar` 守这一点。
+- 配置重载后菜单栏在 macOS 上也会重建（#570）：`frontend.rs` 的 reload 回调在 `spawn_into_main_thread` 任务里调 `recreate_menubar`，不在可能持有 config 锁的回调里直接调。原先挡住它的 TODO 疑似就是上面这个分隔线多释放，修复后放开。外观切换也会触发 `config::reload()`，所以这条重建路径在每次深浅色切换时都会走。`recreate_menubar` 给 Tanku 加的每一项打 `TANKU_MENU_ITEM_TAG`，重建时只删带这个 tag 的项、保留顶层菜单对象，再从每个菜单的开头按 rank 插入新项。不要改成 `remove_all_items` 清空主菜单或换新的 NSMenu：AppKit 只在启动时往 Edit 菜单注入 AutoFill、Start Dictation、Emoji & Symbols，菜单对象一换这些项就再也回不来，再调一次 `setMainMenu:` 也不行（MRC 小程序实测）。也不要换回旧的 mark-sweep：它只扫 `tankuPerformKeyAssignment:` 项，Tanku 菜单的固定项只在子菜单新建时创建、分隔线每次都追加，复用旧菜单会丢固定项、分隔线越积越多、新项排到末尾。`config_reload_rebuilds_menubar_on_macos_in_place` 守这几点。随 mux 状态变化的命令（Attach/Detach Domain、非 local 的 New Tab (Domain X)、Switch to workspace）只进命令面板不进菜单栏：菜单栏只在配置重载时重建，启动时 domain 还没注册，放进去会在一次深浅色切换后突然多出 `~/.ssh/config` 每个 Host 两条 Attach 项，之后又随 attach 状态过时，`mux_state_commands_stay_out_of_the_menubar` 守这一点。
 
 ## 调试方式
 

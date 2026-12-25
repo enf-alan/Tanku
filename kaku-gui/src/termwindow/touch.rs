@@ -1,7 +1,7 @@
 //! Remote touch support. Remote desktop clients such as UU deliver a finger
 //! as a plain left button: a tap is a click and a long press arrives as a
 //! left press held for seconds, never as a right click. When Touch Mode is
-//! enabled for a window, Kaku turns a held, still left press into the right
+//! enabled for a window, Tanku turns a held, still left press into the right
 //! click the native menus answer to (with taller rows for fingers), adds a
 //! drawn close button to every tab of the retro bar, and extends the bottom
 //! tab bar's hit area into the last terminal row. The bar keeps its normal
@@ -237,9 +237,9 @@ impl TermWindow {
     /// `offsets` are a tab drag's pixel offsets, so each icon moves with its tab.
     pub(super) fn paint_tab_close_buttons(
         &mut self,
-        y: f32,
-        height: f32,
-        offsets: &std::collections::HashMap<usize, f32>,
+        left: f32,
+        top: f32,
+        offsets: &std::collections::HashMap<usize, (f32, f32)>,
         dragged_idx: Option<usize>,
     ) -> anyhow::Result<()> {
         let slots = self.tab_bar.close_slots().to_vec();
@@ -258,8 +258,10 @@ impl TermWindow {
         let icon = (metrics.cell_size.height as f32 * 0.32).round();
         let line_width = (self.touch_scale() * 1.25).ceil() as isize;
         let gl = self.render_state.as_ref().unwrap();
-        for (tab_idx, active, cell, cells) in slots {
-            let style = if active {
+        let cell_height = metrics.cell_size.height as f32;
+        for slot in slots {
+            let tab_idx = slot.tab_idx;
+            let style = if slot.active {
                 colors.active_tab()
             } else {
                 colors.inactive_tab()
@@ -281,11 +283,12 @@ impl TermWindow {
                 text: style.fg_color.to_linear().into(),
             });
             let offset = offsets.get(&tab_idx).copied();
+            let (dx, dy) = offset.unwrap_or_default();
             let rect = euclid::rect(
-                cell as f32 * cell_width + offset.unwrap_or(0.0),
-                y,
-                cells as f32 * cell_width,
-                height,
+                left + slot.x as f32 * cell_width + dx,
+                top + slot.row as f32 * cell_height + dy,
+                slot.width as f32 * cell_width,
+                slot.rows as f32 * cell_height,
             );
             let zindex = tab_close_button_zindex(tab_idx, offset.is_some(), dragged_idx);
             let mut computed = self.compute_element(

@@ -1,8 +1,8 @@
-//! Concrete Kaku Assistant configuration parsing, fields, and persistence.
+//! Concrete Tanku Assistant configuration parsing, fields, and persistence.
 
 use super::super::{
     assistant_model_options_for_config, mask_key, parse_custom_headers_toml, parse_exit_codes_toml,
-    push_ui_error, read_codex_model_options, render_toml_string, FieldEntry, KakuAssistantConfig,
+    push_ui_error, read_codex_model_options, render_toml_string, FieldEntry, TankuAssistantConfig,
     FOLLOW_CODEX_MODEL,
 };
 use crate::assistant_config;
@@ -11,14 +11,14 @@ use anyhow::Context;
 use std::io;
 use std::path::Path;
 
-/// Parses a KakuAssistantConfig from TOML content.
+/// Parses a TankuAssistantConfig from TOML content.
 ///
 /// This function gracefully handles malformed TOML by using default values
 /// for any missing or invalid fields.
-pub(in crate::ai_config::tui) fn parse_kaku_assistant_config(raw: &str) -> KakuAssistantConfig {
+pub(in crate::ai_config::tui) fn parse_tanku_assistant_config(raw: &str) -> TankuAssistantConfig {
     let parsed = raw.parse::<toml::Value>().unwrap_or_else(|e| {
         log::warn!("failed to parse assistant.toml: {}", e);
-        push_ui_error("Kaku Assistant config TOML is malformed");
+        push_ui_error("Tanku Assistant config TOML is malformed");
         toml::Value::Table(Default::default())
     });
 
@@ -100,7 +100,7 @@ pub(in crate::ai_config::tui) fn parse_kaku_assistant_config(raw: &str) -> KakuA
         chat_model
     };
 
-    let mut cfg = KakuAssistantConfig::new(enabled, api_key, simple_model, base_url)
+    let mut cfg = TankuAssistantConfig::new(enabled, api_key, simple_model, base_url)
         .with_custom_headers(custom_headers)
         .with_auto_fix_ignored_exit_codes(auto_fix_ignored_exit_codes)
         .with_web_search(web_search_provider, web_search_api_key);
@@ -112,14 +112,14 @@ pub(in crate::ai_config::tui) fn parse_kaku_assistant_config(raw: &str) -> KakuA
     cfg
 }
 
-pub(in crate::ai_config::tui) fn get_kaku_assistant_api_key() -> Option<String> {
+pub(in crate::ai_config::tui) fn get_tanku_assistant_api_key() -> Option<String> {
     let path = assistant_config::ensure_assistant_toml_exists()
         .map_err(|e| log::debug!("assistant config not available: {}", e))
         .ok()?;
     let raw = std::fs::read_to_string(&path)
         .map_err(|e| log::debug!("failed to read assistant config: {}", e))
         .ok()?;
-    let cfg = parse_kaku_assistant_config(&raw);
+    let cfg = parse_tanku_assistant_config(&raw);
     if cfg.api_key().trim().is_empty() {
         log::debug!("assistant config has no api_key set");
         None
@@ -128,11 +128,11 @@ pub(in crate::ai_config::tui) fn get_kaku_assistant_api_key() -> Option<String> 
     }
 }
 
-pub(in crate::ai_config::tui) fn extract_kaku_assistant_fields_with_model_options(
+pub(in crate::ai_config::tui) fn extract_tanku_assistant_fields_with_model_options(
     raw: &str,
     model_options: Vec<String>,
 ) -> Vec<FieldEntry> {
-    let cfg = parse_kaku_assistant_config(raw);
+    let cfg = parse_tanku_assistant_config(raw);
     let auth_type = cfg.auth_type();
     let is_codex = auth_type == "codex";
 
@@ -148,7 +148,7 @@ pub(in crate::ai_config::tui) fn extract_kaku_assistant_fields_with_model_option
         FieldEntry {
             key: "Auth Type".into(),
             value: auth_type.to_string(),
-            // api_key = configure Kaku directly; codex = follow the user Codex connection.
+            // api_key = configure Tanku directly; codex = follow the user Codex connection.
             options: vec!["api_key".into(), "codex".into()],
             editable: true,
         },
@@ -228,8 +228,8 @@ pub(in crate::ai_config::tui) fn extract_kaku_assistant_fields_with_model_option
     fields
 }
 
-pub(in crate::ai_config::tui) fn extract_kaku_assistant_fields(raw: &str) -> Vec<FieldEntry> {
-    let cfg = parse_kaku_assistant_config(raw);
+pub(in crate::ai_config::tui) fn extract_tanku_assistant_fields(raw: &str) -> Vec<FieldEntry> {
+    let cfg = parse_tanku_assistant_config(raw);
     // codex's own model catalog (from the CLI cache), not the OpenAI-API list.
     let model_options = if cfg.auth_type() == "codex" {
         let mut options = read_codex_model_options();
@@ -240,12 +240,14 @@ pub(in crate::ai_config::tui) fn extract_kaku_assistant_fields(raw: &str) -> Vec
     } else {
         assistant_model_options_for_config(&cfg)
     };
-    extract_kaku_assistant_fields_with_model_options(raw, model_options)
+    extract_tanku_assistant_fields_with_model_options(raw, model_options)
 }
 
-pub(in crate::ai_config::tui) fn render_kaku_assistant_config(cfg: &KakuAssistantConfig) -> String {
+pub(in crate::ai_config::tui) fn render_tanku_assistant_config(
+    cfg: &TankuAssistantConfig,
+) -> String {
     let mut out = String::new();
-    out.push_str("# Kaku Assistant configuration\n");
+    out.push_str("# Tanku Assistant configuration\n");
     out.push_str(
         "# enabled: true enables command analysis suggestions; false disables requests.\n",
     );
@@ -365,11 +367,11 @@ pub(in crate::ai_config::tui) fn render_kaku_assistant_config(cfg: &KakuAssistan
 }
 
 #[cfg(test)]
-pub(in crate::ai_config::tui) fn write_kaku_assistant_config(
+pub(in crate::ai_config::tui) fn write_tanku_assistant_config(
     path: &Path,
-    cfg: &KakuAssistantConfig,
+    cfg: &TankuAssistantConfig,
 ) -> anyhow::Result<()> {
-    let out = render_kaku_assistant_config(cfg);
+    let out = render_tanku_assistant_config(cfg);
     write_atomic(path, out.as_bytes()).with_context(|| format!("write {}", path.display()))
 }
 
@@ -377,9 +379,9 @@ pub(in crate::ai_config::tui) fn write_kaku_assistant_config(
 /// top-level keys. Reconstructing the whole file used to silently turn
 /// `chat_tools_enabled = false` back into the GUI default and dropped custom
 /// integrations whenever an unrelated field was edited.
-pub(in crate::ai_config::tui) fn write_kaku_assistant_config_preserving(
+pub(in crate::ai_config::tui) fn write_tanku_assistant_config_preserving(
     path: &Path,
-    cfg: &KakuAssistantConfig,
+    cfg: &TankuAssistantConfig,
     original_raw: &str,
 ) -> anyhow::Result<()> {
     const TUI_MANAGED_KEYS: &[&str] = &[
@@ -399,7 +401,7 @@ pub(in crate::ai_config::tui) fn write_kaku_assistant_config_preserving(
         "web_search_api_key",
     ];
 
-    let canonical = render_kaku_assistant_config(cfg);
+    let canonical = render_tanku_assistant_config(cfg);
     // toml_edit keeps the user's comments, ordering, and formatting for every
     // line the TUI does not own; plain `toml` re-serialization stripped all
     // template comments on each save.
@@ -427,15 +429,15 @@ pub(in crate::ai_config::tui) fn write_kaku_assistant_config_preserving(
         .with_context(|| format!("write {}", path.display()))
 }
 
-pub(in crate::ai_config::tui) fn save_kaku_assistant_field(
+pub(in crate::ai_config::tui) fn save_tanku_assistant_field(
     field_key: &str,
     new_val: &str,
 ) -> anyhow::Result<()> {
     let path = assistant_config::ensure_assistant_toml_exists()?;
-    save_kaku_assistant_field_to_path(&path, field_key, new_val)
+    save_tanku_assistant_field_to_path(&path, field_key, new_val)
 }
 
-pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
+pub(in crate::ai_config::tui) fn save_tanku_assistant_field_to_path(
     path: &Path,
     field_key: &str,
     new_val: &str,
@@ -467,7 +469,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             String::new()
         }
     };
-    let cfg = parse_kaku_assistant_config(&raw);
+    let cfg = parse_tanku_assistant_config(&raw);
 
     // Build updated config based on which field changed.
     // Every arm must round-trip ALL fields to avoid losing values not in the changed arm,
@@ -476,7 +478,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
     let mut updated = match field_key {
         "Enabled" => {
             let enabled = matches!(new_val.trim(), "On" | "on" | "true" | "1");
-            KakuAssistantConfig::new(enabled, cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(enabled, cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
                 .with_chat_model_passthrough(&cfg)
@@ -487,7 +489,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             } else {
                 new_val.trim()
             };
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), model, cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), model, cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
                 .with_chat_model_passthrough(&cfg)
@@ -500,7 +502,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             };
             // Use choices-only passthrough: the user's explicit choice (including
             // empty) must not be overwritten by the full passthrough's restore logic.
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_chat_model(chat_model)
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
@@ -512,24 +514,24 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             } else {
                 new_val.trim()
             };
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), base_url)
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), base_url)
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
                 .with_chat_model_passthrough(&cfg)
         }
         "API Mode" => {
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
                 .with_chat_model_passthrough(&cfg)
         }
         "Native Web Search" => {
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), cfg.web_search_api_key())
                 .with_chat_model_passthrough(&cfg)
         }
-        "API Key" => KakuAssistantConfig::new(
+        "API Key" => TankuAssistantConfig::new(
             cfg.is_enabled(),
             new_val.trim(),
             cfg.model(),
@@ -551,13 +553,13 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             } else {
                 cfg.web_search_api_key().to_string()
             };
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(provider, key)
                 .with_chat_model_passthrough(&cfg)
         }
         "Search Key" => {
-            KakuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
+            TankuAssistantConfig::new(cfg.is_enabled(), cfg.api_key(), cfg.model(), cfg.base_url())
                 .with_custom_headers(cfg.custom_headers().to_vec())
                 .with_web_search(cfg.web_search_provider(), new_val.trim())
                 .with_chat_model_passthrough(&cfg)
@@ -573,7 +575,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             } else {
                 cfg.chat_model()
             };
-            KakuAssistantConfig::new(
+            TankuAssistantConfig::new(
                 cfg.is_enabled(),
                 cfg.api_key(),
                 simple_model,
@@ -595,7 +597,7 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
             } else {
                 cfg.chat_model()
             };
-            KakuAssistantConfig::new(
+            TankuAssistantConfig::new(
                 cfg.is_enabled(),
                 cfg.api_key(),
                 simple_model,
@@ -640,5 +642,5 @@ pub(in crate::ai_config::tui) fn save_kaku_assistant_field_to_path(
     };
     updated.auto_fix_ignored_exit_codes = cfg.auto_fix_ignored_exit_codes().to_vec();
 
-    write_kaku_assistant_config_preserving(path, &updated, &raw)
+    write_tanku_assistant_config_preserving(path, &updated, &raw)
 }

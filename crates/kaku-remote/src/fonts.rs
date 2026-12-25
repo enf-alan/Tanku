@@ -1,4 +1,4 @@
-//! The fonts the web page should draw with: the families of Kaku's font
+//! The fonts the web page should draw with: the families of Tanku's font
 //! config in order, and the files of those the user installed, which a
 //! browser on another computer does not have. The page fetches each file
 //! once over the session's download path and keeps it in its cache. Only
@@ -21,8 +21,8 @@ const PIXEL_SIZE: u16 = 16;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub(crate) struct FontFile {
-    /// The family as Kaku's config names it; the page registers the file
-    /// under this name, so its stack reads like Kaku's.
+    /// The family as Tanku's config names it; the page registers the file
+    /// under this name, so its stack reads like Tanku's.
     pub family: String,
     pub path: String,
     pub size: u64,
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn a_font_file_carries_what_the_page_caches_it_by() {
-        let dir = std::env::temp_dir().join(format!("kaku-font-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-font-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("Mine-Regular.otf");
         std::fs::write(&path, b"OTTO....").unwrap();

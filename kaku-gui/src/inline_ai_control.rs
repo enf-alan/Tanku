@@ -14,11 +14,11 @@ const CAPABILITY_FILE_NAME: &str = "ai_inline_capability";
 const CAPABILITY_BYTES: usize = 32;
 const CAPABILITY_ENCODED_LEN: usize = 43;
 const PRIVILEGED_USER_VARS: &[&str] = &[
-    "kaku_ai_query",
-    "kaku_last_cmd",
-    "kaku_last_exit_code",
-    "kaku_open_ai_chat",
-    "kaku_user_typing",
+    "tanku_ai_query",
+    "tanku_last_cmd",
+    "tanku_last_exit_code",
+    "tanku_open_ai_chat",
+    "tanku_user_typing",
 ];
 
 static ACTIVE_CAPABILITY: OnceLock<String> = OnceLock::new();
@@ -26,7 +26,7 @@ static ACTIVE_CAPABILITY: OnceLock<String> = OnceLock::new();
 fn capability_file_path() -> PathBuf {
     config::HOME_DIR
         .join(".config")
-        .join("kaku")
+        .join("tanku")
         .join(CAPABILITY_FILE_NAME)
 }
 
@@ -83,7 +83,7 @@ fn create_capability_file(path: &Path, capability: &str) -> Result<()> {
 }
 
 /// Loads the install-local capability, creating it without replacing a value
-/// another Kaku process may already be using.
+/// another Tanku process may already be using.
 pub fn initialize_capability() -> Result<()> {
     if ACTIVE_CAPABILITY.get().is_some() {
         return Ok(());
@@ -168,18 +168,18 @@ mod tests {
 
         assert_eq!(
             decode_control_value_with_capability(
-                "kaku_ai_query",
+                "tanku_ai_query",
                 &value,
                 Some(capability.as_str())
             ),
             Some("[mode:auto] list files")
         );
         assert_eq!(
-            decode_control_value_with_capability("kaku_ai_query", &value, Some("wrong")),
+            decode_control_value_with_capability("tanku_ai_query", &value, Some("wrong")),
             None
         );
         assert_eq!(
-            decode_control_value_with_capability("kaku_ai_query", &value, None),
+            decode_control_value_with_capability("tanku_ai_query", &value, None),
             None
         );
         assert_eq!(

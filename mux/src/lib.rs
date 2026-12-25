@@ -679,7 +679,7 @@ fn read_from_pane_pty(
 
         // On Unix, poll before read to avoid blocking indefinitely.
         // This allows the dead flag check to happen even if no data arrives.
-        // Note: Non-Unix platforms will block on read(); acceptable for macOS-only Kaku.
+        // Note: Non-Unix platforms will block on read(); acceptable for macOS-only Tanku.
         #[cfg(unix)]
         if let Some(fd) = reader_fd {
             let mut pfd = [pollfd {

@@ -19,7 +19,7 @@ impl ApiMode {
             "chat_completions" => Self::ChatCompletions,
             "responses" => Self::Responses,
             other => {
-                // Same tolerant policy as the `kaku ai` TUI, which coerces
+                // Same tolerant policy as the `tanku ai` TUI, which coerces
                 // unknown values to chat_completions: a typo in assistant.toml
                 // must degrade to the default, not disable AI entirely.
                 log::warn!("unknown api_mode `{other}` in assistant.toml; using chat_completions");
@@ -143,7 +143,7 @@ impl AssistantConfig {
         // mangle Gemini requests.
         if auth_type == "gemini_key" {
             anyhow::bail!(
-                "Gemini provider was removed in V0.10.0. Open `kaku ai` and \
+                "Gemini provider was removed in V0.10.0. Open `tanku ai` and \
                  switch to a different provider (OpenAI, Copilot, Codex, or a \
                  custom OpenAI-compatible endpoint), then update {}.",
                 path.display()
@@ -366,7 +366,7 @@ fn assistant_toml_path() -> Result<PathBuf> {
 
 /// Maps (base_url, auth_type) to a display provider name.
 ///
-/// Single source of truth for provider naming. The `kaku` binary used to
+/// Single source of truth for provider naming. The `tanku` binary used to
 /// carry a parallel `#[allow(dead_code)]` table; that copy was removed in
 /// V0.10.0 because it never matched the GUI version under maintenance.
 fn detect_provider_with_auth(base_url: &str, auth_type: &str) -> &'static str {
@@ -402,7 +402,7 @@ mod tests {
         assert!(ready("base_url = 'http://127.0.0.1:11434/v1'", false));
         assert!(ready("custom_headers = ['X-Key: abc']", false));
         for auth in ["codex", "copilot"] {
-            // `kaku ai` writes this model with Codex; it must parse while
+            // `tanku ai` writes this model with Codex; it must parse while
             // logged out, or the login problem never gets named.
             let raw = format!("auth_type = '{auth}'\nmodel = 'Follow Codex'");
             assert!(!ready(&raw, false), "{}", auth);
@@ -410,7 +410,7 @@ mod tests {
         }
     }
 
-    /// `kaku ai` writes assistant.toml and the GUI reads it; both sides assert
+    /// `tanku ai` writes assistant.toml and the GUI reads it; both sides assert
     /// the same fixture so neither can reinterpret a key on its own.
     #[test]
     fn assistant_config_matches_shared_cli_contract() {

@@ -1,0 +1,32 @@
+{
+  "spec": 0,
+  "name": "Tanku",
+  "macos": {
+    "id": "me.enf.tanku",
+    "paths": [
+      { "path": "~/.config/tanku", "kind": "data" },
+      { "path": "~/.config/tanku/tanku.lua", "kind": "user" },
+      { "path": "~/.config/tanku/zsh", "kind": "component" },
+      { "path": "~/.config/tanku/fish", "kind": "component" },
+      { "path": "~/.config/tanku/tmux", "kind": "component" },
+      { "path": "~/.config/fish/conf.d/tanku.fish", "kind": "component" },
+      { "path": "~/.zshrc.tanku-backup-*", "kind": "user" },
+      { "path": "~/.tmux.conf.tanku-backup-*", "kind": "user" },
+      { "path": "~/.config/starship.toml", "kind": "user", "shared_with": ["starship"] },
+      { "path": "~/.config/yazi/flavors/kaku-dark.yazi", "kind": "config", "shared_with": ["yazi"] },
+      { "path": "~/.config/yazi/flavors/kaku-light.yazi", "kind": "config", "shared_with": ["yazi"] },
+      { "path": "~/.terminfo/6b/kaku", "kind": "component" },
+      { "path": "~/.cache/tanku", "kind": "cache" },
+      { "path": "~/.local/share/tanku", "kind": "state" },
+      { "path": "~/Library/Application Support/tanku", "kind": "data" },
+      { "path": "~/Library/Application Support/tanku/updates", "kind": "cache" },
+      { "path": "~/Library/Application Support/tanku/staged_update", "kind": "cache" },
+      { "path": "~/Library/Caches/tanku", "kind": "cache" },
+      { "path": "~/Library/Caches/me.enf.tanku", "kind": "cache" },
+      { "path": "~/Library/Preferences/me.enf.tanku.plist", "kind": "config" },
+      { "path": "~/Library/Saved Application State/me.enf.tanku.savedState", "kind": "state" },
+      { "path": "~/Library/Application Support/CrashReporter/kaku-gui_*.plist", "kind": "log" },
+      { "path": "~/Library/Logs/DiagnosticReports/kaku-gui*", "kind": "log" }
+    ]
+  }
+}

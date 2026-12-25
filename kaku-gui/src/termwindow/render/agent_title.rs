@@ -429,7 +429,8 @@ impl crate::TermWindow {
             },
             &element,
         )?;
-        let x = window_width - right_inset - computed.bounds.width();
+        let (_, right_edge) = self.beside_side_bar();
+        let x = right_edge - right_inset - computed.bounds.width();
         // With little or no top padding the centered line would cover the
         // first row; lift it so its bottom stays at the row's top edge.
         let first_row_top = self.terminal_first_row_offset() + padding_top;
@@ -499,8 +500,8 @@ mod tests {
     #[test]
     fn a_leading_agent_name_is_dropped_since_the_mark_names_it() {
         assert_eq!(
-            agent_topic("codex", "⠋ codex | Fix padding | kaku"),
-            "Fix padding | kaku"
+            agent_topic("codex", "⠋ codex | Fix padding | tanku"),
+            "Fix padding | tanku"
         );
         assert_eq!(agent_topic("claude", "✳ Claude Code · Fix it"), "Fix it");
     }
@@ -526,7 +527,7 @@ mod tests {
         assert_eq!(agent_topic("claude", "✳"), "Claude Code");
         assert_eq!(agent_topic("claude", "✳ Claude Code"), "Claude Code");
         assert_eq!(agent_topic("codex", "⠋ codex"), "Codex");
-        assert_eq!(agent_topic("kimi", "kaku"), "Kimi");
+        assert_eq!(agent_topic("kimi", "tanku"), "Kimi");
         assert_eq!(agent_topic("kimi", ""), "Kimi");
     }
 

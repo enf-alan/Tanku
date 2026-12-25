@@ -16,8 +16,8 @@ use super::aggregate_tab_progress;
 #[derive(PartialEq, Eq, Debug)]
 pub(super) struct TitleFormatKey {
     config_generation: usize,
-    title_cols: usize,
-    mouse_col: Option<usize>,
+    tab_bar: crate::tab_layout::TabBarSpec,
+    mouse_cell: Option<(usize, usize)>,
     fullscreen: bool,
     touch_mode: bool,
     left_status: String,
@@ -87,15 +87,6 @@ where
 
 impl super::TermWindow {
     pub(super) fn capture_title_format_key(&self, window: &mux::window::Window) -> TitleFormatKey {
-        let border = self.get_os_border();
-        let tab_bar_height = self.tab_bar_pixel_height().unwrap_or(0.);
-        let tab_bar_y = if self.config.tab_bar_at_bottom {
-            ((self.dimensions.pixel_height as f32) - (tab_bar_height + border.bottom.get() as f32))
-                .max(0.)
-        } else {
-            border.top.get() as f32
-        };
-        let cell_width = self.render_metrics.cell_size.width.max(1) as usize;
         let active_idx = window.get_active_idx();
         let last_active = window.get_last_active_idx();
         let mut tabs = Vec::new();
@@ -118,13 +109,8 @@ impl super::TermWindow {
 
         TitleFormatKey {
             config_generation: self.config.generation(),
-            title_cols: self.dimensions.pixel_width / cell_width,
-            mouse_col: self.mouse.tab_bar_mouse_column(
-                tab_bar_y,
-                tab_bar_height,
-                cell_width,
-                self.config.use_fancy_tab_bar,
-            ),
+            tab_bar: self.tab_bar_spec(),
+            mouse_cell: self.tab_bar_mouse_cell(),
             fullscreen: self.layout_is_effective_fullscreen(),
             touch_mode: self.touch_mode,
             left_status: self.left_status.clone(),

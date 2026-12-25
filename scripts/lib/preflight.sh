@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared helpers for kaku release scripts.
+# Shared helpers for tanku release scripts.
 # Source from scripts/release.sh and scripts/prep_release.sh after REPO_ROOT is set.
 
 LIB_RED='\033[0;31m'

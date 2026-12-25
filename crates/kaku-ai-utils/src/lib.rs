@@ -1,9 +1,9 @@
-//! Small shared utilities for Kaku's AI-related binaries.
+//! Small shared utilities for Tanku's AI-related binaries.
 
 use std::path::{Path, PathBuf};
 
 /// Resolve the user-level Codex configuration directory consistently across
-/// Kaku's GUI and configuration CLI.
+/// Tanku's GUI and configuration CLI.
 pub fn codex_home_dir(fallback_home: &Path) -> PathBuf {
     std::env::var_os("CODEX_HOME")
         .filter(|value| !value.is_empty())

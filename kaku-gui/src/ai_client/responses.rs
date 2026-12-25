@@ -23,7 +23,7 @@ pub(super) fn translate_responses_messages(
     let mut instructions = String::new();
     let mut input = Vec::new();
     for ApiMessage(message) in messages {
-        if let Some(item) = message.get("kaku_responses_output_item") {
+        if let Some(item) = message.get("tanku_responses_output_item") {
             // A reasoning stub without its encrypted payload cannot be
             // replayed under `store: false` (providers reject it). Skip the
             // stub, keep the rest of the transcript.
@@ -814,7 +814,7 @@ fn format_response_citations(citations: &[(String, String)]) -> String {
     }
     let mut out = String::from("\n\nSources:\n");
     for (title, url) in citations {
-        // Kaku's compact Markdown renderer intentionally drops link targets,
+        // Tanku's compact Markdown renderer intentionally drops link targets,
         // so keep the URL visible for copying and terminal link detection.
         out.push_str(&format!("- {title}: {url}\n"));
     }
