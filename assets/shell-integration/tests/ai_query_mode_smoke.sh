@@ -13,17 +13,17 @@ fail() {
 zsh_script="$REPO_ROOT/assets/shell-integration/setup_zsh.sh"
 fish_script="$REPO_ROOT/assets/shell-integration/setup_fish.sh"
 
-zsh_body="$(sed -n '/_kaku_ai_query_accept_line()/,/^}/p' "$zsh_script")"
-fish_body="$(sed -n '/function __kaku_ai_query_execute/,/^end/p' "$fish_script")"
+zsh_body="$(sed -n '/_tanku_ai_query_accept_line()/,/^}/p' "$zsh_script")"
+fish_body="$(sed -n '/function __tanku_ai_query_execute/,/^end/p' "$fish_script")"
 
 [[ "$zsh_body" == *'mode="explain"'* ]] || fail "zsh explain mode missing"
 [[ "$zsh_body" == *'mode="candidates"'* ]] || fail "zsh candidates mode missing"
-[[ "$zsh_body" == *'if _kaku_set_ai_user_var "kaku_ai_query" "" && _kaku_set_ai_user_var "kaku_ai_query" "[mode:\${mode}] \${body}"; then'* ]] \
+[[ "$zsh_body" == *'if _tanku_set_ai_user_var "tanku_ai_query" "" && _tanku_set_ai_user_var "tanku_ai_query" "[mode:\${mode}] \${body}"; then'* ]] \
   || fail "zsh mode-tagged user var missing"
 
 [[ "$fish_body" == *'set mode explain'* ]] || fail "fish explain mode missing"
 [[ "$fish_body" == *'set mode candidates'* ]] || fail "fish candidates mode missing"
-[[ "$fish_body" == *'if __kaku_set_ai_user_var kaku_ai_query ""; and __kaku_set_ai_user_var kaku_ai_query "[mode:$mode] $query"'* ]] \
+[[ "$fish_body" == *'if __tanku_set_ai_user_var tanku_ai_query ""; and __tanku_set_ai_user_var tanku_ai_query "[mode:$mode] $query"'* ]] \
   || fail "fish mode-tagged user var missing"
 
 echo "ai_query_mode smoke test passed"

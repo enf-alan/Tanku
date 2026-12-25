@@ -1,20 +1,20 @@
 #!/bin/bash
-# Reset Kaku First Run Experience
-# This script is for testing purposes. It removes persisted Kaku state
-# so that Kaku will trigger the first run setup again.
+# Reset Tanku First Run Experience
+# This script is for testing purposes. It removes persisted Tanku state
+# so that Tanku will trigger the first run setup again.
 
 set -e
 
-CONFIG_DIR="$HOME/.config/kaku"
+CONFIG_DIR="$HOME/.config/tanku"
 STATE_FILE="$CONFIG_DIR/state.json"
 LEGACY_FILES=(
 	"$CONFIG_DIR/.first_run_completed"
-	"$CONFIG_DIR/.kaku_config_version"
-	"$CONFIG_DIR/.kaku_window_geometry"
-	"$CONFIG_DIR/.kaku_window_position"
+	"$CONFIG_DIR/.tanku_config_version"
+	"$CONFIG_DIR/.tanku_window_geometry"
+	"$CONFIG_DIR/.tanku_window_position"
 )
 
-echo "Resetting Kaku First Run..."
+echo "Resetting Tanku First Run..."
 
 if [[ -f "$STATE_FILE" ]]; then
 	rm "$STATE_FILE"
@@ -30,4 +30,4 @@ for file in "${LEGACY_FILES[@]}"; do
 	fi
 done
 
-echo "Now relaunch Kaku to see the First Run experience."
+echo "Now relaunch Tanku to see the First Run experience."

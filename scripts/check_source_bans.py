@@ -5,11 +5,11 @@
 
 Each rule below is written in AGENTS.md or a nested guide and is mechanical enough that a pattern decides it:
 
-- `cfg(windows)` / `target_os = "windows"` outside `deps/`: Kaku is macOS-only and the Windows code was
+- `cfg(windows)` / `target_os = "windows"` outside `deps/`: Tanku is macOS-only and the Windows code was
   removed on 2026-10-13 (AGENTS.md Working Rules). Vendored crates under `deps/` keep theirs.
 - `rust-i18n` in any Cargo.toml: the UI localization was reverted on 2026-05-18 (AGENTS.md Working Rules).
 - `enum ProviderKind` under `kaku/src/ai_config/`: no pre-baked provider abstraction (AGENTS.md Working Rules).
-- `KAKU_UPDATE_AUTO_CONFIRM=1` is set only in `kaku-gui/src/frontend.rs`, the overlay-confirmed update path
+- `TANKU_UPDATE_AUTO_CONFIRM=1` is set only in `kaku-gui/src/frontend.rs`, the overlay-confirmed update path
   (kaku-gui/AGENTS.md Practical Rules). Reading the variable, and a message telling the user how to set it,
   are not setting it. Rust, shell, Python and Lua sources are scanned.
 - The hang-sample prefix written by `kaku-gui/src/stall_watchdog.rs` and collected by `kaku/src/diagnostics.rs`
@@ -37,7 +37,7 @@ WINDOWS_CFG = re.compile(
 )
 RUST_I18N = re.compile(r"^\s*\[?[\w.\-]*\brust-i18n\b|\bpackage\s*=\s*\"rust-i18n\"", re.M)
 PROVIDER_KIND = re.compile(r"\benum\s+ProviderKind\b")
-VAR = "KAKU_UPDATE_AUTO_CONFIRM"
+VAR = "TANKU_UPDATE_AUTO_CONFIRM"
 # Setting forms only: a command string that starts with the assignment, set_var, Command::env(s).
 AUTO_CONFIRM_RUST = re.compile(
     rf"\"{VAR}=1"
@@ -141,7 +141,7 @@ def scan_file(rel: str, text: str) -> tuple[tuple[str, ...], bool]:
     if rel.endswith(".rs"):
         code = strip_rust_comments(text)
         if not vendored and WINDOWS_CFG.search(code):
-            found.append(f"{rel}: Windows cfg outside deps/; Kaku is macOS-only")
+            found.append(f"{rel}: Windows cfg outside deps/; Tanku is macOS-only")
         if rel.startswith("kaku/src/ai_config/") and PROVIDER_KIND.search(code):
             found.append(f"{rel}: enum ProviderKind; move one concrete provider at a time instead")
         sets_auto_confirm = not vendored and bool(AUTO_CONFIRM_RUST.search(code))
@@ -156,7 +156,7 @@ def scan_file(rel: str, text: str) -> tuple[tuple[str, ...], bool]:
         if RUST_I18N.search(code):
             found.append(f"{rel}: depends on rust-i18n; UI strings stay English literals")
         if not vendored and WINDOWS_CFG.search(code):
-            found.append(f"{rel}: Windows target table outside deps/; Kaku is macOS-only")
+            found.append(f"{rel}: Windows target table outside deps/; Tanku is macOS-only")
     return tuple(found), sets_auto_confirm
 
 
@@ -169,9 +169,9 @@ def problems(files: dict[str, str]) -> list[str]:
         if sets_auto_confirm:
             auto_confirm_hits.add(rel)
     for rel in sorted(auto_confirm_hits - AUTO_CONFIRM_FILES):
-        found.append(f"{rel}: sets KAKU_UPDATE_AUTO_CONFIRM=1; only the overlay-confirmed path in kaku-gui/src/frontend.rs may")
+        found.append(f"{rel}: sets TANKU_UPDATE_AUTO_CONFIRM=1; only the overlay-confirmed path in kaku-gui/src/frontend.rs may")
     for rel in sorted(AUTO_CONFIRM_FILES - auto_confirm_hits):
-        found.append(f"{rel}: listed for KAKU_UPDATE_AUTO_CONFIRM=1 but no longer sets it; drop the entry")
+        found.append(f"{rel}: listed for TANKU_UPDATE_AUTO_CONFIRM=1 but no longer sets it; drop the entry")
 
     prefixes = {}
     for rel, regex in HANG_PREFIXES.items():
@@ -228,12 +228,12 @@ def self_test() -> int:
         "rust-i18n dependency": ("kaku-gui/Cargo.toml", '[dependencies]\nrust-i18n = "3"\n'),
         "rust-i18n in deps": ("deps/new/Cargo.toml", '[dependencies.rust-i18n]\nversion = "3"\n'),
         "enum ProviderKind": ("kaku/src/ai_config/kind.rs", "pub enum ProviderKind { Assistant }\n"),
-        "auto-confirm command": ("kaku/src/new.rs", 'let cmd = format!("{}{}", "KAKU_UPDATE_AUTO_CONFIRM=1 ", bin);\n'),
-        "auto-confirm set_var": ("kaku-gui/src/new.rs", 'std::env::set_var("KAKU_UPDATE_AUTO_CONFIRM", "1");\n'),
-        "auto-confirm Command::env": ("kaku-gui/src/new.rs", 'cmd.env("KAKU_UPDATE_AUTO_CONFIRM", "1");\n'),
-        "auto-confirm shell": ("scripts/new.sh", "#!/bin/bash\nexport KAKU_UPDATE_AUTO_CONFIRM=1\n"),
+        "auto-confirm command": ("kaku/src/new.rs", 'let cmd = format!("{}{}", "TANKU_UPDATE_AUTO_CONFIRM=1 ", bin);\n'),
+        "auto-confirm set_var": ("kaku-gui/src/new.rs", 'std::env::set_var("TANKU_UPDATE_AUTO_CONFIRM", "1");\n'),
+        "auto-confirm Command::env": ("kaku-gui/src/new.rs", 'cmd.env("TANKU_UPDATE_AUTO_CONFIRM", "1");\n'),
+        "auto-confirm shell": ("scripts/new.sh", "#!/bin/bash\nexport TANKU_UPDATE_AUTO_CONFIRM=1\n"),
         "auto-confirm entry stale": ("kaku-gui/src/frontend.rs", "fn f() {}\n"),
-        "hang prefix differs": ("kaku/src/diagnostics.rs", 'const HANG_CAPTURE_PREFIX: &str = "kaku-stall-";\n'),
+        "hang prefix differs": ("kaku/src/diagnostics.rs", 'const HANG_CAPTURE_PREFIX: &str = "tanku-stall-";\n'),
         "config_version in a guide": ("AGENTS.md", f"- The current config_version is {version}.\n"),
         "config_version in a rule": (".claude/rules/new.md", f"`config_version` {version} added a key.\n"),
         "target_family windows": ("term/src/new.rs", '#[cfg(target_family = "windows")]\nfn f() {}\n'),
@@ -243,31 +243,31 @@ def self_test() -> int:
         "cfg after a glob string": ("mux/src/new.rs", 'const G: &str = "src/*.rs";\n#[cfg(windows)]\nfn f() {}\n'),
         "cfg after a quote char": ("mux/src/new.rs", "const Q: char = '\"';\n#[cfg(windows)]\nfn f() {}\n"),
         "rust-i18n package rename": ("kaku/Cargo.toml", '[dependencies]\ni18n = { package = "rust-i18n", version = "3" }\n'),
-        "auto-confirm Command::envs": ("kaku/src/new.rs", 'cmd.envs([("KAKU_UPDATE_AUTO_CONFIRM", "1")]);\n'),
-        "auto-confirm shell after ;": ("scripts/new.sh", "cd dist; KAKU_UPDATE_AUTO_CONFIRM=1 kaku update\n"),
-        "auto-confirm shell env": ("scripts/new.sh", "env -i KAKU_UPDATE_AUTO_CONFIRM=1 kaku update\n"),
-        "auto-confirm shell prefix": ("scripts/new.sh", "KAKU_UPDATE_AUTO_CONFIRM=1 kaku update\n"),
-        "auto-confirm python environ": ("scripts/new.py", 'os.environ["KAKU_UPDATE_AUTO_CONFIRM"] = "1"\n'),
-        "auto-confirm python env dict": ("scripts/new.py", 'subprocess.run(cmd, env={"KAKU_UPDATE_AUTO_CONFIRM": "1"})\n'),
-        "auto-confirm python putenv": ("scripts/new.py", 'os.putenv("KAKU_UPDATE_AUTO_CONFIRM", "1")\n'),
-        "auto-confirm python command": ("scripts/new.py", 'cmd = "KAKU_UPDATE_AUTO_CONFIRM=1 kaku update"\n'),
-        "auto-confirm lua": ("scripts/new.lua", 'os.execute("KAKU_UPDATE_AUTO_CONFIRM=1 kaku update")\n'),
+        "auto-confirm Command::envs": ("kaku/src/new.rs", 'cmd.envs([("TANKU_UPDATE_AUTO_CONFIRM", "1")]);\n'),
+        "auto-confirm shell after ;": ("scripts/new.sh", "cd dist; TANKU_UPDATE_AUTO_CONFIRM=1 tanku update\n"),
+        "auto-confirm shell env": ("scripts/new.sh", "env -i TANKU_UPDATE_AUTO_CONFIRM=1 tanku update\n"),
+        "auto-confirm shell prefix": ("scripts/new.sh", "TANKU_UPDATE_AUTO_CONFIRM=1 tanku update\n"),
+        "auto-confirm python environ": ("scripts/new.py", 'os.environ["TANKU_UPDATE_AUTO_CONFIRM"] = "1"\n'),
+        "auto-confirm python env dict": ("scripts/new.py", 'subprocess.run(cmd, env={"TANKU_UPDATE_AUTO_CONFIRM": "1"})\n'),
+        "auto-confirm python putenv": ("scripts/new.py", 'os.putenv("TANKU_UPDATE_AUTO_CONFIRM", "1")\n'),
+        "auto-confirm python command": ("scripts/new.py", 'cmd = "TANKU_UPDATE_AUTO_CONFIRM=1 tanku update"\n'),
+        "auto-confirm lua": ("scripts/new.lua", 'os.execute("TANKU_UPDATE_AUTO_CONFIRM=1 tanku update")\n'),
     }
     negatives = {
-        "comment naming cfg(windows)": ("kaku/src/new.rs", "// no #[cfg(windows)] here, Kaku is macOS-only\nfn f() {}\n"),
+        "comment naming cfg(windows)": ("kaku/src/new.rs", "// no #[cfg(windows)] here, Tanku is macOS-only\nfn f() {}\n"),
         "runtime triple check": ("window/build.rs", 'fn main() { if target.contains("windows") {} }\n'),
-        "message telling the user": ("kaku/src/new.rs", 'println!("Re-run with KAKU_UPDATE_AUTO_CONFIRM=1 set");\n'),
-        "reading the variable": ("kaku/src/new.rs", 'if std::env::var_os("KAKU_UPDATE_AUTO_CONFIRM").is_some() {}\n'),
+        "message telling the user": ("kaku/src/new.rs", 'println!("Re-run with TANKU_UPDATE_AUTO_CONFIRM=1 set");\n'),
+        "reading the variable": ("kaku/src/new.rs", 'if std::env::var_os("TANKU_UPDATE_AUTO_CONFIRM").is_some() {}\n'),
         "version number elsewhere": ("AGENTS.md", f"- Issue #{version} and V0.{version}.0 are not config versions.\n"),
         "vendored windows cfg": ("deps/new/src/lib.rs", "#[cfg(windows)]\nfn f() {}\n"),
         "block comment": ("kaku/src/new.rs", "/* #[cfg(windows)] was removed\n   on 2026-10-13 */\nfn f() {}\n"),
         "nested block comment": ("kaku/src/new.rs", "/* outer /* inner */ #[cfg(windows)] */\nfn f() {}\n"),
         "line comment after a quote char": ("kaku/src/new.rs", "const Q: char = '\"'; // #[cfg(windows)]\n"),
-        "python reads the variable": ("scripts/new.py", 'if os.environ.get("KAKU_UPDATE_AUTO_CONFIRM") == "1":\n    pass\n'),
-        "python compares it": ("scripts/new.py", 'ok = os.environ["KAKU_UPDATE_AUTO_CONFIRM"] == "1"\n'),
-        "python comment": ("scripts/new.py", "# never set KAKU_UPDATE_AUTO_CONFIRM=1 here\n"),
-        "shell comment": ("scripts/new.sh", "# KAKU_UPDATE_AUTO_CONFIRM=1 is set only by the overlay\n"),
-        "lua comment": ("scripts/new.lua", "-- KAKU_UPDATE_AUTO_CONFIRM=1 is not set here\n"),
+        "python reads the variable": ("scripts/new.py", 'if os.environ.get("TANKU_UPDATE_AUTO_CONFIRM") == "1":\n    pass\n'),
+        "python compares it": ("scripts/new.py", 'ok = os.environ["TANKU_UPDATE_AUTO_CONFIRM"] == "1"\n'),
+        "python comment": ("scripts/new.py", "# never set TANKU_UPDATE_AUTO_CONFIRM=1 here\n"),
+        "shell comment": ("scripts/new.sh", "# TANKU_UPDATE_AUTO_CONFIRM=1 is set only by the overlay\n"),
+        "lua comment": ("scripts/new.lua", "-- TANKU_UPDATE_AUTO_CONFIRM=1 is not set here\n"),
     }
     failed = 0
     for name, (rel, text) in cases.items():

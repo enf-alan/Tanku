@@ -76,7 +76,7 @@ struct CachedLeaderInfo {
 
 /// Cache of `with_root_pid(process_group_leader_pid)` to avoid repeating the
 /// full system `proc_listallpids` + per-pid `proc_pidinfo` scan on every paint.
-/// `forces_opaque_kaku_tui_background` (render hot path) and the tab bar both
+/// `forces_opaque_tanku_tui_background` (render hot path) and the tab bar both
 /// query this each frame; without a cache, multiple panes streaming output from
 /// TUI agents (claude code, codex) trigger N x ~1000 syscalls per frame.
 #[cfg(unix)]
@@ -1699,7 +1699,7 @@ mod tests {
         let mux = Arc::new(Mux::new(Some(Arc::clone(&domain))));
 
         let dir = std::env::temp_dir().join(format!(
-            "kaku-osc7577-test-{}-{}",
+            "tanku-osc7577-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

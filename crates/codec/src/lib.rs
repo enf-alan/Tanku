@@ -447,10 +447,10 @@ macro_rules! pdu {
 /// are made to the types and protocol.
 /// 46: search Pattern gained CaseSmartString, which Cmd+F always sends and an
 /// older server cannot decode, so it would drop the whole connection.
-/// 47: PaneEntry gained program_status (OSC 7501) for `kaku cli wait`; an
+/// 47: PaneEntry gained program_status (OSC 7501) for `tanku cli wait`; an
 /// older peer would misread every pane entry after it.
 /// 48: added GetLastCommandOutput / GetLastCommandOutputResponse (OSC 133)
-/// for `kaku cli get-text --last-command`.
+/// for `tanku cli get-text --last-command`.
 pub const CODEC_VERSION: usize = 48;
 
 // Defines the Pdu enum.
@@ -1172,7 +1172,7 @@ mod test {
     #[test]
     fn search_pattern_variants_keep_their_wire_positions() {
         // The mux protocol encodes enum variants by position, so a new
-        // pattern goes last; moving one would break a Kaku talking to a mux
+        // pattern goes last; moving one would break a Tanku talking to a mux
         // server from another version.
         use mux::pane::Pattern;
         let tag = |p: &Pattern| {

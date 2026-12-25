@@ -50,8 +50,8 @@ ALLOW_FILES=(
   'kaku-gui/src/stats\.rs'
   'kaku-gui/src/update\.rs'
   'kaku-gui/src/shapecache\.rs'
-  'config/src/config\.rs'          # KAKU_STARTUP_TRACE env-gated trace
-  'config/src/lua\.rs'             # KAKU_STARTUP_TRACE env-gated trace
+  'config/src/config\.rs'          # TANKU_STARTUP_TRACE env-gated trace
+  'config/src/lua\.rs'             # TANKU_STARTUP_TRACE env-gated trace
   'config/derive/'                 # proc-macro derive debug
   'term/src/test/'                 # test infrastructure helpers
 )

@@ -37,7 +37,7 @@ mod imp {
             bail!(
                 "cannot configure {name}: no `{name}` executable found on PATH or in \
                  standard locations. Install it, or pick the other shell with \
-                 `kaku init --shell <shell>`.",
+                 `tanku init --shell <shell>`.",
                 name = shell.name()
             );
         }
@@ -46,7 +46,7 @@ mod imp {
         persist_managed_shell(shell).context("remember selected shell")?;
         ensure_user_config().context("ensure user config exists")?;
 
-        install_kaku_wrapper(shell).context("install kaku wrapper")?;
+        install_tanku_wrapper(shell).context("install tanku wrapper")?;
         install_k_wrapper(shell).context("install k wrapper")?;
 
         let script_name = match shell {
@@ -54,12 +54,12 @@ mod imp {
             ManagedShell::Zsh => "setup_zsh.sh",
         };
         let script = resolve_setup_script(script_name)
-            .ok_or_else(|| anyhow!("failed to locate {} for Kaku initialization", script_name))?;
+            .ok_or_else(|| anyhow!("failed to locate {} for Tanku initialization", script_name))?;
 
         let mut cmd = Command::new("/bin/bash");
         cmd.arg(&script)
-            .env("KAKU_INIT_INTERNAL", "1")
-            .env("KAKU_TARGET_SHELL", shell.name());
+            .env("TANKU_INIT_INTERNAL", "1")
+            .env("TANKU_TARGET_SHELL", shell.name());
         if update_only {
             cmd.arg("--update-only");
         }
@@ -74,7 +74,7 @@ mod imp {
             return Ok(());
         }
 
-        bail!("kaku init failed with status {}", status);
+        bail!("tanku init failed with status {}", status);
     }
 
     fn select_shell(
@@ -105,7 +105,7 @@ mod imp {
         zsh_path: &Path,
         fish_path: &Path,
     ) -> anyhow::Result<ManagedShell> {
-        println!("Which shell should Kaku configure?");
+        println!("Which shell should Tanku configure?");
         println!(
             "  1) zsh  ({}){}",
             zsh_path.display(),
@@ -159,7 +159,7 @@ mod imp {
         }
     }
 
-    fn install_kaku_wrapper(shell: ManagedShell) -> anyhow::Result<()> {
+    fn install_tanku_wrapper(shell: ManagedShell) -> anyhow::Result<()> {
         let wrapper_path = wrapper_path(shell);
         let wrapper_dir = wrapper_path
             .parent()
@@ -175,28 +175,28 @@ mod imp {
             })?;
         }
 
-        let preferred_bin = resolve_preferred_kaku_bin()
-            .unwrap_or_else(|| PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku"));
+        let preferred_bin = resolve_preferred_tanku_bin()
+            .unwrap_or_else(|| PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku"));
         let preferred_bin = escape_for_double_quotes(&preferred_bin.display().to_string());
 
         let script = format!(
             r#"#!/bin/bash
 set -euo pipefail
 
-if [[ -n "${{KAKU_BIN:-}}" && -x "${{KAKU_BIN}}" ]]; then
-	exec "${{KAKU_BIN}}" "$@"
+if [[ -n "${{TANKU_BIN:-}}" && -x "${{TANKU_BIN}}" ]]; then
+	exec "${{TANKU_BIN}}" "$@"
 fi
 
 for candidate in \
 	"{preferred_bin}" \
-	"/Applications/Kaku.app/Contents/MacOS/kaku" \
-	"$HOME/Applications/Kaku.app/Contents/MacOS/kaku"; do
+	"/Applications/Tanku.app/Contents/MacOS/tanku" \
+	"$HOME/Applications/Tanku.app/Contents/MacOS/tanku"; do
 	if [[ -n "$candidate" && -x "$candidate" ]]; then
 		exec "$candidate" "$@"
 	fi
 done
 
-echo "kaku: Kaku.app not found. Expected /Applications/Kaku.app." >&2
+echo "tanku: Tanku.app not found. Expected /Applications/Tanku.app." >&2
 exit 127
 "#
         );
@@ -220,9 +220,9 @@ exit 127
         // If something else already owns this path and it is not our wrapper, skip.
         if k_path.exists() {
             let content = fs::read_to_string(&k_path).unwrap_or_default();
-            if !content.contains("Kaku") && !content.contains("kaku") {
+            if !content.contains("Tanku") && !content.contains("tanku") {
                 eprintln!(
-                    "k: {} already exists and does not appear to be a Kaku wrapper; skipping.",
+                    "k: {} already exists and does not appear to be a Tanku wrapper; skipping.",
                     k_path.display()
                 );
                 return Ok(());
@@ -237,7 +237,7 @@ exit 127
         }
 
         let preferred_k_bin = resolve_preferred_k_bin()
-            .unwrap_or_else(|| PathBuf::from("/Applications/Kaku.app/Contents/MacOS/k"));
+            .unwrap_or_else(|| PathBuf::from("/Applications/Tanku.app/Contents/MacOS/k"));
         let preferred_k_bin = escape_for_double_quotes(&preferred_k_bin.display().to_string());
 
         let script = format!(
@@ -246,14 +246,14 @@ set -euo pipefail
 
 for candidate in \
 	"{preferred_k_bin}" \
-	"/Applications/Kaku.app/Contents/MacOS/k" \
-	"$HOME/Applications/Kaku.app/Contents/MacOS/k"; do
+	"/Applications/Tanku.app/Contents/MacOS/k" \
+	"$HOME/Applications/Tanku.app/Contents/MacOS/k"; do
 	if [[ -n "$candidate" && -x "$candidate" ]]; then
 		exec "$candidate" "$@"
 	fi
 done
 
-echo "k: Kaku.app not found. Run 'kaku init' after installing Kaku." >&2
+echo "k: Tanku.app not found. Run 'tanku init' after installing Tanku." >&2
 exit 127
 "#
         );
@@ -274,7 +274,7 @@ exit 127
         };
         config::HOME_DIR
             .join(".config")
-            .join("kaku")
+            .join("tanku")
             .join(dir)
             .join("bin")
             .join("k")
@@ -282,17 +282,17 @@ exit 127
 
     fn resolve_preferred_k_bin() -> Option<PathBuf> {
         if let Ok(exe) = std::env::current_exe() {
-            // current_exe is the `kaku` binary; `k` sits alongside it.
+            // current_exe is the `tanku` binary; `k` sits alongside it.
             let k_candidate = exe.with_file_name("k");
             if is_executable_file(&k_candidate) {
                 return Some(k_candidate);
             }
         }
         for candidate in [
-            PathBuf::from("/Applications/Kaku.app/Contents/MacOS/k"),
+            PathBuf::from("/Applications/Tanku.app/Contents/MacOS/k"),
             config::HOME_DIR
                 .join("Applications")
-                .join("Kaku.app")
+                .join("Tanku.app")
                 .join("Contents")
                 .join("MacOS")
                 .join("k"),
@@ -311,14 +311,14 @@ exit 127
         };
         config::HOME_DIR
             .join(".config")
-            .join("kaku")
+            .join("tanku")
             .join(dir)
             .join("bin")
-            .join("kaku")
+            .join("tanku")
     }
 
-    fn resolve_preferred_kaku_bin() -> Option<PathBuf> {
-        if let Some(path) = std::env::var_os("KAKU_BIN") {
+    fn resolve_preferred_tanku_bin() -> Option<PathBuf> {
+        if let Some(path) = std::env::var_os("TANKU_BIN") {
             let path = PathBuf::from(path);
             if is_executable_file(&path) {
                 return Some(path);
@@ -329,7 +329,7 @@ exit 127
             if exe
                 .file_name()
                 .and_then(|n| n.to_str())
-                .map(|n| n.eq_ignore_ascii_case("kaku"))
+                .map(|n| n.eq_ignore_ascii_case("tanku"))
                 .unwrap_or(false)
                 && is_executable_file(&exe)
             {
@@ -338,13 +338,13 @@ exit 127
         }
 
         for candidate in [
-            PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku"),
+            PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku"),
             config::HOME_DIR
                 .join("Applications")
-                .join("Kaku.app")
+                .join("Tanku.app")
                 .join("Contents")
                 .join("MacOS")
-                .join("kaku"),
+                .join("tanku"),
         ] {
             if is_executable_file(&candidate) {
                 return Some(candidate);
@@ -406,13 +406,13 @@ exit 127
         }
 
         candidates.push(PathBuf::from(format!(
-            "/Applications/Kaku.app/Contents/Resources/{}",
+            "/Applications/Tanku.app/Contents/Resources/{}",
             script_name
         )));
         candidates.push(
             config::HOME_DIR
                 .join("Applications")
-                .join("Kaku.app")
+                .join("Tanku.app")
                 .join("Contents")
                 .join("Resources")
                 .join(script_name),
@@ -470,11 +470,11 @@ exit 127
         }
 
         fn checkout() -> PathBuf {
-            PathBuf::from("/Users/someone/src/Kaku")
+            PathBuf::from("/Users/someone/src/Tanku")
         }
 
         fn app_exe() -> PathBuf {
-            PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku")
+            PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku")
         }
 
         #[test]
@@ -491,7 +491,7 @@ exit 127
             assert_eq!(
                 candidates.first(),
                 Some(&PathBuf::from(
-                    "/Applications/Kaku.app/Contents/Resources/setup_zsh.sh"
+                    "/Applications/Tanku.app/Contents/Resources/setup_zsh.sh"
                 )),
                 "the bundled script comes first: {candidates:?}"
             );

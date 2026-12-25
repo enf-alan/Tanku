@@ -14,12 +14,12 @@ pub(crate) fn memory_file_path() -> PathBuf {
 #[allow(dead_code)]
 pub(crate) fn onboarding_flag_path() -> PathBuf {
     if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
-        PathBuf::from(xdg).join("kaku").join("ai_chat_onboarded")
+        PathBuf::from(xdg).join("tanku").join("ai_chat_onboarded")
     } else {
         let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
         PathBuf::from(home)
             .join(".config")
-            .join("kaku")
+            .join("tanku")
             .join("ai_chat_onboarded")
     }
 }
@@ -78,7 +78,7 @@ pub(super) fn truncate_and_spill(result: String, cap: usize) -> Result<String> {
         .unwrap_or(0);
     let truncated = &result[..boundary];
     let tmp_path = std::env::temp_dir().join(format!(
-        "kaku_tool_{}_{}.txt",
+        "tanku_tool_{}_{}.txt",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

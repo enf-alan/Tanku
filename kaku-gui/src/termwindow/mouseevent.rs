@@ -216,7 +216,7 @@ fn terminal_context_menu_actions(has_selection: bool) -> Vec<(&'static str, KeyA
         ("Search", KeyAssignment::Search(Pattern::default())),
         (
             "AI Chat",
-            KeyAssignment::EmitEvent("kaku-ai-chat".to_string()),
+            KeyAssignment::EmitEvent("tanku-ai-chat".to_string()),
         ),
         ("Command Palette", KeyAssignment::ActivateCommandPalette),
         (
@@ -267,11 +267,11 @@ fn tab_context_menu_actions() -> [(&'static str, KeyAssignment); 3] {
     ]
 }
 
-/// Context-menu items deliberately have no AppKit keyEquivalent. Kaku's
+/// Context-menu items deliberately have no AppKit keyEquivalent. Tanku's
 /// configurable InputMap remains the shortcut source of truth.
 #[cfg(target_os = "macos")]
 fn pane_action_menu_item(title: &str, action: KeyAssignment, pane_id: usize) -> MenuItem {
-    let item = MenuItem::new_with(title, Some(sel!(kakuPerformKeyAssignment:)), "");
+    let item = MenuItem::new_with(title, Some(sel!(tankuPerformKeyAssignment:)), "");
     item.set_represented_item(RepresentedItem::KeyAssignmentForPane { action, pane_id });
     item
 }
@@ -543,7 +543,7 @@ fn title_area_double_click_zoom_action(window_state: WindowState) -> TitleAreaZo
 
     if cfg!(target_os = "macos") {
         // NSWindow::zoom: toggles using AppKit's actual zoom state. That is more
-        // reliable than Kaku's cached WindowState after cross-screen/multi-window moves.
+        // reliable than Tanku's cached WindowState after cross-screen/multi-window moves.
         return TitleAreaZoomAction::Maximize;
     }
 

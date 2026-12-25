@@ -1,6 +1,6 @@
-//! AI client for Kaku's built-in chat overlay.
+//! AI client for Tanku's built-in chat overlay.
 //!
-//! Reads API config from `~/.config/kaku/assistant.toml` and provides
+//! Reads API config from `~/.config/tanku/assistant.toml` and provides
 //! synchronous streaming clients for OpenAI-compatible Chat Completions and
 //! Responses APIs.
 //! Supports function/tool calling for agentic workflows.
@@ -112,7 +112,7 @@ impl ApiMessage {
     /// outputs on the next step, so reducing these to chat-completion messages
     /// loses protocol state.
     pub fn responses_output_item(item: serde_json::Value) -> Self {
-        Self(serde_json::json!({ "kaku_responses_output_item": item }))
+        Self(serde_json::json!({ "tanku_responses_output_item": item }))
     }
 
     /// Approximate serialized byte size of this message. Used for history-budget
@@ -1363,7 +1363,7 @@ mod tests {
             reasoning_summary: Some("auto".to_string()),
             base_url: format!("http://{address}/v1"),
             headers: vec![("x-codex-provider".to_string(), "followed".to_string())],
-            query_params: vec![("tenant".to_string(), "kaku".to_string())],
+            query_params: vec![("tenant".to_string(), "tanku".to_string())],
             credential: CodexCredential::None,
             request_max_attempts: 1,
             stream_max_retries: 0,
@@ -1391,7 +1391,7 @@ mod tests {
             .expect("Codex request separator")
             + 4;
         let headers = String::from_utf8_lossy(&request[..header_end]).to_ascii_lowercase();
-        assert!(headers.starts_with("post /v1/responses?tenant=kaku http/1.1"));
+        assert!(headers.starts_with("post /v1/responses?tenant=tanku http/1.1"));
         assert!(headers.contains("x-codex-provider: followed"));
         assert!(!headers.contains("authorization:"));
         let body: serde_json::Value =
@@ -1453,7 +1453,7 @@ mod tests {
             reasoning_summary: None,
             base_url: format!("http://{address}/v1"),
             headers: vec![("x-codex-provider".to_string(), "followed".to_string())],
-            query_params: vec![("tenant".to_string(), "kaku".to_string())],
+            query_params: vec![("tenant".to_string(), "tanku".to_string())],
             credential: CodexCredential::Bearer("models-key".to_string()),
             request_max_attempts: 1,
             stream_max_retries: 0,
@@ -1468,7 +1468,7 @@ mod tests {
         server.join().expect("mock models provider");
         let request = request_rx.recv().expect("captured models request");
         let headers = String::from_utf8_lossy(&request).to_ascii_lowercase();
-        assert!(headers.starts_with("get /v1/models?tenant=kaku http/1.1"));
+        assert!(headers.starts_with("get /v1/models?tenant=tanku http/1.1"));
         assert!(headers.contains("x-codex-provider: followed"));
         assert!(headers.contains("authorization: bearer models-key"));
     }
@@ -1700,7 +1700,7 @@ mod tests {
             chat_model_choices: Vec::new(),
             base_url: "https://example.test/v1".to_string(),
             custom_headers: vec![
-                ("User-Agent".to_string(), "Kaku-Test".to_string()),
+                ("User-Agent".to_string(), "Tanku-Test".to_string()),
                 ("X-Customer-ID".to_string(), "acme".to_string()),
             ],
             provider: "Custom".to_string(),
@@ -1724,7 +1724,7 @@ mod tests {
         let user_agents = headers.get_all(USER_AGENT).iter().collect::<Vec<_>>();
 
         assert_eq!(user_agents.len(), 1);
-        assert_eq!(user_agents[0], "Kaku-Test");
+        assert_eq!(user_agents[0], "Tanku-Test");
         assert_eq!(
             headers.get(AUTHORIZATION).and_then(|v| v.to_str().ok()),
             Some("Bearer test-token")

@@ -2,7 +2,7 @@
 
 ## Scope
 
-`termwiz/` contains terminal UI primitives, widgets, input handling helpers, and rendering utilities used by Kaku command-line and overlay flows.
+`termwiz/` contains terminal UI primitives, widgets, input handling helpers, and rendering utilities used by Tanku command-line and overlay flows.
 
 ## Where to Look
 
@@ -13,7 +13,7 @@
 
 ## Practical Rules
 
-- Keep primitives generic; do not leak Kaku-specific policy into reusable widgets.
+- Keep primitives generic; do not leak Tanku-specific policy into reusable widgets.
 
 ## Verification
 

@@ -32,19 +32,19 @@ pub struct StagedUpdateInfo {
     pub body: String,
     pub staged_at: u64,
     pub verified: bool,
-    /// Path to the extracted Kaku.app inside the staged_update directory.
+    /// Path to the extracted Tanku.app inside the staged_update directory.
     pub app_path: String,
 }
 
 const STAGED_DIR_NAME: &str = "staged_update";
 const STAGED_LOCK_NAME: &str = "staged_update.lock";
 const STAGED_META_NAME: &str = "metadata.json";
-const UPDATE_ZIP_NAME: &str = "kaku_for_update.zip";
-const UPDATE_SHA_NAME: &str = "kaku_for_update.zip.sha256";
+const UPDATE_ZIP_NAME: &str = "tanku_for_update.zip";
+const UPDATE_SHA_NAME: &str = "tanku_for_update.zip.sha256";
 const LATEST_ZIP_URL: &str =
-    "https://github.com/tw93/Kaku/releases/latest/download/kaku_for_update.zip";
+    "https://github.com/enf-alan/Tanku/releases/latest/download/tanku_for_update.zip";
 const LATEST_SHA_URL: &str =
-    "https://github.com/tw93/Kaku/releases/latest/download/kaku_for_update.zip.sha256";
+    "https://github.com/enf-alan/Tanku/releases/latest/download/tanku_for_update.zip.sha256";
 /// Staged updates older than this are considered expired.
 const STAGED_MAX_AGE_SECS: u64 = 7 * 24 * 3600;
 
@@ -128,7 +128,7 @@ fn now_unix_secs() -> u64 {
 
 /// RAII guard around an exclusive `flock` on the staging lock file.
 ///
-/// Two Kaku processes started at once would otherwise race on
+/// Two Tanku processes started at once would otherwise race on
 /// `staged_update/`: one tears it down with `remove_dir_all` while the other
 /// is mid-extract. Holding `flock(LOCK_EX | LOCK_NB)` for the duration of
 /// `download_and_stage_update` serializes them. The kernel automatically
@@ -158,7 +158,7 @@ impl StagedUpdateLock {
         if rc != 0 {
             let err = std::io::Error::last_os_error();
             if matches!(err.raw_os_error(), Some(libc::EWOULDBLOCK)) {
-                anyhow::bail!("another Kaku process is already staging an update");
+                anyhow::bail!("another Tanku process is already staging an update");
             }
             return Err(anyhow!(
                 "failed to acquire staging lock {}: {}",
@@ -181,7 +181,7 @@ fn curl_get_release_json(url: &str, proxy: &Option<String>) -> anyhow::Result<Re
         .arg("--connect-timeout")
         .arg("15")
         .arg("--user-agent")
-        .arg(format!("kaku/{}", wezterm_version()))
+        .arg(format!("tanku/{}", wezterm_version()))
         .arg(url);
     apply_to_command(&mut cmd, proxy);
 
@@ -198,7 +198,7 @@ fn curl_get_release_json(url: &str, proxy: &Option<String>) -> anyhow::Result<Re
 pub fn get_latest_release_info() -> anyhow::Result<Release> {
     let proxy = detect_system_proxy();
     curl_get_release_json(
-        "https://api.github.com/repos/tw93/Kaku/releases/latest",
+        "https://api.github.com/repos/enf-alan/Tanku/releases/latest",
         &proxy,
     )
     .or_else(|_| get_latest_tag_via_redirect(&proxy))
@@ -218,7 +218,7 @@ fn get_latest_tag_via_redirect(proxy: &Option<String>) -> anyhow::Result<Release
         .arg("%{url_effective}")
         .arg("--output")
         .arg("/dev/null")
-        .arg("https://github.com/tw93/Kaku/releases/latest");
+        .arg("https://github.com/enf-alan/Tanku/releases/latest");
     apply_to_command(&mut cmd, proxy);
 
     let output = cmd.output().map_err(|e| anyhow!("curl failed: {}", e))?;
@@ -238,7 +238,7 @@ fn get_latest_tag_via_redirect(proxy: &Option<String>) -> anyhow::Result<Release
     Ok(Release {
         url: String::new(),
         body: String::new(),
-        html_url: "https://github.com/tw93/Kaku/releases/latest".to_string(),
+        html_url: "https://github.com/enf-alan/Tanku/releases/latest".to_string(),
         tag_name: tag.to_string(),
         assets: vec![],
     })
@@ -248,7 +248,7 @@ fn get_latest_tag_via_redirect(proxy: &Option<String>) -> anyhow::Result<Release
 pub fn get_nightly_release_info() -> anyhow::Result<Release> {
     let proxy = detect_system_proxy();
     curl_get_release_json(
-        "https://api.github.com/repos/tw93/Kaku/releases/tags/nightly",
+        "https://api.github.com/repos/enf-alan/Tanku/releases/tags/nightly",
         &proxy,
     )
 }
@@ -330,7 +330,7 @@ fn curl_download_to_file(
         .arg("--connect-timeout")
         .arg("20")
         .arg("--user-agent")
-        .arg(format!("kaku/{}", wezterm_version()))
+        .arg(format!("tanku/{}", wezterm_version()))
         .arg("--output")
         .arg(output_path)
         .arg(url);
@@ -357,7 +357,7 @@ fn curl_get_text(url: &str, proxy: &Option<String>) -> anyhow::Result<String> {
         .arg("--connect-timeout")
         .arg("15")
         .arg("--user-agent")
-        .arg(format!("kaku/{}", wezterm_version()))
+        .arg(format!("tanku/{}", wezterm_version()))
         .arg(url);
     apply_to_command(&mut cmd, proxy);
 
@@ -413,8 +413,8 @@ fn verify_sha256(zip_path: &Path, checksum_text: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn find_kaku_app(extracted_dir: &Path) -> Option<PathBuf> {
-    let direct = extracted_dir.join("Kaku.app");
+fn find_tanku_app(extracted_dir: &Path) -> Option<PathBuf> {
+    let direct = extracted_dir.join("Tanku.app");
     if direct.exists() {
         return Some(direct);
     }
@@ -425,7 +425,7 @@ fn find_kaku_app(extracted_dir: &Path) -> Option<PathBuf> {
         if path
             .file_name()
             .and_then(|n| n.to_str())
-            .map(|n| n.eq_ignore_ascii_case("Kaku.app"))
+            .map(|n| n.eq_ignore_ascii_case("Tanku.app"))
             .unwrap_or(false)
         {
             return Some(path);
@@ -462,7 +462,7 @@ fn download_and_stage_update(
     release: &Release,
     proxy: &Option<String>,
 ) -> anyhow::Result<StagedUpdateInfo> {
-    // Hold an exclusive lock for the whole staging operation so two Kaku
+    // Hold an exclusive lock for the whole staging operation so two Tanku
     // processes cannot trample each other's `staged_update/` directory.
     let _lock = StagedUpdateLock::try_acquire()?;
 
@@ -511,8 +511,8 @@ fn download_and_stage_update(
     }
 
     // 4. Find and verify the extracted app
-    let new_app_path = find_kaku_app(&extracted_dir)
-        .ok_or_else(|| anyhow!("update package does not contain Kaku.app"))?;
+    let new_app_path = find_tanku_app(&extracted_dir)
+        .ok_or_else(|| anyhow!("update package does not contain Tanku.app"))?;
 
     let new_version = read_app_version(&new_app_path)?;
     let current = wezterm_version();
@@ -561,7 +561,7 @@ fn update_checker() {
     log::info!("update_checker thread started");
 
     let initial_interval = Duration::from_secs(3);
-    let force_ui = std::env::var_os("KAKU_ALWAYS_SHOW_UPDATE_UI").is_some();
+    let force_ui = std::env::var_os("TANKU_ALWAYS_SHOW_UPDATE_UI").is_some();
 
     let update_file_name = config::DATA_DIR.join("check_update");
 
@@ -730,13 +730,13 @@ fn show_update_notification(tag: &str) {
         persistent_toast_notification_with_click_to_open_url(
             "Update Ready",
             &format!("{} is ready. Click to restart and update.", version),
-            "kaku://update",
+            "tanku://update",
         );
     } else {
         persistent_toast_notification_with_click_to_open_url(
             "Update Available",
             &format!("{} is available. Click to update.", version),
-            "kaku://update",
+            "tanku://update",
         );
     }
 }
@@ -815,17 +815,17 @@ fn check_update_completed() {
 
 // ---------------------------------------------------------------------------
 // Helper script for restart-to-update (duplicated from kaku/src/update.rs
-// because kaku-gui does not depend on the kaku crate).
+// because kaku-gui does not depend on the tanku crate).
 // ---------------------------------------------------------------------------
 
-/// Resolve the installed Kaku.app path, matching the logic in the CLI crate.
+/// Resolve the installed Tanku.app path, matching the logic in the CLI crate.
 pub fn resolve_target_app_path() -> anyhow::Result<PathBuf> {
-    if let Some(path) = std::env::var_os("KAKU_UPDATE_TARGET_APP") {
+    if let Some(path) = std::env::var_os("TANKU_UPDATE_TARGET_APP") {
         let app = PathBuf::from(path);
-        if app.ends_with("Kaku.app") {
+        if app.ends_with("Tanku.app") {
             return Ok(app);
         }
-        anyhow::bail!("KAKU_UPDATE_TARGET_APP must point to Kaku.app");
+        anyhow::bail!("TANKU_UPDATE_TARGET_APP must point to Tanku.app");
     }
 
     let exe = std::env::current_exe().map_err(|e| anyhow!("resolve current executable: {}", e))?;
@@ -833,19 +833,19 @@ pub fn resolve_target_app_path() -> anyhow::Result<PathBuf> {
         if ancestor
             .file_name()
             .and_then(|n| n.to_str())
-            .map(|n| n.eq_ignore_ascii_case("Kaku.app"))
+            .map(|n| n.eq_ignore_ascii_case("Tanku.app"))
             .unwrap_or(false)
         {
             return Ok(ancestor.to_path_buf());
         }
     }
 
-    let default_app = PathBuf::from("/Applications/Kaku.app");
+    let default_app = PathBuf::from("/Applications/Tanku.app");
     if default_app.exists() {
         return Ok(default_app);
     }
 
-    anyhow::bail!("cannot locate installed Kaku.app")
+    anyhow::bail!("cannot locate installed Tanku.app")
 }
 
 pub fn write_update_helper_script(script_path: &Path) -> anyhow::Result<()> {
@@ -873,15 +873,15 @@ pub fn spawn_update_helper(
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
 
-    // Validate paths end with Kaku.app.
-    if !target_app.ends_with("Kaku.app") {
+    // Validate paths end with Tanku.app.
+    if !target_app.ends_with("Tanku.app") {
         anyhow::bail!(
-            "target_app must end with Kaku.app: {}",
+            "target_app must end with Tanku.app: {}",
             target_app.display()
         );
     }
-    if !new_app.ends_with("Kaku.app") {
-        anyhow::bail!("new_app must end with Kaku.app: {}", new_app.display());
+    if !new_app.ends_with("Tanku.app") {
+        anyhow::bail!("new_app must end with Tanku.app: {}", new_app.display());
     }
 
     Command::new("/usr/bin/nohup")
@@ -893,9 +893,9 @@ pub fn spawn_update_helper(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        // Kaku.app runs as a launchd job, and launchd kills what is left of
-        // its process group when kaku-gui exits: the helper stops Kaku first,
-        // so in Kaku's group it died before replacing the app (#591). The
+        // Tanku.app runs as a launchd job, and launchd kills what is left of
+        // its process group when kaku-gui exits: the helper stops Tanku first,
+        // so in Tanku's group it died before replacing the app (#591). The
         // group only covers the moment until the helper hands itself to its
         // own launchd job; see scripts/update_helper.sh.
         .process_group(0)
@@ -908,9 +908,9 @@ pub fn spawn_update_helper(
 mod tests {
     use super::*;
 
-    // A Kaku.app launched from Finder is a launchd job whose process group
+    // A Tanku.app launched from Finder is a launchd job whose process group
     // launchd kills once kaku-gui exits, so the helper must lead its own group
-    // or it dies right after stopping Kaku (#591).
+    // or it dies right after stopping Tanku (#591).
     #[test]
     fn update_helper_leads_its_own_process_group() {
         let tmp = tempfile::tempdir().expect("create tempdir");
@@ -921,7 +921,7 @@ mod tests {
             "printf '%s %s\\n' \"$$\" \"$(ps -o pgid= -p $$ | tr -d ' ')\" > \"$3/pgid.tmp\"\nmv \"$3/pgid.tmp\" \"$3/pgid\"\n",
         )
         .unwrap();
-        let app = tmp.path().join("Kaku.app");
+        let app = tmp.path().join("Tanku.app");
         spawn_update_helper(&script, &app, &app, tmp.path()).expect("spawn helper");
 
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
@@ -950,7 +950,7 @@ mod tests {
 
         // An unsigned bundle must be refused, not just looked at.
         let tmp = tempfile::tempdir().unwrap();
-        let app = tmp.path().join("Kaku.app");
+        let app = tmp.path().join("Tanku.app");
         std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         std::fs::write(app.join("Contents/MacOS/kaku-gui"), "#!/bin/sh\n").unwrap();
         assert!(kaku::verify_app_signature(&app).is_err());
@@ -978,13 +978,13 @@ mod tests {
             body: "some release notes".to_string(),
             staged_at: 1700000000,
             verified: true,
-            app_path: "/tmp/test/Kaku.app".to_string(),
+            app_path: "/tmp/test/Tanku.app".to_string(),
         };
         let json = serde_json::to_string_pretty(&info).unwrap();
         let parsed: StagedUpdateInfo = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed.tag, "V0.9.0");
         assert!(parsed.verified);
-        assert_eq!(parsed.app_path, "/tmp/test/Kaku.app");
+        assert_eq!(parsed.app_path, "/tmp/test/Tanku.app");
     }
 
     #[test]
@@ -1057,8 +1057,8 @@ mod tests {
             .expect("ditto");
         assert!(ditto_status.success(), "ditto extraction should succeed");
 
-        // Find Kaku.app
-        let app_path = find_kaku_app(&extracted).expect("should find Kaku.app");
+        // Find Tanku.app
+        let app_path = find_tanku_app(&extracted).expect("should find Tanku.app");
         println!("found app: {}", app_path.display());
         assert!(app_path.exists());
 

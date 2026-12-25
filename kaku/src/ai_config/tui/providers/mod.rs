@@ -1,4 +1,4 @@
-//! Provider configuration, usage scraping, and quota formatting for `kaku ai`.
+//! Provider configuration, usage scraping, and quota formatting for `tanku ai`.
 //!
 //! This submodule isolates the AI-tool usage subsystem (Antigravity sqlite /
 //! protobuf probing, Codex/Claude/Kimi/Copilot/Gemini fetchers, OAuth
@@ -25,7 +25,7 @@ use super::{
     extract_antigravity_fields, kimi_credentials_path, read_json_file_with_debug, FieldEntry, Tool,
     FOLLOW_CODEX_MODEL,
 };
-use assistant::{extract_kaku_assistant_fields_with_model_options, parse_kaku_assistant_config};
+use assistant::{extract_tanku_assistant_fields_with_model_options, parse_tanku_assistant_config};
 use codex::{codex_home_dir, read_codex_model_options};
 
 const USAGE_CACHE_TTL: Duration = Duration::from_secs(120);
@@ -89,42 +89,42 @@ pub(super) struct UsageSummaryUpdate {
 pub(super) fn codex_usage_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("codex_usage.json")
 }
 
 pub(super) fn claude_usage_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("claude_usage.json")
 }
 
 pub(super) fn copilot_usage_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("copilot_usage.json")
 }
 
 pub(super) fn kimi_usage_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("kimi_usage.json")
 }
 
 pub(super) fn antigravity_usage_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("antigravity_usage.json")
 }
 
 pub(super) fn assistant_models_cache_path() -> PathBuf {
     config::HOME_DIR
         .join(".cache")
-        .join("kaku")
+        .join("tanku")
         .join("assistant_models.json")
 }
 
@@ -1181,7 +1181,7 @@ pub(super) fn parse_antigravity_usage_snapshot(
 
 pub(super) fn load_antigravity_usage_snapshot() -> Option<AntigravityUsageSnapshot> {
     let cache_path = antigravity_usage_cache_path();
-    // Antigravity model selection can change out of band while Kaku is open,
+    // Antigravity model selection can change out of band while Tanku is open,
     // so prefer a live local fetch and only fall back to cache when it fails.
     if let Some(live) = fetch_antigravity_usage_json() {
         write_json_cache(&cache_path, &live);
@@ -1256,7 +1256,7 @@ pub(super) fn format_reset_time_from_iso(reset_at: &str) -> Option<String> {
 pub(super) fn supports_remote_usage(tool: Tool) -> bool {
     matches!(
         tool,
-        Tool::KakuAssistant
+        Tool::TankuAssistant
             | Tool::ClaudeCode
             | Tool::Codex
             | Tool::Kimi
@@ -1267,7 +1267,7 @@ pub(super) fn supports_remote_usage(tool: Tool) -> bool {
 
 pub(super) fn load_usage_update(tool: Tool) -> UsageSummaryUpdate {
     match tool {
-        Tool::KakuAssistant => {
+        Tool::TankuAssistant => {
             let path = match assistant_config::ensure_assistant_toml_exists() {
                 Ok(path) => path,
                 Err(err) => {
@@ -1284,7 +1284,7 @@ pub(super) fn load_usage_update(tool: Tool) -> UsageSummaryUpdate {
                 }
             };
             let raw = std::fs::read_to_string(&path).unwrap_or_default();
-            let cfg = parse_kaku_assistant_config(&raw);
+            let cfg = parse_tanku_assistant_config(&raw);
             // Codex following mode uses the CLI model catalog rather than
             // assistant.toml's api_key/base_url model endpoint.
             let model_options = if cfg.auth_type() == "codex" {
@@ -1299,7 +1299,7 @@ pub(super) fn load_usage_update(tool: Tool) -> UsageSummaryUpdate {
             UsageSummaryUpdate {
                 tool,
                 summary: None,
-                fields: Some(extract_kaku_assistant_fields_with_model_options(
+                fields: Some(extract_tanku_assistant_fields_with_model_options(
                     &raw,
                     model_options,
                 )),

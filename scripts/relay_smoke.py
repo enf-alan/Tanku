@@ -9,8 +9,8 @@ the script ends; no real Mac, device or pairing is touched), then checks
 health, status, the page redirect, a browser joining, data both ways with its
 round trip, the close codes the page relies on (4403, 4409, 4429) passing
 through, and a foreign Origin refused. When the relay asks for an access code
-it uses KAKU_RELAY_ACCESS, else this Mac's saved code
-(~/.local/share/kaku/remote-access); the code is never printed.
+it uses TANKU_RELAY_ACCESS, else this Mac's saved code
+(~/.local/share/tanku/remote-access); the code is never printed.
 
 Run it after every `fly deploy`. Exit status is the number of failed checks.
 Standard library only.
@@ -30,7 +30,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ACCESS_FILE = os.path.expanduser("~/.local/share/kaku/remote-access")
+ACCESS_FILE = os.path.expanduser("~/.local/share/tanku/remote-access")
 KIND_DATA = 0
 
 
@@ -141,7 +141,7 @@ def http_get(url, headers=None):
 
 
 def access_code():
-    code = os.environ.get("KAKU_RELAY_ACCESS", "").strip()
+    code = os.environ.get("TANKU_RELAY_ACCESS", "").strip()
     if not code and os.path.exists(ACCESS_FILE):
         with open(ACCESS_FILE) as f:
             code = f.read().strip()
@@ -179,7 +179,7 @@ def main():
             return failures
         code = access_code()
         if not code:
-            check("throwaway Mac registers", False, "the relay wants an access code; set KAKU_RELAY_ACCESS")
+            check("throwaway Mac registers", False, "the relay wants an access code; set TANKU_RELAY_ACCESS")
             return failures
         headers["x-kaku-access"] = code
         try:

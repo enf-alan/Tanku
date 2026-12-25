@@ -1,17 +1,17 @@
 //! Which browsers may open this Mac's terminals through the relay, and how a
 //! new one joins.
 //!
-//! A browser joins by opening a pairing link that `kaku remote` prints: it
+//! A browser joins by opening a pairing link that `tanku remote` prints: it
 //! carries this Mac's public signing key and a one-time secret that expires
 //! after `OFFER_LIFETIME`. The browser keeps its own signing key, which it
-//! cannot export, and Kaku lists its public half as a paired device. Each
-//! connection then runs a fresh ECDH exchange; Kaku signs the exchange first,
+//! cannot export, and Tanku lists its public half as a paired device. Each
+//! connection then runs a fresh ECDH exchange; Tanku signs the exchange first,
 //! so a page talks only to the Mac it paired with, and the browser signs it
-//! next, so Kaku talks only to a paired device. Removing a device from the
+//! next, so Tanku talks only to a paired device. Removing a device from the
 //! list ends its sessions within seconds.
 //!
 //! A new browser joins only once someone at the Mac confirms it: the page
-//! and `kaku remote` show the same six-digit code, derived from the link's
+//! and `tanku remote` show the same six-digit code, derived from the link's
 //! secret and the browser's key, and Enter in that terminal lets it in. A
 //! link that leaked, screenshots and saved scrollback included, is useless
 //! without that keypress, and one link holds one pending browser at a time.
@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Sent in the clear by Kaku as a browser connects: the tag and Kaku's
+/// Sent in the clear by Tanku as a browser connects: the tag and Tanku's
 /// ephemeral P-256 public key. The page answers with `PAGE_HELLO` and its
 /// own.
 pub(crate) const MAC_HELLO: &[u8; 4] = b"KCH3";
@@ -117,7 +117,7 @@ pub(crate) fn transcript(host_id: &str, mac_eph: &[u8], page_eph: &[u8]) -> [u8;
 pub(crate) struct SessionKeys {
     pub(crate) to_host: LessSafeKey,
     pub(crate) from_host: LessSafeKey,
-    /// Set once the page says in its proof that it inflates: Kaku's text
+    /// Set once the page says in its proof that it inflates: Tanku's text
     /// messages then go through this one stream (`share::deflate`).
     pub(crate) deflate: std::sync::OnceLock<parking_lot::Mutex<flate2::Compress>>,
 }
@@ -138,7 +138,7 @@ pub(crate) fn derive_keys(shared: &[u8], transcript: &[u8; 32]) -> Option<Sessio
     })
 }
 
-/// Kaku's side of one connection's exchange.
+/// Tanku's side of one connection's exchange.
 pub(crate) struct Exchange {
     private: agreement::EphemeralPrivateKey,
     public: Vec<u8>,
@@ -233,7 +233,7 @@ pub(crate) const DECLINED: u16 = 4409;
 pub(crate) enum Admission {
     /// A paired device signing in.
     Known(Device),
-    /// A new browser with a valid link, waiting for Enter in `kaku remote`.
+    /// A new browser with a valid link, waiting for Enter in `tanku remote`.
     Pending(Device),
 }
 
@@ -286,7 +286,7 @@ pub(crate) fn admit(
 
 const CODE_LABEL: &[u8] = b"kaku-remote pairing code";
 
-/// The six digits the page and `kaku remote` both show for a browser
+/// The six digits the page and `tanku remote` both show for a browser
 /// pairing with a link: an HMAC under the link's secret of the browser's
 /// key, so it stays the same across that browser's reconnects and differs
 /// for any other browser. The page computes it the same way.
@@ -351,18 +351,18 @@ struct Offer {
     expires_at: u64,
 }
 
-/// The browser waiting for Enter in `kaku remote`, and the answer.
+/// The browser waiting for Enter in `tanku remote`, and the answer.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct PairRequest {
     pub device: Device,
     pub code: String,
-    /// None until `kaku remote` answers.
+    /// None until `tanku remote` answers.
     #[serde(default)]
     pub allowed: Option<bool>,
 }
 
 /// Where `admit` reads and records devices and the offer; files in the data
-/// dir for Kaku, memory in tests.
+/// dir for Tanku, memory in tests.
 pub(crate) trait DeviceStore {
     /// The paired device with this id and this whole public key as it was
     /// (`last_seen` is the previous visit), marking it seen now. The short id
@@ -406,7 +406,7 @@ pub fn pending_request() -> Option<PairRequest> {
     read_request().filter(|r| r.allowed.is_none())
 }
 
-/// Answer the browser waiting with `code`, from `kaku remote`. Returns
+/// Answer the browser waiting with `code`, from `tanku remote`. Returns
 /// false when it is no longer the one waiting.
 pub fn answer_request(code: &str, allowed: bool) -> anyhow::Result<bool> {
     let Some(mut request) = pending_request().filter(|r| r.code == code) else {
@@ -418,7 +418,7 @@ pub fn answer_request(code: &str, allowed: bool) -> anyhow::Result<bool> {
     Ok(true)
 }
 
-/// Whether `device` ended up paired, for `kaku remote` after Enter.
+/// Whether `device` ended up paired, for `tanku remote` after Enter.
 pub fn is_paired(public_key: &str) -> bool {
     list_devices().iter().any(|d| d.public_key == public_key)
 }
@@ -432,7 +432,7 @@ pub fn list_devices() -> Vec<Device> {
 }
 
 /// Read, change and write the devices file at `path` under an exclusive
-/// lock. The GUI updates it on every sign-in while `kaku remote revoke` edits
+/// lock. The GUI updates it on every sign-in while `tanku remote revoke` edits
 /// it from another process; without the lock the GUI could write back a list
 /// read before the revoke and bring the device back. `change` returns whether
 /// to save.
@@ -547,7 +547,7 @@ fn add_at(path: &std::path::Path, device: Device) -> anyhow::Result<()> {
     })
 }
 
-/// The devices file and offer file in Kaku's data dir.
+/// The devices file and offer file in Tanku's data dir.
 pub(crate) struct DiskStore;
 
 impl DeviceStore for DiskStore {
@@ -587,7 +587,7 @@ impl DeviceStore for DiskStore {
     }
 
     fn settle(&mut self, device: &Device, allowed: bool) {
-        // A newer `kaku remote` replaced the link and its wait: leave those.
+        // A newer `tanku remote` replaced the link and its wait: leave those.
         let ours = read_request().is_some_and(|r| r.device.public_key == device.public_key);
         if !ours {
             return;
@@ -634,7 +634,7 @@ pub(crate) fn announce_return(device: &Device) {
     }
     let title = format!("{} is using this Mac's terminals", device.name);
     let message = format!(
-        "Connected through Kaku remote. To unpair it, run: kaku remote revoke {}",
+        "Connected through Tanku remote. To unpair it, run: tanku remote revoke {}",
         device.id
     );
     promise::spawn::spawn_into_main_thread(async move {
@@ -645,7 +645,7 @@ pub(crate) fn announce_return(device: &Device) {
 
 /// The page link's fragment that pairs one more browser, valid for
 /// `OFFER_LIFETIME`: the one-time secret alone. The Mac's key is not in it;
-/// Kaku sends the key in its handshake with `mac_key_tag`, which only a
+/// Tanku sends the key in its handshake with `mac_key_tag`, which only a
 /// holder of this secret can check, and the relay never sees the fragment.
 pub(crate) fn pairing_fragment(secret: &str) -> String {
     format!("#{secret}")
@@ -751,7 +751,7 @@ pub(crate) mod tests {
             out
         }
 
-        /// Finish against Kaku's hello; the page's keys are the Mac's with
+        /// Finish against Tanku's hello; the page's keys are the Mac's with
         /// directions swapped, so return them as the Mac names them.
         pub(crate) fn finish(
             self,
@@ -870,7 +870,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// The short id is shown in notifications and `kaku remote devices`, and
+    /// The short id is shown in notifications and `tanku remote devices`, and
     /// a key whose SHA-256 starts with the same 32 bits can be ground
     /// offline. Signing in must take the paired key itself.
     #[test]
@@ -916,7 +916,7 @@ pub(crate) mod tests {
     /// device back after it.
     #[test]
     fn a_revoked_device_stays_revoked_while_it_keeps_signing_in() {
-        let dir = std::env::temp_dir().join(format!("kaku-devices-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-devices-{}", std::process::id()));
         let path = dir.join("remote-devices.json");
         let device = Device {
             id: "abcd1234".into(),
@@ -954,7 +954,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_new_device_sharing_a_short_id_does_not_replace_the_paired_one() {
-        let dir = std::env::temp_dir().join(format!("kaku-collide-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-collide-{}", std::process::id()));
         let path = dir.join("remote-devices.json");
         let device = |key: &str| Device {
             id: "abcd1234".into(),

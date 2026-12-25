@@ -33,7 +33,7 @@ fn blend(base: SrgbaTuple, overlay: SrgbaTuple, amount: f32) -> SrgbaTuple {
     )
 }
 
-fn theme_from_palette(palette: &crate::kaku_theme::ThemePalette) -> Theme {
+fn theme_from_palette(palette: &crate::tanku_theme::ThemePalette) -> Theme {
     // Derive panel from bg+text blend so popups have enough contrast vs the
     // Preserve the existing background formula regardless of external tool integrations.
     let panel_blend = if palette.is_light { 0.05 } else { 0.08 };
@@ -66,7 +66,7 @@ fn current_theme() -> Theme {
         }
     }
 
-    let palette = crate::kaku_theme::current_theme_palette();
+    let palette = crate::tanku_theme::current_theme_palette();
     let theme = theme_from_palette(&palette);
     *cached = Some((generation, theme));
     theme

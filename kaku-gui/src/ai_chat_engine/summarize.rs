@@ -34,7 +34,7 @@ const SUMMARIZE_PROMPT: &str = include_str!("../../../assets/prompts/summarize.t
 const SUMMARY_PREFIX: &str = "Previous conversation summary";
 
 fn role_of(msg: &ApiMessage) -> &str {
-    if let Some(item) = msg.0.get("kaku_responses_output_item") {
+    if let Some(item) = msg.0.get("tanku_responses_output_item") {
         return if item["type"] == "function_call_output" {
             "tool"
         } else {
@@ -45,7 +45,7 @@ fn role_of(msg: &ApiMessage) -> &str {
 }
 
 fn content_of(msg: &ApiMessage) -> String {
-    if let Some(item) = msg.0.get("kaku_responses_output_item") {
+    if let Some(item) = msg.0.get("tanku_responses_output_item") {
         return match item["type"].as_str() {
             Some("message") => item["content"]
                 .as_array()
@@ -98,7 +98,7 @@ fn has_tool_calls(msg: &ApiMessage) -> bool {
 }
 
 fn is_responses_output_item(msg: &ApiMessage) -> bool {
-    msg.0.get("kaku_responses_output_item").is_some()
+    msg.0.get("tanku_responses_output_item").is_some()
 }
 
 fn is_tool_result(msg: &ApiMessage) -> bool {

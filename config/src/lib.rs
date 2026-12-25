@@ -199,14 +199,14 @@ pub fn build_default_schemes() -> HashMap<String, Palette> {
     color_schemes
 }
 
-/// Scheme names that Kaku defines itself. Settings lists them under their fixed
+/// Scheme names that Tanku defines itself. Settings lists them under their fixed
 /// labels, so [`user_color_schemes`] never reports them.
-const KAKU_OWN_SCHEMES: [&str; 5] = [
+const TANKU_OWN_SCHEMES: [&str; 5] = [
     "Kaku Dark",
     "Pure Black",
     "Kaku Light",
     "Pure White",
-    "Kaku Theme",
+    "Tanku Theme",
 ];
 
 /// Names of the color schemes the user provides.
@@ -266,7 +266,7 @@ fn collect_user_color_schemes(dirs: &[PathBuf], defined: &HashMap<String, Palett
     }
 
     for name in defined.keys() {
-        if !KAKU_OWN_SCHEMES.contains(&name.as_str()) {
+        if !TANKU_OWN_SCHEMES.contains(&name.as_str()) {
             names.push(name.clone());
         }
     }
@@ -611,8 +611,8 @@ pub fn user_config_path() -> PathBuf {
     CONFIG_DIRS
         .first()
         .cloned()
-        .unwrap_or_else(|| HOME_DIR.join(".config").join("kaku"))
-        .join("kaku.lua")
+        .unwrap_or_else(|| HOME_DIR.join(".config").join("tanku"))
+        .join("tanku.lua")
 }
 
 fn effective_config_file_path_from(
@@ -633,13 +633,13 @@ fn effective_config_file_path_from(
 ///
 /// Priority:
 /// 1) explicit `--config-file` override
-/// 2) path of the loaded config (`KAKU_CONFIG_FILE`)
+/// 2) path of the loaded config (`TANKU_CONFIG_FILE`)
 /// 3) default user config path
 pub fn effective_config_file_path() -> PathBuf {
     let config_file_override = CONFIG_FILE_OVERRIDE.lock().unwrap().clone();
     effective_config_file_path_from(
         config_file_override,
-        std::env::var_os("KAKU_CONFIG_FILE"),
+        std::env::var_os("TANKU_CONFIG_FILE"),
         user_config_path(),
     )
 }
@@ -774,21 +774,21 @@ fn minimal_user_config_template() -> &'static str {
 
 local function resolve_bundled_config()
   local resource_dir = wezterm.executable_dir:gsub('MacOS/?$', 'Resources')
-  local bundled = resource_dir .. '/kaku.lua'
+  local bundled = resource_dir .. '/tanku.lua'
   local f = io.open(bundled, 'r')
   if f then
     f:close()
     return bundled
   end
 
-  local dev_bundled = wezterm.executable_dir .. '/../../assets/macos/Kaku.app/Contents/Resources/kaku.lua'
+  local dev_bundled = wezterm.executable_dir .. '/../../assets/macos/Tanku.app/Contents/Resources/tanku.lua'
   f = io.open(dev_bundled, 'r')
   if f then
     f:close()
     return dev_bundled
   end
 
-  local app_bundled = '/Applications/Kaku.app/Contents/Resources/kaku.lua'
+  local app_bundled = '/Applications/Tanku.app/Contents/Resources/tanku.lua'
   f = io.open(app_bundled, 'r')
   if f then
     f:close()
@@ -796,7 +796,7 @@ local function resolve_bundled_config()
   end
 
   local home = os.getenv('HOME') or ''
-  local home_bundled = home .. '/Applications/Kaku.app/Contents/Resources/kaku.lua'
+  local home_bundled = home .. '/Applications/Tanku.app/Contents/Resources/tanku.lua'
   f = io.open(home_bundled, 'r')
   if f then
     f:close()
@@ -814,10 +814,10 @@ if bundled then
   if ok and type(loaded) == 'table' then
     config = loaded
   else
-    wezterm.log_error('Kaku: failed to load bundled defaults from ' .. bundled .. ': ' .. tostring(loaded))
+    wezterm.log_error('Tanku: failed to load bundled defaults from ' .. bundled .. ': ' .. tostring(loaded))
   end
 else
-  wezterm.log_error('Kaku: bundled defaults not found')
+  wezterm.log_error('Tanku: bundled defaults not found')
 end
 
 -- New installs start in Kaku Dark. Pick another theme in Settings, or change this line:
@@ -825,10 +825,10 @@ end
 config.color_scheme = 'Kaku Dark'
 
 -- User overrides:
--- Kaku intentionally keeps WezTerm-compatible Lua API names
+-- Tanku intentionally keeps WezTerm-compatible Lua API names
 -- for maximum compatibility, so `wezterm.*` here is expected.
 -- Full API docs: https://wezfurlong.org/wezterm/config/lua/
--- Kaku options:  https://github.com/tw93/Kaku/blob/main/docs/configuration.md
+-- Tanku options:  https://github.com/enf-alan/Tanku/blob/main/docs/configuration.md
 --
 -- Changes apply automatically when you save this file.
 -- Every example below differs from the default, so uncommenting it takes effect.
@@ -892,7 +892,7 @@ config.color_scheme = 'Kaku Dark'
 -- })
 --
 -- AI assistant settings (provider, model, API key) live in
--- ~/.config/kaku/assistant.toml, not in this file.
+-- ~/.config/tanku/assistant.toml, not in this file.
 
 return config
 "#
@@ -904,7 +904,7 @@ fn xdg_config_home_from(home_dir: &Path, xdg_config_home: Option<OsString>) -> P
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| home_dir.join(".config"))
-        .join("kaku")
+        .join("tanku")
 }
 
 fn config_dirs_from(
@@ -920,7 +920,7 @@ fn config_dirs_from(
             std::env::split_paths(&d)
                 // `XDG_CONFIG_DIRS` may contain empty segments (e.g. `::`).
                 .filter(|path| !path.as_os_str().is_empty())
-                .map(|path| path.join("kaku")),
+                .map(|path| path.join("tanku")),
         );
     }
 
@@ -939,35 +939,35 @@ fn config_dirs() -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn builtin_kaku_scheme_mirrors_match_complete_bundled_palettes() {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+    fn builtin_tanku_scheme_mirrors_match_complete_bundled_palettes() {
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let constants = source
-            .split_once("local KAKU = {")
-            .expect("Kaku constants")
+            .split_once("local TANKU = {")
+            .expect("Tanku constants")
             .1
             .split_once("\n}")
-            .expect("end of Kaku constants")
+            .expect("end of Tanku constants")
             .0;
         let schemes = source
             .split_once("config.color_schemes = config.color_schemes or {}")
-            .expect("Kaku schemes")
+            .expect("Tanku schemes")
             .1
-            .split_once("config.color_scheme = resolve_kaku_color_scheme")
-            .expect("end of Kaku schemes")
+            .split_once("config.color_scheme = resolve_tanku_color_scheme")
+            .expect("end of Tanku schemes")
             .0;
         // Evaluate only palette literals, without startup handlers or user config.
         let lua = mlua::Lua::new();
         let palettes: std::collections::HashMap<String, crate::Palette> = lua.load(format!(
-            "local config = {{ color_schemes = {{}} }}\nlocal KAKU = {{{constants}\n}}\n{schemes}\nreturn config.color_schemes"
+            "local config = {{ color_schemes = {{}} }}\nlocal TANKU = {{{constants}\n}}\n{schemes}\nreturn config.color_schemes"
         )).eval().expect("bundled palette literals");
         for name in [
             "Kaku Dark",
             "Pure Black",
             "Kaku Light",
             "Pure White",
-            "Kaku Theme",
+            "Tanku Theme",
         ] {
-            let expected = palettes.get(name).expect("bundled Kaku palette");
+            let expected = palettes.get(name).expect("bundled Tanku palette");
             assert_eq!(
                 crate::ColorSchemeRegistry::new().get(name),
                 Some(expected.clone()),
@@ -977,17 +977,17 @@ mod tests {
     }
 
     #[test]
-    fn builtin_kaku_schemes_work_without_loading_bundled_defaults() {
+    fn builtin_tanku_schemes_work_without_loading_bundled_defaults() {
         for (name, background) in [
             ("Kaku Dark", (0x15, 0x14, 0x1b)),
             ("Pure Black", (0x00, 0x00, 0x00)),
             ("Kaku Light", (0xff, 0xfc, 0xf0)),
             ("Pure White", (0xff, 0xff, 0xff)),
-            ("Kaku Theme", (0x15, 0x14, 0x1b)),
+            ("Tanku Theme", (0x15, 0x14, 0x1b)),
         ] {
             let mut config = crate::Config::default();
             config.color_scheme = Some(name.to_string());
-            let palette = config.resolve_color_scheme().expect("built-in Kaku scheme");
+            let palette = config.resolve_color_scheme().expect("built-in Tanku scheme");
             assert_eq!(palette.background, Some(background.into()));
             assert_eq!(
                 config
@@ -996,7 +996,7 @@ mod tests {
                     .background,
                 Some(background.into())
             );
-            if name != "Kaku Theme" {
+            if name != "Tanku Theme" {
                 assert!(crate::ColorSchemeRegistry::available_schemes().contains(&name));
             }
             assert_eq!(crate::build_default_schemes().get(name), Some(&palette));
@@ -1004,7 +1004,7 @@ mod tests {
     }
 
     #[test]
-    fn user_kaku_scheme_definition_takes_priority_over_builtin() {
+    fn user_tanku_scheme_definition_takes_priority_over_builtin() {
         let mut config = crate::Config::default();
         config.color_scheme = Some("Kaku Light".to_string());
         let palette = crate::Palette {
@@ -1021,29 +1021,29 @@ mod tests {
 
     #[test]
     fn empty_xdg_config_home_uses_default_home_config_dir() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let path = xdg_config_home_from(&home, Some(OsString::new()));
-        assert_eq!(path, home.join(".config").join("kaku"));
+        assert_eq!(path, home.join(".config").join("tanku"));
     }
 
     #[test]
     fn missing_xdg_config_home_uses_default_home_config_dir() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let path = xdg_config_home_from(&home, None);
-        assert_eq!(path, home.join(".config").join("kaku"));
+        assert_eq!(path, home.join(".config").join("tanku"));
     }
 
     #[test]
     fn valid_xdg_config_home_is_used() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let path = xdg_config_home_from(&home, Some(OsString::from("/custom/config")));
-        assert_eq!(path, PathBuf::from("/custom/config").join("kaku"));
+        assert_eq!(path, PathBuf::from("/custom/config").join("tanku"));
     }
 
     #[cfg(unix)]
     #[test]
     fn empty_xdg_config_dirs_entries_are_ignored() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let dirs = config_dirs_from(
             &home,
             Some(OsString::new()),
@@ -1052,9 +1052,9 @@ mod tests {
         assert_eq!(
             dirs,
             vec![
-                home.join(".config").join("kaku"),
-                PathBuf::from("/etc/xdg").join("kaku"),
-                PathBuf::from("/usr/local/etc/xdg").join("kaku"),
+                home.join(".config").join("tanku"),
+                PathBuf::from("/etc/xdg").join("tanku"),
+                PathBuf::from("/usr/local/etc/xdg").join("tanku"),
             ]
         );
     }
@@ -1062,60 +1062,60 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn missing_xdg_config_dirs_returns_primary_only() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let dirs = config_dirs_from(&home, Some(OsString::from("/custom/config")), None);
-        assert_eq!(dirs, vec![PathBuf::from("/custom/config").join("kaku")]);
+        assert_eq!(dirs, vec![PathBuf::from("/custom/config").join("tanku")]);
     }
 
     #[cfg(unix)]
     #[test]
     fn empty_xdg_config_dirs_returns_primary_only() {
-        let home = PathBuf::from("/tmp/kaku-home");
+        let home = PathBuf::from("/tmp/tanku-home");
         let dirs = config_dirs_from(
             &home,
             Some(OsString::from("/custom/config")),
             Some(OsString::new()),
         );
-        assert_eq!(dirs, vec![PathBuf::from("/custom/config").join("kaku")]);
+        assert_eq!(dirs, vec![PathBuf::from("/custom/config").join("tanku")]);
     }
 
     #[test]
     fn effective_config_file_path_prefers_override() {
         let path = effective_config_file_path_from(
-            Some(PathBuf::from("/override/kaku.lua")),
-            Some(OsString::from("/loaded/kaku.lua")),
-            PathBuf::from("/default/kaku.lua"),
+            Some(PathBuf::from("/override/tanku.lua")),
+            Some(OsString::from("/loaded/tanku.lua")),
+            PathBuf::from("/default/tanku.lua"),
         );
-        assert_eq!(path, PathBuf::from("/override/kaku.lua"));
+        assert_eq!(path, PathBuf::from("/override/tanku.lua"));
     }
 
     #[test]
     fn effective_config_file_path_uses_loaded_when_no_override() {
         let path = effective_config_file_path_from(
             None,
-            Some(OsString::from("/loaded/kaku.lua")),
-            PathBuf::from("/default/kaku.lua"),
+            Some(OsString::from("/loaded/tanku.lua")),
+            PathBuf::from("/default/tanku.lua"),
         );
-        assert_eq!(path, PathBuf::from("/loaded/kaku.lua"));
+        assert_eq!(path, PathBuf::from("/loaded/tanku.lua"));
     }
 
     #[test]
     fn effective_config_file_path_falls_back_to_default() {
-        let path = effective_config_file_path_from(None, None, PathBuf::from("/default/kaku.lua"));
-        assert_eq!(path, PathBuf::from("/default/kaku.lua"));
+        let path = effective_config_file_path_from(None, None, PathBuf::from("/default/tanku.lua"));
+        assert_eq!(path, PathBuf::from("/default/tanku.lua"));
     }
 
     #[test]
-    fn bundled_kaku_lua_defaults_missing_theme_to_appearance() {
+    fn bundled_tanku_lua_defaults_missing_theme_to_appearance() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains(
                 "if not scheme or scheme == '' then\n    return resolve_appearance_color_scheme()"
             ),
-            "bundled kaku.lua should resolve a missing color_scheme via appearance"
+            "bundled tanku.lua should resolve a missing color_scheme via appearance"
         );
     }
 
@@ -1149,22 +1149,22 @@ mod tests {
     }
 
     #[test]
-    fn bundled_kaku_lua_uses_config_for_remember_last_cwd() {
+    fn bundled_tanku_lua_uses_config_for_remember_last_cwd() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("return config.remember_last_cwd ~= false"),
-            "bundled kaku.lua should read remember_last_cwd from the parsed config table"
+            "bundled tanku.lua should read remember_last_cwd from the parsed config table"
         );
     }
 
     #[test]
-    fn bundled_kaku_lua_multi_pane_titles_keep_full_segments() {
+    fn bundled_tanku_lua_multi_pane_titles_keep_full_segments() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content
@@ -1174,7 +1174,7 @@ mod tests {
                 && content.contains("local w = (#segs - 1) * sep_width")
                 && content
                     .contains("local avail = budget - math.max(0, #segments - 1) * sep_width"),
-            "bundled kaku.lua should keep the multi-pane tab title path"
+            "bundled tanku.lua should keep the multi-pane tab title path"
         );
         assert!(
             !content.contains("local w = (#segs - 1) * 3")
@@ -1188,9 +1188,9 @@ mod tests {
     }
 
     #[test]
-    fn bundled_kaku_lua_tab_titles_fit_narrow_width_budgets() -> anyhow::Result<()> {
+    fn bundled_tanku_lua_tab_titles_fit_narrow_width_budgets() -> anyhow::Result<()> {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let source = std::fs::read_to_string(&bundled)?;
         let lua = crate::lua::make_lua_context(&bundled)?;
         let wezterm: mlua::Table = lua.load("return require 'wezterm'").eval()?;
@@ -1430,9 +1430,9 @@ return tab, {{ tab }}, panes, effective_config
     }
 
     #[test]
-    fn bundled_kaku_lua_pane_titles_are_opt_in_and_keep_manual_renames() -> anyhow::Result<()> {
+    fn bundled_tanku_lua_pane_titles_are_opt_in_and_keep_manual_renames() -> anyhow::Result<()> {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let source = std::fs::read_to_string(&bundled)?;
         let lua = crate::lua::make_lua_context(&bundled)?;
         let wezterm: mlua::Table = lua.load("return require 'wezterm'").eval()?;
@@ -1486,7 +1486,7 @@ assert(title_text() ~= '')
 cfg.tab_title_use_pane_title = false
 local fallback = title_text()
 cfg.tab_title_use_pane_title = true
-p1.title = 'kaku'
+p1.title = 'tanku'
 assert(title_text() == fallback)
 tab.panes = {p1, p2}
 cfg.tab_title_use_pane_title = false
@@ -1498,40 +1498,40 @@ assert(title_text() == split_fallback)
     }
 
     #[test]
-    fn bundled_kaku_lua_foreground_process_tab_titles_default_to_off() {
+    fn bundled_tanku_lua_foreground_process_tab_titles_default_to_off() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("config.tab_title_show_foreground_process = false")
                 && content.contains("tab_title_show_foreground_process == true"),
-            "foreground process tab titles should stay opt-in in bundled kaku.lua"
+            "foreground process tab titles should stay opt-in in bundled tanku.lua"
         );
     }
 
     #[test]
-    fn bundled_kaku_lua_maps_claude_versioned_executables() {
+    fn bundled_tanku_lua_maps_claude_versioned_executables() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("is_version_like_process_name(name)")
                 && content.contains("lowered:find('/claude/versions/', 1, true)")
                 && content.contains("return 'claude'"),
-            "bundled kaku.lua should title Claude Code versioned executables as claude"
+            "bundled tanku.lua should title Claude Code versioned executables as claude"
         );
     }
 
     #[test]
-    fn bundled_kaku_lazygit_dispatch_does_not_require_outer_pane_git_cwd() {
+    fn bundled_tanku_lazygit_dispatch_does_not_require_outer_pane_git_cwd() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
         let launch_start = content
             .find("local function launch_lazygit(window, pane)")
-            .expect("bundled kaku.lua should define launch_lazygit");
+            .expect("bundled tanku.lua should define launch_lazygit");
         let launch = &content[launch_start..];
         let launch_end = launch
             .find("\nlocal function launch_yazi")
@@ -1543,7 +1543,7 @@ assert(title_text() == split_fallback)
             "lazygit dispatch must not reject an outer pane cwd; nested shells own their real PWD"
         );
         assert!(
-            !launch.contains("kaku-toast-lazygit-not-git"),
+            !launch.contains("tanku-toast-lazygit-not-git"),
             "lazygit dispatch must let lazygit report non-git directories itself"
         );
         assert!(
@@ -1553,10 +1553,10 @@ assert(title_text() == split_fallback)
     }
 
     #[test]
-    fn bundled_kaku_lua_sets_colorfgbg_from_user_theme_scan() {
+    fn bundled_tanku_lua_sets_colorfgbg_from_user_theme_scan() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("local initial_is_light_theme = is_user_light_theme()")
@@ -1568,10 +1568,10 @@ assert(title_text() == split_fallback)
     }
 
     #[test]
-    fn bundled_kaku_lua_closes_fullscreen_last_window_on_cmd_w() {
+    fn bundled_tanku_lua_closes_fullscreen_last_window_on_cmd_w() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("local is_full_screen = dims and dims.is_full_screen")
@@ -1581,55 +1581,55 @@ assert(title_text() == split_fallback)
     }
 
     #[test]
-    fn bundled_kaku_lua_defaults_close_confirmation_to_smart_prompt() {
+    fn bundled_tanku_lua_defaults_close_confirmation_to_smart_prompt() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("config.tab_close_confirmation = 'SmartPrompt'")
                 && content.contains("config.pane_close_confirmation = 'SmartPrompt'")
                 && content.contains("config.window_close_confirmation = 'SmartPrompt'"),
-            "bundled kaku.lua should default tab, pane, and window close confirmation to SmartPrompt"
+            "bundled tanku.lua should default tab, pane, and window close confirmation to SmartPrompt"
         );
     }
 
     #[test]
-    fn bundled_kaku_lua_defaults_smart_tab_to_suggestion_first() {
+    fn bundled_tanku_lua_defaults_smart_tab_to_suggestion_first() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("config.smart_tab_mode = 'suggestion_first'"),
-            "bundled kaku.lua should default Smart Tab to suggestion-first"
+            "bundled tanku.lua should default Smart Tab to suggestion-first"
         );
     }
 
     #[test]
-    fn bundled_kaku_lua_enables_minimum_text_contrast() {
+    fn bundled_tanku_lua_enables_minimum_text_contrast() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("config.text_min_contrast_ratio = 3.0"),
-            "bundled kaku.lua should guard against low-contrast terminal text"
+            "bundled tanku.lua should guard against low-contrast terminal text"
         );
     }
 
     #[test]
     fn bundled_kaku_dark_maps_black_foregrounds_to_readable_text() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("ANSI_BLACK = '#c8c6cc'")
-                && content.contains("[KAKU.ANSI_BLACK] = KAKU.BLACK")
-                && content.contains("['#000000'] = KAKU.WHITE")
-                && content.contains("['#15141b'] = KAKU.WHITE")
-                && content.contains("['#1c1c1c'] = KAKU.WHITE"),
+                && content.contains("[TANKU.ANSI_BLACK] = TANKU.BLACK")
+                && content.contains("['#000000'] = TANKU.WHITE")
+                && content.contains("['#15141b'] = TANKU.WHITE")
+                && content.contains("['#1c1c1c'] = TANKU.WHITE"),
             "Kaku Dark should render Hermes black foregrounds as readable light text"
         );
     }
@@ -1637,8 +1637,8 @@ assert(title_text() == split_fallback)
     #[test]
     fn bundled_kaku_light_keeps_claude_selection_visibly_blue() {
         let bundled = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(&bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(&bundled).expect("read bundled tanku.lua");
 
         assert!(
             content.contains("['#205EA6'] = '#C9DDF0'"),
@@ -1668,7 +1668,7 @@ brights = ["#6b6478", "#ea586c", "#45b787", "#eed045", "#8fb2c9", "#d1c2d3", "#9
     fn scratch_color_dir(label: &str) -> PathBuf {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "kaku-{label}-{}-{}",
+            "tanku-{label}-{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -1698,10 +1698,10 @@ brights = ["#6b6478", "#ea586c", "#45b787", "#eed045", "#8fb2c9", "#d1c2d3", "#9
         // Duplicate of a disk scheme: reported once.
         defined.insert("Zulu".to_string(), Palette::default());
         defined.insert("Inline Theme".to_string(), Palette::default());
-        // Kaku's own entries are listed under their fixed labels instead.
+        // Tanku's own entries are listed under their fixed labels instead.
         defined.insert("Kaku Dark".to_string(), Palette::default());
         defined.insert("Kaku Light".to_string(), Palette::default());
-        defined.insert("Kaku Theme".to_string(), Palette::default());
+        defined.insert("Tanku Theme".to_string(), Palette::default());
 
         let names = super::collect_user_color_schemes(std::slice::from_ref(&dir), &defined);
 
@@ -1713,7 +1713,7 @@ brights = ["#6b6478", "#ea586c", "#45b787", "#eed045", "#8fb2c9", "#d1c2d3", "#9
     #[test]
     fn user_color_schemes_tolerate_missing_directories() {
         let names = super::collect_user_color_schemes(
-            &[PathBuf::from("/nonexistent/kaku/colors")],
+            &[PathBuf::from("/nonexistent/tanku/colors")],
             &HashMap::new(),
         );
         assert!(names.is_empty());
@@ -2048,7 +2048,7 @@ impl ConfigInner {
     }
 
     fn accumulate_watch_paths(lua: &Lua, watch_paths: &mut Vec<PathBuf>) {
-        if let Ok(mlua::Value::Table(tbl)) = lua.named_registry_value("kaku-watch-paths") {
+        if let Ok(mlua::Value::Table(tbl)) = lua.named_registry_value("tanku-watch-paths") {
             for path in tbl.sequence_values::<String>() {
                 if let Ok(path) = path {
                     watch_paths.push(PathBuf::from(path));

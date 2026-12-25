@@ -26,14 +26,14 @@ use wezterm_term::{KeyCode, KeyModifiers, MouseEvent};
 use window::color::LinearRgba;
 use window::WindowOps;
 
-// Kaku palette visual defaults. Used only when the user keeps the stock
+// Tanku palette visual defaults. Used only when the user keeps the stock
 // command_palette_* colors, so custom config still takes precedence.
-const KAKU_BG: LinearRgba = LinearRgba::with_components(0.082, 0.078, 0.106, 0.985);
-const KAKU_FG: LinearRgba = LinearRgba::with_components(0.929, 0.925, 0.933, 1.0);
-const KAKU_ACCENT: LinearRgba = LinearRgba::with_components(0.635, 0.467, 1.0, 1.0);
-const KAKU_SELECTION_BG: LinearRgba = LinearRgba::with_components(0.161, 0.149, 0.235, 1.0);
-const KAKU_DIM_FG: LinearRgba = LinearRgba::with_components(0.420, 0.420, 0.420, 1.0);
-const KAKU_SEPARATOR: LinearRgba = LinearRgba::with_components(0.2, 0.18, 0.28, 0.34);
+const TANKU_BG: LinearRgba = LinearRgba::with_components(0.082, 0.078, 0.106, 0.985);
+const TANKU_FG: LinearRgba = LinearRgba::with_components(0.929, 0.925, 0.933, 1.0);
+const TANKU_ACCENT: LinearRgba = LinearRgba::with_components(0.635, 0.467, 1.0, 1.0);
+const TANKU_SELECTION_BG: LinearRgba = LinearRgba::with_components(0.161, 0.149, 0.235, 1.0);
+const TANKU_DIM_FG: LinearRgba = LinearRgba::with_components(0.420, 0.420, 0.420, 1.0);
+const TANKU_SEPARATOR: LinearRgba = LinearRgba::with_components(0.2, 0.18, 0.28, 0.34);
 
 struct MatchResults {
     selection: String,
@@ -422,12 +422,12 @@ impl CommandPalette {
     fn palette_theme(term_window: &TermWindow) -> PaletteTheme {
         if Self::using_default_palette_colors(term_window) {
             return PaletteTheme {
-                bg: KAKU_BG,
-                fg: KAKU_FG,
-                accent: KAKU_ACCENT,
-                dim_fg: KAKU_DIM_FG,
-                separator: KAKU_SEPARATOR,
-                selection_bg: KAKU_SELECTION_BG,
+                bg: TANKU_BG,
+                fg: TANKU_FG,
+                accent: TANKU_ACCENT,
+                dim_fg: TANKU_DIM_FG,
+                separator: TANKU_SEPARATOR,
+                selection_bg: TANKU_SELECTION_BG,
             };
         }
 

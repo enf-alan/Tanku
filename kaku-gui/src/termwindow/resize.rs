@@ -1048,9 +1048,9 @@ impl super::TermWindow {
 
 fn font_size_state_name(window_state: WindowState) -> &'static str {
     if window_state.contains(WindowState::HOTKEY_WINDOW) {
-        ".kaku_hotkey_font_size"
+        ".tanku_hotkey_font_size"
     } else {
-        ".kaku_font_size"
+        ".tanku_font_size"
     }
 }
 
@@ -1058,7 +1058,7 @@ fn font_size_state_file(window_state: WindowState) -> PathBuf {
     config::CONFIG_DIRS
         .first()
         .cloned()
-        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("kaku"))
+        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("tanku"))
         .join(font_size_state_name(window_state))
 }
 
@@ -1380,13 +1380,13 @@ mod tests {
     fn hotkey_font_size_persistence_does_not_modify_ordinary_state() {
         assert_eq!(
             super::font_size_state_name(WindowState::empty()),
-            ".kaku_font_size"
+            ".tanku_font_size"
         );
         for state in [
             WindowState::HOTKEY_WINDOW,
             WindowState::HOTKEY_WINDOW | WindowState::MAXIMIZED,
         ] {
-            assert_eq!(super::font_size_state_name(state), ".kaku_hotkey_font_size");
+            assert_eq!(super::font_size_state_name(state), ".tanku_hotkey_font_size");
         }
         let source = include_str!("resize.rs")
             .split("#[cfg(test)]")
@@ -1411,7 +1411,7 @@ mod tests {
     #[test]
     fn font_size_persistence_roundtrip_isolates_drawer_and_ordinary() {
         let _config = crate::tabbar::test::CONFIG_TEST_LOCK.lock();
-        const FIXTURE_ROOT: &str = "KAKU_TEST_FONT_STATE_ROOT";
+        const FIXTURE_ROOT: &str = "TANKU_TEST_FONT_STATE_ROOT";
         let Some(root) = std::env::var_os(FIXTURE_ROOT) else {
             // Lazy config directories must initialize in an isolated process, not race other tests.
             let dir = tempfile::tempdir().unwrap();
@@ -1437,13 +1437,13 @@ mod tests {
 
         let root = std::path::PathBuf::from(root);
         assert_eq!(*config::HOME_DIR, root.join("home"));
-        assert_eq!(*config::CONFIG_DIRS, vec![root.join("config/kaku")]);
+        assert_eq!(*config::CONFIG_DIRS, vec![root.join("config/tanku")]);
         let ordinary_state = WindowState::empty();
         let drawer_state = WindowState::HOTKEY_WINDOW;
         let ordinary_file = super::font_size_state_file(ordinary_state);
         let drawer_file = super::font_size_state_file(drawer_state);
         for file in [&ordinary_file, &drawer_file] {
-            assert_eq!(file.parent().unwrap(), root.join("config/kaku"));
+            assert_eq!(file.parent().unwrap(), root.join("config/tanku"));
         }
 
         let mut base = Config::default_config();
@@ -1840,7 +1840,7 @@ mod tests {
     fn explicit_override_path_wins_for_custom_padding_detection() {
         let _config = crate::tabbar::test::CONFIG_TEST_LOCK.lock();
         config::clear_config_file_override();
-        let override_path = PathBuf::from("/tmp/kaku-override.lua");
+        let override_path = PathBuf::from("/tmp/tanku-override.lua");
         config::set_config_file_override(&override_path);
 
         assert_eq!(user_custom_window_padding_config_path(), override_path);

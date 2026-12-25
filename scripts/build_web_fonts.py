@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the web terminal's fonts from Kaku's bundled ones.
+"""Build the web terminal's fonts from Tanku's bundled ones.
 
     python3 scripts/build_web_fonts.py
 

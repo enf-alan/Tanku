@@ -4,7 +4,7 @@ use crate::termwindow::render::corners::{
     BOTTOM_LEFT_ROUNDED_CORNER, BOTTOM_RIGHT_ROUNDED_CORNER, TOP_LEFT_ROUNDED_CORNER,
     TOP_RIGHT_ROUNDED_CORNER,
 };
-use crate::termwindow::render::forces_opaque_kaku_tui_window_background;
+use crate::termwindow::render::forces_opaque_tanku_tui_window_background;
 use crate::termwindow::{DimensionContext, RenderFrame, TermWindowNotif};
 use crate::utilsprites::RenderMetrics;
 use ::window::bitmaps::atlas::OutOfTextureSpace;
@@ -273,7 +273,7 @@ impl crate::TermWindow {
         let focused = self.focused.is_some();
         let window_is_transparent =
             !self.window_background.is_empty() || self.config.window_background_opacity != 1.0;
-        let force_opaque_window_background = forces_opaque_kaku_tui_window_background(&panes);
+        let force_opaque_window_background = forces_opaque_tanku_tui_window_background(&panes);
         let effective_window_is_transparent =
             window_is_transparent && !force_opaque_window_background;
 
@@ -648,7 +648,7 @@ impl crate::TermWindow {
         &mut self,
         _layers: &mut crate::quad::TripleLayerQuadAllocator,
     ) -> anyhow::Result<()> {
-        // Kaku renders unread bell state inline in the bundled format-tab-title
+        // Tanku renders unread bell state inline in the bundled format-tab-title
         // callback, so the core tab-dot painter would be redundant.
         Ok(())
     }
@@ -929,14 +929,14 @@ mod tests {
     #[test]
     fn a_toast_wider_than_the_window_wraps_at_spaces() {
         let message =
-            "Notifications are off for Kaku. Turn them on in Kaku > Notification Settings";
+            "Notifications are off for Tanku. Turn them on in Tanku > Notification Settings";
         assert_eq!(texts(message, 2000.0), vec![message.to_string()]);
         let lines = texts(message, 300.0);
         assert_eq!(
             lines,
             vec![
                 "Notifications are off for",
-                "Kaku. Turn them on in Kaku >",
+                "Tanku. Turn them on in Tanku >",
                 "Notification Settings",
             ]
         );

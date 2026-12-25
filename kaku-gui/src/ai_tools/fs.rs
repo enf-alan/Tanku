@@ -156,7 +156,7 @@ mod tests {
     fn tmp_path(name: &str) -> PathBuf {
         let mut p = std::env::temp_dir();
         p.push(format!(
-            "kaku_fs_patch_test_{}_{}",
+            "tanku_fs_patch_test_{}_{}",
             std::process::id(),
             name
         ));

@@ -38,7 +38,7 @@ dev:
 		-w term \
 		-w mux \
 		-w config \
-		-w kaku \
+		-w tanku \
 		-w lua-api-crates \
 		-i "dist/**" \
 		-i "deps/**" \

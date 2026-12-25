@@ -12,7 +12,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-pub(crate) const EVENT_PREFIX: &str = "kaku-ai-inline-request:";
+pub(crate) const EVENT_PREFIX: &str = "tanku-ai-inline-request:";
 const NOT_CONFIGURED_STATUS: &str = "78";
 const FAILURE_STATUS: &str = "1";
 const SUCCESS_STATUS: &str = "0";
@@ -37,8 +37,8 @@ enum CompletionOutcome {
     Failed(String),
 }
 
-fn kaku_state_dir() -> PathBuf {
-    config::HOME_DIR.join(".config").join("kaku")
+fn tanku_state_dir() -> PathBuf {
+    config::HOME_DIR.join(".config").join("tanku")
 }
 
 fn classify_config_load_error(config_file_exists: bool) -> CompletionError {
@@ -218,7 +218,7 @@ fn process_job(jobs_dir: &Path, job_id: &str) -> Result<()> {
 }
 
 pub(crate) fn spawn_job(job_id: &str) -> Result<()> {
-    let jobs_dir = kaku_state_dir().join("ai_jobs");
+    let jobs_dir = tanku_state_dir().join("ai_jobs");
     let claim = claim_job(&jobs_dir, job_id)?;
 
     let job_id = job_id.to_string();
@@ -236,7 +236,7 @@ mod tests {
     use super::*;
 
     fn bundled_lua_section(start: &str, end: &str) -> String {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let body = source.split_once(start).unwrap().1;
         format!("{start}{}", body.split_once(end).unwrap().0)
     }
@@ -291,9 +291,9 @@ mod tests {
         );
         let lua = Lua::new();
         let dangerous: Function = lua.load(&script).eval().unwrap();
-        // The suggestion that quit the proxy and Kaku itself after `mo slim`.
+        // The suggestion that quit the proxy and Tanku itself after `mo slim`.
         for command in [
-            "osascript -e 'tell application \"Stash\" to quit' -e 'tell application \"Kaku\" to quit'; mo slim",
+            "osascript -e 'tell application \"Stash\" to quit' -e 'tell application \"Tanku\" to quit'; mo slim",
             "killall Stash",
             "pkill -f helium && mo slim",
             "kill -9 4242",
@@ -449,7 +449,7 @@ mod tests {
 
     #[test]
     fn request_start_failure_clears_query_before_finalizing() {
-        let source = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let branch = source
             .split_once("local ok, err = request_ai_generate_async(")
             .unwrap()
@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn bridge_contract_stays_in_sync_with_bundled_lua() {
-        let lua = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let lua = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         assert!(lua.contains(&format!(
             "wezterm.action.EmitEvent(\"{}\" .. job.id)",
             EVENT_PREFIX
@@ -565,13 +565,13 @@ mod tests {
         assert!(lua.contains("mkdir -p %q && chmod 700 %q"));
         assert!(lua.contains("chmod 600 %q"));
         assert!(lua.contains("local xdg_config_home = os.getenv(\"XDG_CONFIG_HOME\")"));
-        assert!(lua.contains("kaku_state_dir .. \"/ai_debug.log\""));
+        assert!(lua.contains("tanku_state_dir .. \"/ai_debug.log\""));
         assert!(lua.contains("wezterm.time.now():format_utc(\"%s%f\")"));
         assert!(lua.contains("cleanup_ai_fix_job_files(job)"));
-        assert!(lua.contains("kaku-toast-ai-clear-progress"));
+        assert!(lua.contains("tanku-toast-ai-clear-progress"));
         assert!(lua.contains("trusted_ai_last_command_by_pane"));
-        assert!(!lua.contains("vars.kaku_last_cmd"));
-        assert!(!lua.contains("/tmp/kaku_ai_debug.log"));
+        assert!(!lua.contains("vars.tanku_last_cmd"));
+        assert!(!lua.contains("/tmp/tanku_ai_debug.log"));
         assert!(!lua.contains("model = model,"));
     }
 
@@ -810,7 +810,7 @@ local function run_case(status_text, parsed, elapsed)
   return {{
     injected = injected,
     sent = sent,
-    cleared_toast = events[1] == 'kaku-toast-ai-clear-progress',
+    cleared_toast = events[1] == 'tanku-toast-ai-clear-progress',
     has_suggestion = ai_fix_state_by_pane['p1'].suggestion ~= nil,
   }}
 end
@@ -866,7 +866,7 @@ return {{
 
         let actionable: Table = results.get("actionable").unwrap();
         let injected: String = actionable.get("injected").unwrap();
-        assert!(injected.contains("Kaku Assistant"));
+        assert!(injected.contains("Tanku Assistant"));
         assert!(injected.contains("npm install"));
         assert_eq!(actionable.get::<_, String>("sent").unwrap(), "\u{15}\n");
         assert!(actionable.get::<_, bool>("has_suggestion").unwrap());

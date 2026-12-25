@@ -129,7 +129,7 @@ impl CommandDef {
             // is reserved for the window manager.
             // This bit synthesizes those. macOS never reserves Cmd, and the
             // copies took Ctrl chords that shells and TUIs own: Ctrl+_ is
-            // readline/zsh undo, and Ctrl+Shift+L shadowed Kaku Doctor.
+            // readline/zsh undo, and Ctrl+Shift+L shadowed Tanku Doctor.
             if mods == Modifiers::SUPER && !cfg!(target_os = "macos") {
                 keys.push((Modifiers::CTRL | Modifiers::SHIFT, key.clone()));
                 if ukey != key {
@@ -259,8 +259,8 @@ impl CommandDef {
             ToggleTouchMode,
             // Help menu
             ShowDebugOverlay,
-            OpenUri("https://github.com/tw93/Kaku".to_string()),
-            OpenUri("https://github.com/tw93/Kaku/issues/".to_string()),
+            OpenUri("https://github.com/enf-alan/Tanku".to_string()),
+            OpenUri("https://github.com/enf-alan/Tanku/issues/".to_string()),
         ];
 
         let mut result = vec![];
@@ -376,10 +376,10 @@ impl CommandDef {
             ) || matches!(
                 action,
                 EmitEvent(name)
-                    if name == "kaku-ai-chat"
-                        || name == "kaku-launch-lazygit"
-                        || name == "kaku-launch-yazi"
-                        || name == "run-kaku-ai-config"
+                    if name == "tanku-ai-chat"
+                        || name == "tanku-launch-lazygit"
+                        || name == "tanku-launch-yazi"
+                        || name == "run-tanku-ai-config"
             )
         }
 
@@ -658,9 +658,9 @@ impl CommandDef {
 
     /// Rebuild the macOS menubar from the current config and key bindings.
     /// Called synchronously at startup and again on the main thread after a
-    /// config reload. Every item Kaku adds carries `KAKU_MENU_ITEM_TAG`; a
+    /// config reload. Every item Tanku adds carries `TANKU_MENU_ITEM_TAG`; a
     /// rebuild removes those and inserts the new set at the top of each
-    /// menu, so the fixed Kaku menu items, separators and rank order come out
+    /// menu, so the fixed Tanku menu items, separators and rank order come out
     /// as on the first build.
     #[cfg(target_os = "macos")]
     pub fn recreate_menubar(config: &ConfigHandle) {
@@ -672,14 +672,14 @@ impl CommandDef {
         let inputmap = InputMap::new(config);
 
         #[allow(unexpected_cfgs)] // <https://github.com/SSheldon/rust-objc/issues/125>
-        let kaku_perform_key_assignment_sel = sel!(kakuPerformKeyAssignment:);
+        let tanku_perform_key_assignment_sel = sel!(tankuPerformKeyAssignment:);
 
-        const KAKU_MENU_ITEM_TAG: cocoa::foundation::NSInteger = 0x4b61_6b75;
+        const TANKU_MENU_ITEM_TAG: cocoa::foundation::NSInteger = 0x4b61_6b75;
 
-        /// Insert an item Kaku owns at `index`, ahead of anything AppKit
+        /// Insert an item Tanku owns at `index`, ahead of anything AppKit
         /// injected into the same menu.
         fn insert_owned(menu: &Menu, item: &MenuItem, index: &mut usize) {
-            item.set_tag(KAKU_MENU_ITEM_TAG);
+            item.set_tag(TANKU_MENU_ITEM_TAG);
             menu.insert_item(item, *index);
             *index += 1;
         }
@@ -692,7 +692,7 @@ impl CommandDef {
                 for top in existing.items() {
                     if let Some(menu) = top.get_sub_menu() {
                         for item in menu.items() {
-                            if item.get_tag() == KAKU_MENU_ITEM_TAG {
+                            if item.get_tag() == TANKU_MENU_ITEM_TAG {
                                 menu.remove_item(&item);
                             }
                         }
@@ -711,7 +711,7 @@ impl CommandDef {
         commands.retain(|cmd| !cmd.menubar.is_empty());
 
         // Prefer to put the menus in this order
-        let mut order: Vec<&'static str> = vec!["Kaku", "Shell", "Edit", "View", "Window", "Help"];
+        let mut order: Vec<&'static str> = vec!["Tanku", "Shell", "Edit", "View", "Window", "Help"];
         // Add any other menus on the end
         for cmd in &commands {
             if !order.contains(&cmd.menubar[0]) {
@@ -721,7 +721,7 @@ impl CommandDef {
 
         fn command_rank_for_menu(title: &str, action: &KeyAssignment) -> usize {
             match title {
-                "Kaku" => match action {
+                "Tanku" => match action {
                     HideApplication => 80,
                     QuitApplication => 90,
                     _ => 500,
@@ -729,11 +729,11 @@ impl CommandDef {
                 "Shell" => match action {
                     SpawnWindow => 10,
                     SpawnTab(_) | SpawnCommandInNewTab(_) => 20,
-                    EmitEvent(name) if name == "kaku-ai-chat" => 20,
-                    EmitEvent(name) if name == "run-kaku-ai-config" => 21,
-                    EmitEvent(name) if name == "kaku-launch-lazygit" => 22,
-                    EmitEvent(name) if name == "kaku-launch-yazi" => 23,
-                    EmitEvent(name) if name == "kaku-open-remote-files" => 24,
+                    EmitEvent(name) if name == "tanku-ai-chat" => 20,
+                    EmitEvent(name) if name == "run-tanku-ai-config" => 21,
+                    EmitEvent(name) if name == "tanku-launch-lazygit" => 22,
+                    EmitEvent(name) if name == "tanku-launch-yazi" => 23,
+                    EmitEvent(name) if name == "tanku-open-remote-files" => 24,
                     SplitVertical(_) | SplitHorizontal(_) | SplitPane(_) => 30,
                     CloseCurrentTab { .. } | CloseCurrentPane { .. } => 40,
                     RestorePreviousWindow => 42,
@@ -791,9 +791,9 @@ impl CommandDef {
                     _ => 500,
                 },
                 "Help" => match action {
-                    OpenUri(uri) if uri == "https://github.com/tw93/Kaku" => 10,
-                    OpenUri(uri) if uri == "https://github.com/tw93/Kaku/discussions/" => 20,
-                    OpenUri(uri) if uri == "https://github.com/tw93/Kaku/issues/" => 30,
+                    OpenUri(uri) if uri == "https://github.com/enf-alan/Tanku" => 10,
+                    OpenUri(uri) if uri == "https://github.com/enf-alan/Tanku/discussions/" => 20,
+                    OpenUri(uri) if uri == "https://github.com/enf-alan/Tanku/issues/" => 30,
                     ShowDebugOverlay => 90,
                     _ => 500,
                 },
@@ -857,26 +857,26 @@ impl CommandDef {
                     // items (Tile/Move & Resize/Bring All to Front; Help
                     // Search field) whose NSMenuItem lifetime AppKit
                     // mis-handles, PAC-faulting during key-equivalent
-                    // routing. Kaku owns its own tab/window switcher and
+                    // routing. Tanku owns its own tab/window switcher and
                     // has no help book, so the AppKit-managed children
                     // have no value here.
-                    if cmd.menubar[0] == "Kaku" {
+                    if cmd.menubar[0] == "Tanku" {
                         menu.assign_as_app_menu();
                     }
                 });
 
-                // The fixed Kaku menu items head the menu on every build,
+                // The fixed Tanku menu items head the menu on every build,
                 // including a rebuild that reuses the existing menu.
                 if next_index == 0 {
                     let menu = &submenu;
-                    if cmd.menubar[0] == "Kaku" {
+                    if cmd.menubar[0] == "Tanku" {
                         let about_item = MenuItem::new_with(
-                            &format!("Kaku V{}", config::wezterm_version()),
-                            Some(kaku_perform_key_assignment_sel),
+                            &format!("Tanku V{}", config::wezterm_version()),
+                            Some(tanku_perform_key_assignment_sel),
                             "",
                         );
                         about_item.set_represented_item(RepresentedItem::KeyAssignment(
-                            KeyAssignment::EmitEvent("run-kaku-cli".to_string()),
+                            KeyAssignment::EmitEvent("run-tanku-cli".to_string()),
                         ));
                         insert_owned(menu, &about_item, &mut next_index);
 
@@ -901,11 +901,11 @@ impl CommandDef {
 
                         let check_update = MenuItem::new_with(
                             "Check for Updates...",
-                            Some(kaku_perform_key_assignment_sel),
+                            Some(tanku_perform_key_assignment_sel),
                             "",
                         );
                         check_update.set_represented_item(RepresentedItem::KeyAssignment(
-                            KeyAssignment::EmitEvent("run-kaku-update".to_string()),
+                            KeyAssignment::EmitEvent("run-tanku-update".to_string()),
                         ));
                         insert_owned(menu, &check_update, &mut next_index);
 
@@ -914,7 +914,7 @@ impl CommandDef {
                             let version = info.tag.trim_start_matches(['v', 'V']);
                             let restart_item = MenuItem::new_with(
                                 &format!("Restart to Update ({})", version),
-                                Some(kaku_perform_key_assignment_sel),
+                                Some(tanku_perform_key_assignment_sel),
                                 "",
                             );
                             restart_item.set_represented_item(RepresentedItem::KeyAssignment(
@@ -925,7 +925,7 @@ impl CommandDef {
 
                         let set_default_terminal_item = MenuItem::new_with(
                             "Set as Default Terminal",
-                            Some(kaku_perform_key_assignment_sel),
+                            Some(tanku_perform_key_assignment_sel),
                             "",
                         );
                         set_default_terminal_item.set_represented_item(
@@ -942,7 +942,7 @@ impl CommandDef {
                         // so give the switch a place people can find.
                         let notification_settings_item = MenuItem::new_with(
                             "Notification Settings...",
-                            Some(kaku_perform_key_assignment_sel),
+                            Some(tanku_perform_key_assignment_sel),
                             "",
                         );
                         notification_settings_item.set_represented_item(
@@ -979,7 +979,7 @@ impl CommandDef {
                     let parent = submenu;
                     submenu = parent.get_or_create_sub_menu(sub_title, |_menu| {});
                     if let Some(container) = parent.item_with_title(sub_title) {
-                        container.set_tag(KAKU_MENU_ITEM_TAG);
+                        container.set_tag(TANKU_MENU_ITEM_TAG);
                     }
                 }
 
@@ -1026,7 +1026,7 @@ impl CommandDef {
 
                 let item = MenuItem::new_with(
                     &cmd.brief,
-                    Some(kaku_perform_key_assignment_sel),
+                    Some(tanku_perform_key_assignment_sel),
                     &short_cut,
                 );
                 if cmd.menubar.len() == 1 {
@@ -1349,11 +1349,11 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             icon: None,
         },
         HideApplication => CommandDef {
-            brief: "Hide Kaku".into(),
-            doc: "Hide all Kaku windows".into(),
+            brief: "Hide Tanku".into(),
+            doc: "Hide all Tanku windows".into(),
             keys: vec![(Modifiers::SUPER, "h".into())],
             args: &[],
-            menubar: &["Kaku"],
+            menubar: &["Tanku"],
             icon: None,
         },
         SpawnWindow => CommandDef {
@@ -1397,8 +1397,8 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             icon: None,
         },
         ShowDebugOverlay => CommandDef {
-            brief: "Kaku Doctor".into(),
-            doc: "Run kaku doctor in the current pane".into(),
+            brief: "Tanku Doctor".into(),
+            doc: "Run tanku doctor in the current pane".into(),
             keys: vec![(Modifiers::CTRL.union(Modifiers::SHIFT), "l".into())],
             args: &[ArgType::ActiveWindow],
             menubar: &["Shell"],
@@ -1662,7 +1662,7 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             icon: None,
         },
         EmitEvent(name) => {
-            if name == "kaku-ai-chat" {
+            if name == "tanku-ai-chat" {
                 CommandDef {
                     brief: "AI Chat".into(),
                     doc: "Open AI conversation in current terminal pane".into(),
@@ -1671,7 +1671,7 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
                     menubar: &["Shell"],
                     icon: None,
                 }
-            } else if name == "run-kaku-ai-config" {
+            } else if name == "run-tanku-ai-config" {
                 CommandDef {
                     brief: "AI Config".into(),
                     doc: "Open AI configuration".into(),
@@ -1680,16 +1680,16 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
                     menubar: &["Shell"],
                     icon: None,
                 }
-            } else if name == "kaku-ai-apply-last-fix" {
+            } else if name == "tanku-ai-apply-last-fix" {
                 CommandDef {
                     brief: "Apply Last AI Fix".into(),
-                    doc: "Apply the latest Kaku Assistant suggestion for the active pane".into(),
+                    doc: "Apply the latest Tanku Assistant suggestion for the active pane".into(),
                     keys: vec![(Modifiers::SUPER.union(Modifiers::SHIFT), "e".into())],
                     args: &[ArgType::ActiveWindow],
                     menubar: &["Shell"],
                     icon: None,
                 }
-            } else if name == "kaku-launch-lazygit" {
+            } else if name == "tanku-launch-lazygit" {
                 CommandDef {
                     brief: "Lazygit".into(),
                     doc: "Open lazygit".into(),
@@ -1698,7 +1698,7 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
                     menubar: &["Shell"],
                     icon: None,
                 }
-            } else if name == "kaku-launch-yazi" {
+            } else if name == "tanku-launch-yazi" {
                 CommandDef {
                     brief: "Yazi File Manager".into(),
                     doc: "Open Yazi file manager".into(),
@@ -1707,7 +1707,7 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
                     menubar: &["Shell"],
                     icon: None,
                 }
-            } else if name == "kaku-open-remote-files" {
+            } else if name == "tanku-open-remote-files" {
                 CommandDef {
                     brief: "Remote Files".into(),
                     doc: "Open the current SSH domain in a local Yazi tab".into(),
@@ -1941,11 +1941,11 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             icon: None,
         },
         QuitApplication => CommandDef {
-            brief: "Quit Kaku".into(),
-            doc: "Quits Kaku".into(),
+            brief: "Quit Tanku".into(),
+            doc: "Quits Tanku".into(),
             keys: vec![(Modifiers::SUPER, "q".into())],
             args: &[],
-            menubar: &["Kaku"],
+            menubar: &["Tanku"],
             icon: None,
         },
         MoveTabToNewWindow => CommandDef {
@@ -2339,23 +2339,23 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             icon: None,
         },
         OpenUri(uri) => match uri.as_ref() {
-            "https://github.com/tw93/Kaku" => CommandDef {
+            "https://github.com/enf-alan/Tanku" => CommandDef {
                 brief: "Star on GitHub".into(),
-                doc: "Star Kaku on GitHub".into(),
+                doc: "Star Tanku on GitHub".into(),
                 keys: vec![],
                 args: &[],
                 menubar: &["Help"],
                 icon: None,
             },
-            "https://github.com/tw93/Kaku/discussions/" => CommandDef {
+            "https://github.com/enf-alan/Tanku/discussions/" => CommandDef {
                 brief: "Discuss on GitHub".into(),
-                doc: "Visit Kaku's GitHub discussion".into(),
+                doc: "Visit Tanku's GitHub discussion".into(),
                 keys: vec![],
                 args: &[],
                 menubar: &[],
                 icon: None,
             },
-            "https://github.com/tw93/Kaku/issues/" => CommandDef {
+            "https://github.com/enf-alan/Tanku/issues/" => CommandDef {
                 brief: "Report Issue".into(),
                 doc: "Submit bug report or feature request".into(),
                 keys: vec![],
@@ -2718,7 +2718,7 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
 fn compute_default_actions() -> Vec<KeyAssignment> {
     // These are ordered by their position within the various menus
     vec![
-        // ----------------- Kaku
+        // ----------------- Tanku
         #[cfg(target_os = "macos")]
         HideApplication,
         #[cfg(target_os = "macos")]
@@ -2726,11 +2726,11 @@ fn compute_default_actions() -> Vec<KeyAssignment> {
         // ----------------- Shell
         SpawnTab(SpawnTabDomain::CurrentPaneDomain),
         SpawnWindow,
-        EmitEvent("kaku-ai-chat".to_string()),
-        EmitEvent("run-kaku-ai-config".to_string()),
-        EmitEvent("kaku-launch-lazygit".to_string()),
-        EmitEvent("kaku-launch-yazi".to_string()),
-        EmitEvent("kaku-open-remote-files".to_string()),
+        EmitEvent("tanku-ai-chat".to_string()),
+        EmitEvent("run-tanku-ai-config".to_string()),
+        EmitEvent("tanku-launch-lazygit".to_string()),
+        EmitEvent("tanku-launch-yazi".to_string()),
+        EmitEvent("tanku-open-remote-files".to_string()),
         SplitVertical(SpawnCommand {
             domain: SpawnTabDomain::CurrentPaneDomain,
             ..Default::default()
@@ -2813,8 +2813,8 @@ fn compute_default_actions() -> Vec<KeyAssignment> {
         RenameCurrentTab,
         ToggleTouchMode,
         // ----------------- Help
-        OpenUri("https://github.com/tw93/Kaku".to_string()),
-        OpenUri("https://github.com/tw93/Kaku/issues/".to_string()),
+        OpenUri("https://github.com/enf-alan/Tanku".to_string()),
+        OpenUri("https://github.com/enf-alan/Tanku/issues/".to_string()),
         ShowDebugOverlay,
         // ----------------- Misc
         OpenLinkAtMouseCursor,
@@ -2918,7 +2918,7 @@ mod tests {
     #[test]
     fn rarely_used_wezterm_actions_are_not_exposed_by_default() {
         // These either open an input-grabbing modal (QuickSelect, Copy Mode,
-        // the swap pane picker) or have no use in Kaku. User configs can
+        // the swap pane picker) or have no use in Tanku. User configs can
         // still bind every one of them. CharSelect is covered by
         // `char_select_is_in_the_palette_without_a_default_key`.
         let config = ConfigHandle::default_config();
@@ -2990,7 +2990,7 @@ mod tests {
 
     #[test]
     fn ctrl_chords_stay_with_the_shell_on_macos() {
-        // Kaku binds its shortcuts on Cmd. The WezTerm-era Ctrl copies took
+        // Tanku binds its shortcuts on Cmd. The WezTerm-era Ctrl copies took
         // chords that shells and TUIs own (Ctrl+_ is readline/zsh undo,
         // Ctrl+Shift+Q quit the app) and Cmd+L's copy shadowed Ctrl+Shift+L.
         let config = ConfigHandle::default_config();

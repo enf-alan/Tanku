@@ -1,10 +1,10 @@
 //! Browser terminal served by the remote bridge.
 //!
-//! The page mirrors a pane by rendering Kaku's own terminal model to ANSI
+//! The page mirrors a pane by rendering Tanku's own terminal model to ANSI
 //! frames, so the browser never parses the PTY stream itself: terminal queries
-//! (DA, CPR, OSC color) keep being answered once, by Kaku. Keys go back through
+//! (DA, CPR, OSC color) keep being answered once, by Tanku. Keys go back through
 //! `Pane::key_down` so cursor-key mode and keyboard protocols match what the
-//! app asked Kaku for; text and pastes take the same paths Kaku's GUI uses.
+//! app asked Tanku for; text and pastes take the same paths Tanku's GUI uses.
 
 use crate::{check_token, WsQuery};
 use axum::extract::{ws, Path, Query, State};
@@ -37,10 +37,10 @@ const XTERM_CSS: &str = include_str!("../assets/web/xterm.css");
 /// restart CSS cursor animations.
 const XTERM_WEBGL_JS: &str = include_str!("../assets/web/xterm-webgl.js");
 /// @xterm/addon-unicode11 0.8.0 (MIT, npm integrity verified): Unicode 11
-/// character widths, so emoji take the two cells Kaku gives them.
+/// character widths, so emoji take the two cells Tanku gives them.
 const XTERM_UNICODE11_JS: &str = include_str!("../assets/web/xterm-unicode11.js");
-// Kaku's bundled terminal font: Regular for text, Medium for bold, matching
-// the dark-theme weights in the bundled kaku.lua, and the icons of its
+// Tanku's bundled terminal font: Regular for text, Medium for bold, matching
+// the dark-theme weights in the bundled tanku.lua, and the icons of its
 // bundled Symbols Nerd Font. WOFF2 from scripts/build_web_fonts.py.
 const FONT_REGULAR: &[u8] = include_bytes!("../assets/web/font-regular.woff2");
 const FONT_MEDIUM: &[u8] = include_bytes!("../assets/web/font-medium.woff2");
@@ -97,7 +97,7 @@ static TAB_TITLES: LazyLock<Mutex<HashMap<usize, String>>> =
 static AGENT_TITLES: LazyLock<Mutex<HashMap<usize, AgentInfo>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Panes covered by Kaku Assistant's chat on the Mac. The chat is drawn by
+/// Panes covered by Tanku Assistant's chat on the Mac. The chat is drawn by
 /// the GUI over the pane and never reaches the mux, so the page would show
 /// and type into the shell underneath; it says the chat is open instead.
 static AI_CHAT_PANES: LazyLock<Mutex<HashSet<usize>>> =
@@ -227,7 +227,7 @@ pub fn publish_agent_title(tab_id: usize, agent: Option<(&'static str, &str, boo
     tabs_changed(false);
 }
 
-/// Called by the GUI when Kaku Assistant's chat opens or closes over a pane.
+/// Called by the GUI when Tanku Assistant's chat opens or closes over a pane.
 pub fn set_ai_chat_open(pane_id: usize, open: bool) {
     let changed = if open {
         AI_CHAT_PANES.lock().insert(pane_id)
@@ -282,7 +282,7 @@ pub(crate) fn publish_clipboard(pane_id: usize, text: Arc<str>) {
 }
 
 /// Notifications a program posted (OSC 9/777: Claude Code finishing, a long
-/// build done), by pane. Kaku shows them on the Mac as before; every browser
+/// build done), by pane. Tanku shows them on the Mac as before; every browser
 /// gets them too, so a page in a background tab can raise one there.
 static NOTIFICATIONS: LazyLock<broadcast::Sender<Notification>> =
     LazyLock::new(|| broadcast::channel(8).0);
@@ -313,7 +313,7 @@ pub(crate) fn publish_notification(pane_id: usize, title: Option<&str>, body: &s
 // ── Static assets ─────────────────────────────────────────────────────────────
 
 /// The page and its files, by path relative to the page. Served locally and,
-/// through the relay, from this Kaku, so the page always matches the build.
+/// through the relay, from this Tanku, so the page always matches the build.
 pub(crate) fn asset(path: &str) -> Option<(&'static str, &'static [u8])> {
     Some(match path {
         "" | "index.html" => ("text/html; charset=utf-8", INDEX_HTML.as_bytes()),
@@ -377,7 +377,7 @@ struct TabInfo {
     /// "error"), which the phone's tab list shows; "idle" is left out.
     #[serde(skip_serializing_if = "Option::is_none")]
     status: Option<String>,
-    /// Panes of this tab under Kaku Assistant's chat on the Mac.
+    /// Panes of this tab under Tanku Assistant's chat on the Mac.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     ai_chat: Vec<usize>,
 }
@@ -506,7 +506,7 @@ enum WebClientMsg {
     Text {
         data: String,
     },
-    /// A non-text key, encoded by Kaku for the pane's current modes.
+    /// A non-text key, encoded by Tanku for the pane's current modes.
     Key {
         key: String,
         #[serde(default)]
@@ -530,7 +530,7 @@ enum WebClientMsg {
         x: usize,
         y: usize,
     },
-    /// The grid the browser can show at Kaku's font size. While the page is
+    /// The grid the browser can show at Tanku's font size. While the page is
     /// driving the pane, its tab takes this size; local input on the Mac
     /// takes it back.
     Resize {
@@ -550,7 +550,7 @@ enum WebClientMsg {
         restart: bool,
     },
     /// A file sent from the browser (dropped or pasted), in order: start,
-    /// base64 chunks, end. It lands in ~/Downloads/Kaku and its path is
+    /// base64 chunks, end. It lands in ~/Downloads/Tanku and its path is
     /// pasted into the pane, as a file dropped on the Mac window would be.
     UploadStart {
         id: u32,
@@ -581,8 +581,8 @@ enum WebClientMsg {
         #[serde(default)]
         pane_id: Option<usize>,
         /// An image to preview on hover: the longest side, in device pixels,
-        /// the page shows it at. Kaku sends a picture scaled to fit instead
-        /// of the whole file. Older Kakus ignore it and send the file.
+        /// the page shows it at. Tanku sends a picture scaled to fit instead
+        /// of the whole file. Older Tankus ignore it and send the file.
         #[serde(default)]
         preview: Option<u32>,
     },
@@ -595,7 +595,7 @@ enum WebClientMsg {
     },
     /// Which of these paths exist on the Mac, resolved as `Download` does:
     /// a path a TUI wrapped onto the next row is a link only if the joined
-    /// text names a real file, as in Kaku's own hover (#547).
+    /// text names a real file, as in Tanku's own hover (#547).
     PathsExist {
         id: u32,
         paths: Vec<String>,
@@ -641,12 +641,12 @@ enum WebClientMsg {
         request: u32,
     },
     /// The text of every row the page shows, once it has applied `frames`
-    /// frames. Kaku compares it with what it believes the page shows; a
+    /// frames. Tanku compares it with what it believes the page shows; a
     /// mismatch is logged with enough context to find its cause, then healed
     /// with a full frame.
     Verify {
         frames: u64,
-        /// Pages that check by `digest` send rows only when Kaku asks.
+        /// Pages that check by `digest` send rows only when Tanku asks.
         #[serde(default)]
         rows: Vec<String>,
         /// FNV-1a of the rows' text, whitespace removed, joined by
@@ -766,7 +766,7 @@ enum WebServerMsg<'a> {
         title: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         scrolled: Option<bool>,
-        /// A plain shell: scrolling moves through Kaku's history, which the
+        /// A plain shell: scrolling moves through Tanku's history, which the
         /// page scrolls locally. Otherwise the program gets the wheel.
         #[serde(skip_serializing_if = "Option::is_none")]
         local_scroll: Option<bool>,
@@ -1073,7 +1073,7 @@ fn start_preview(id: u32, bytes: Vec<u8>, downloads: &mut HashMap<u32, Download>
 
 /// Downloads one session may have open at once, previews included: each
 /// keeps a file open until the page acknowledges the last of it, so without
-/// a cap a page could run Kaku out of file descriptors.
+/// a cap a page could run Tanku out of file descriptors.
 const MAX_DOWNLOADS: usize = 16;
 /// Previews being made at once; each reads and decodes an image on a
 /// blocking thread.
@@ -1316,7 +1316,7 @@ fn handle_upload(
                 return fail(*id, "larger than 50 MB".into());
             }
             let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
-            let dir = home.join("Downloads").join("Kaku");
+            let dir = home.join("Downloads").join("Tanku");
             if let Err(e) = std::fs::create_dir_all(&dir) {
                 return fail(*id, format!("cannot create {}: {e}", dir.display()));
             }
@@ -1869,7 +1869,7 @@ fn render_cells(line: &Line, cols: usize, palette: &ColorPalette, out: &mut Stri
     write_cells(&row_cells(line, cols, palette), cols, out);
 }
 
-/// One cell as the page gets it: where it starts, how wide Kaku draws it,
+/// One cell as the page gets it: where it starts, how wide Tanku draws it,
 /// its attributes and its text (a space for an empty cell).
 #[derive(Clone, PartialEq, Debug)]
 struct RowCell {
@@ -1916,9 +1916,9 @@ fn write_cells(cells: &[RowCell], cols: usize, out: &mut String) {
         out.push_str(&cell.text);
         let next = cell.col + cell.width;
         // xterm.js has its own width table (Unicode 6 by default), so for
-        // symbols and emoji it can disagree with Kaku about how many columns
+        // symbols and emoji it can disagree with Tanku about how many columns
         // a glyph takes and shift the rest of the row. Pin the next column
-        // to Kaku's answer.
+        // to Tanku's answer.
         if !cell.text.is_ascii() && next < cols {
             let _ = write!(out, "\x1b[{}G", next + 1);
         }
@@ -1945,7 +1945,7 @@ fn row_delta(row: usize, old: &[RowCell], new: &[RowCell], cols: usize) -> Optio
     ) {
         (Some(cell), _) => cell.col,
         // Only removed cells between an equal head and tail: their columns
-        // cannot line up, so this is not a row Kaku draws. Send it whole.
+        // cannot line up, so this is not a row Tanku draws. Send it whole.
         (None, _) if tail > 0 => return None,
         (None, Some(last)) => last.col + last.width,
         (None, None) => 0,
@@ -2194,7 +2194,7 @@ fn row_shift(old: &[String], new: &[String]) -> isize {
 }
 
 /// The visible text of a row, escape sequences and whitespace removed, so
-/// Kaku's row and xterm.js's copy compare equal however each spaced it.
+/// Tanku's row and xterm.js's copy compare equal however each spaced it.
 fn row_text(line: &str) -> String {
     let mut out = String::new();
     let mut chars = line.chars().peekable();
@@ -2217,7 +2217,7 @@ fn row_text(line: &str) -> String {
     out
 }
 
-/// What a page that checks by digest sends for the rows Kaku believes it
+/// What a page that checks by digest sends for the rows Tanku believes it
 /// shows: FNV-1a 32 over each row's text without whitespace, trailing empty
 /// rows dropped (`drifted_rows` reads a missing row as empty), rows joined
 /// by newlines, as UTF-8.
@@ -2234,27 +2234,27 @@ fn rows_digest(shown: &[String]) -> u32 {
     hash
 }
 
-/// Rows where the page's text differs from what Kaku believes it shows.
+/// Rows where the page's text differs from what Tanku believes it shows.
 fn drifted_rows(shown: &[String], page: &[String]) -> Vec<usize> {
     let rows = shown.len().max(page.len());
     (0..rows)
         .filter(|&i| {
-            let kaku = shown.get(i).map(|l| row_text(l)).unwrap_or_default();
+            let tanku = shown.get(i).map(|l| row_text(l)).unwrap_or_default();
             let seen: String = page
                 .get(i)
                 .map(|l| l.chars().filter(|c| !c.is_whitespace()).collect())
                 .unwrap_or_default();
-            kaku != seen
+            tanku != seen
         })
         .collect()
 }
 
-/// For each drifted row, the first of Kaku's rows the page shows there
-/// instead ("5>23": page row 5 holds Kaku's row 23, "5>?" a row Kaku does
+/// For each drifted row, the first of Tanku's rows the page shows there
+/// instead ("5>23": page row 5 holds Tanku's row 23, "5>?" a row Tanku does
 /// not have, "5>_" a blank). Row numbers only, never text.
 fn page_sources(shown: &[String], page: &[String], drift: &[usize]) -> String {
     let text = |l: &str| -> String { l.chars().filter(|c| !c.is_whitespace()).collect() };
-    let kaku: Vec<String> = shown.iter().map(|l| row_text(l)).collect();
+    let tanku: Vec<String> = shown.iter().map(|l| row_text(l)).collect();
     drift
         .iter()
         .take(8)
@@ -2263,7 +2263,7 @@ fn page_sources(shown: &[String], page: &[String], drift: &[usize]) -> String {
             let from = if seen.is_empty() {
                 "_".to_string()
             } else {
-                kaku.iter()
+                tanku.iter()
                     .position(|k| *k == seen)
                     .map_or("?".to_string(), |j| j.to_string())
             };
@@ -2285,7 +2285,7 @@ fn repeated_rows(page: &[String]) -> usize {
         .count()
 }
 
-/// When the drifted rows all show Kaku's rows from `k` rows away, the page
+/// When the drifted rows all show Tanku's rows from `k` rows away, the page
 /// is shifted by `k` (positive: it shows rows from further down); the drift
 /// report names that so its cause can be told from a garbled screen.
 fn page_offset(shown: &[String], page: &[String], drift: &[usize]) -> Option<isize> {
@@ -2301,14 +2301,14 @@ fn page_offset(shown: &[String], page: &[String], drift: &[usize]) -> Option<isi
         candidates.iter().all(|&i| {
             i.checked_add_signed(k)
                 .and_then(|j| shown.get(j))
-                .is_some_and(|kaku| row_text(kaku) == text(&page[i]))
+                .is_some_and(|tanku| row_text(tanku) == text(&page[i]))
         })
     })
 }
 
 fn cursor_shape_param(shape: CursorShape) -> u8 {
     match shape {
-        // The app did not pick a shape, so Kaku draws its configured default.
+        // The app did not pick a shape, so Tanku draws its configured default.
         CursorShape::Default => match config::configuration().default_cursor_style {
             config::DefaultCursorStyle::BlinkingBlock => 1,
             config::DefaultCursorStyle::SteadyBlock => 2,
@@ -2410,7 +2410,7 @@ impl Sgr {
 }
 
 /// The page only has the scheme's sixteen colors, not its `color_overrides`,
-/// so a background the Mac window replaces goes out as the replacement. Kaku
+/// so a background the Mac window replaces goes out as the replacement. Tanku
 /// Dark's ANSI black is light grey for text and maps back to the window
 /// background behind it; sent as index 0, Claude Code's scrolled transcript
 /// (ANSI black behind every row) came out light grey with white text.
@@ -2510,7 +2510,7 @@ fn handle_input(pane: &Arc<dyn Pane>, msg: WebClientMsg, view: &mut View) {
             | WebClientMsg::Paste { .. }
             | WebClientMsg::Click { .. }
     );
-    // The Mac shows Kaku Assistant's chat over this pane: typing here would
+    // The Mac shows Tanku Assistant's chat over this pane: typing here would
     // reach the shell hidden under it. The page says so and holds off.
     if interactive && ai_chat_open(pane.pane_id().into()) {
         return;
@@ -2553,10 +2553,10 @@ fn handle_input(pane: &Arc<dyn Pane>, msg: WebClientMsg, view: &mut View) {
             }
             pane.key_down(code, mods)
         }
-        // Same routing as Kaku's own wheel: an app that asked for the mouse
+        // Same routing as Tanku's own wheel: an app that asked for the mouse
         // (Claude Code, vim with mouse on) gets wheel events and scrolls
         // itself; a full-screen app without the mouse gets arrow keys; a
-        // plain shell scrolls Kaku's history.
+        // plain shell scrolls Tanku's history.
         WebClientMsg::Scroll { lines } if pane.is_mouse_grabbed() => {
             let dims = pane.get_dimensions();
             let button = if lines > 0 {
@@ -3404,7 +3404,7 @@ mod tests {
 
     #[test]
     fn an_uploaded_name_cannot_run_a_command_at_the_prompt() {
-        let path = "/Users/me/Downloads/Kaku/a$(curl x|sh);b.png";
+        let path = "/Users/me/Downloads/Tanku/a$(curl x|sh);b.png";
         let quoted = quote_uploaded(path, config::DroppedFileQuoting::SpacesOnly);
         assert_eq!(shlex::split(&quoted).unwrap(), vec![path.to_string()]);
         assert!(quoted.starts_with('\''));
@@ -3941,7 +3941,7 @@ mod tests {
     #[test]
     fn drift_report_names_a_page_shifted_by_whole_rows() {
         let shown = rows(&["a", "b", "c", "d", "prompt"]);
-        // The page shows Kaku's rows one further down, as a stale extra row
+        // The page shows Tanku's rows one further down, as a stale extra row
         // scrolled up by a move would leave it.
         let page: Vec<String> = ["b", "c", "d", "prompt", "prompt"]
             .iter()
@@ -4018,7 +4018,7 @@ mod tests {
 
     #[test]
     fn drift_compares_text_not_spacing() {
-        let shown = rows(&["\x1b[0;31m中文 abc", "same", "kaku row"]);
+        let shown = rows(&["\x1b[0;31m中文 abc", "same", "tanku row"]);
         let page = vec![
             "中文  abc".to_string(),
             " same ".to_string(),
@@ -4098,7 +4098,7 @@ mod tests {
 
     #[test]
     fn a_hover_preview_is_scaled_to_the_side_the_page_shows() {
-        let dir = std::env::temp_dir().join(format!("kaku-preview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-preview-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // A Retina screenshot: noisy enough that its PNG runs to megabytes.
         let mut seed = 7u32;
@@ -4169,7 +4169,7 @@ mod tests {
     #[test]
     fn a_download_sends_a_bounded_window_and_the_exact_bytes() {
         use base64::Engine as _;
-        let dir = std::env::temp_dir().join(format!("kaku-dl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-dl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("shot.png");
         let bytes: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
@@ -4233,7 +4233,7 @@ mod tests {
 
     #[test]
     fn folders_missing_and_huge_files_are_refused_by_name() {
-        let dir = std::env::temp_dir().join(format!("kaku-dl-refuse-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-dl-refuse-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let huge = dir.join("huge.bin");
         std::fs::File::create(&huge)
@@ -4261,7 +4261,7 @@ mod tests {
 
     #[test]
     fn a_page_cannot_hold_open_more_than_a_few_downloads() {
-        let dir = std::env::temp_dir().join(format!("kaku-dl-cap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tanku-dl-cap-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("big.bin");
         std::fs::write(&path, vec![1u8; 1 << 20]).unwrap();
@@ -4291,7 +4291,7 @@ mod tests {
     #[test]
     fn chunks_are_acknowledged_and_unfinished_uploads_are_removed() {
         use base64::Engine as _;
-        let path = std::env::temp_dir().join(format!("kaku-upload-test-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tanku-upload-test-{}", std::process::id()));
         let mut uploads = Uploads::default();
         uploads.0.insert(
             7,
@@ -4323,7 +4323,7 @@ mod tests {
 
     #[test]
     fn an_incomplete_upload_cannot_be_completed() {
-        let path = std::env::temp_dir().join(format!("kaku-incomplete-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tanku-incomplete-{}", std::process::id()));
         let mut uploads = Uploads::default();
         uploads.0.insert(
             99,
@@ -4361,7 +4361,7 @@ mod tests {
 
     #[test]
     fn completed_upload_receipt_survives_reconnect_without_pasting_again() {
-        let path = std::env::temp_dir().join(format!("kaku-receipt-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tanku-receipt-{}", std::process::id()));
         let transfer = "ab".repeat(16);
         let mut uploads = HashMap::new();
         uploads.insert(
@@ -4423,7 +4423,7 @@ mod tests {
 
     #[test]
     fn cancelled_upload_discards_only_its_partial_file() {
-        let path = std::env::temp_dir().join(format!("kaku-cancel-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("tanku-cancel-{}", std::process::id()));
         let mut uploads = HashMap::new();
         uploads.insert(
             7,
@@ -4535,7 +4535,7 @@ mod tests {
     }
 
     #[test]
-    fn key_names_map_to_kaku_key_codes() {
+    fn key_names_map_to_tanku_key_codes() {
         assert_eq!(key_code("Enter"), Some(KeyCode::Enter));
         assert_eq!(key_code("ArrowUp"), Some(KeyCode::UpArrow));
         assert_eq!(key_code("F5"), Some(KeyCode::Function(5)));

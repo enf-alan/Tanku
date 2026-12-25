@@ -52,7 +52,7 @@ struct ConfigInfo {
     background: Option<String>,
     foreground: Option<String>,
     cursor_fg: Option<String>,
-    /// Kaku's selection colors. Without them the page fell back to
+    /// Tanku's selection colors. Without them the page fell back to
     /// xterm.js's translucent white, under which white text vanished.
     selection_bg: Option<String>,
     selection_fg: Option<String>,
@@ -60,26 +60,26 @@ struct ConfigInfo {
     ansi: Vec<String>,
     brights: Vec<String>,
     font_family: String,
-    /// Every family of Kaku's font config, in order, for the page's stack.
+    /// Every family of Tanku's font config, in order, for the page's stack.
     font_families: Vec<String>,
     /// Files of those families the user installed, for the page to fetch.
     font_files: Vec<fonts::FontFile>,
-    /// This Kaku answers the page's offer of a direct path beside the
+    /// This Tanku answers the page's offer of a direct path beside the
     /// relay; a page talking to an older one offers nothing.
     direct: bool,
     /// The page may check its screen with `Verify::digest` and send rows
-    /// only when asked (`verify_rows`); an older Kaku needs the rows.
+    /// only when asked (`verify_rows`); an older Tanku needs the rows.
     verify_digest: bool,
     font_size: f64,
     line_height: f64,
     copy_on_select: bool,
     /// Which Option key types composed characters (é, @ on some layouts)
-    /// rather than acting as Alt, as Kaku does on the Mac.
+    /// rather than acting as Alt, as Tanku does on the Mac.
     compose_left_option: bool,
     compose_right_option: bool,
-    /// Where Kaku draws its tab bar, so the page puts its tabs there too.
+    /// Where Tanku draws its tab bar, so the page puts its tabs there too.
     tab_bar_at_bottom: bool,
-    /// Kaku's tab bar colors, so the page's tabs look like the window's.
+    /// Tanku's tab bar colors, so the page's tabs look like the window's.
     tab_bar: Option<TabBarInfo>,
 }
 
@@ -240,13 +240,13 @@ pub(crate) fn write_private(path: &std::path::Path, data: &[u8]) -> std::io::Res
 // ── State file ────────────────────────────────────────────────────────────────
 
 fn state_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("kaku-remote.json")
+    std::env::temp_dir().join("tanku-remote.json")
 }
 
-/// Remove the state file unless another running Kaku wrote it. A copy with
+/// Remove the state file unless another running Tanku wrote it. A copy with
 /// remote access off (say a test instance with its own HOME, whose lock file
-/// cannot see this one) used to delete the serving Kaku's file, and `kaku
-/// remote` then failed until that Kaku restarted.
+/// cannot see this one) used to delete the serving Tanku's file, and `tanku
+/// remote` then failed until that Tanku restarted.
 fn remove_state_unless_live_owner(path: &std::path::Path) {
     let owner = std::fs::read_to_string(path)
         .ok()
@@ -255,7 +255,7 @@ fn remove_state_unless_live_owner(path: &std::path::Path) {
         .and_then(|pid| u32::try_from(pid).ok());
     if let Some(pid) = owner {
         if pid != std::process::id() && process_alive(pid) {
-            log::info!("kaku-remote: state file belongs to running Kaku {pid}; leaving it");
+            log::info!("kaku-remote: state file belongs to running Tanku {pid}; leaving it");
             return;
         }
     }
@@ -297,11 +297,11 @@ pub struct RemoteState {
 
 pub fn read_state() -> anyhow::Result<RemoteState> {
     let data = std::fs::read_to_string(state_path())
-        .with_context(|| "Kaku remote bridge not running (state file not found)")?;
+        .with_context(|| "Tanku remote bridge not running (state file not found)")?;
     serde_json::from_str(&data).context("invalid state file")
 }
 
-/// What the relay bridge last saw, for `kaku doctor`. Holds nothing secret:
+/// What the relay bridge last saw, for `tanku doctor`. Holds nothing secret:
 /// no token, key or relay id.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct RelayStatus {
@@ -311,10 +311,10 @@ pub struct RelayStatus {
     pub since: u64,
     #[serde(default)]
     pub last_error: String,
-    /// The Kaku that wrote it; the file outlives it when it quits.
+    /// The Tanku that wrote it; the file outlives it when it quits.
     #[serde(default)]
     pub pid: u32,
-    /// Unix seconds of the attempt this records, so `kaku remote` can tell
+    /// Unix seconds of the attempt this records, so `tanku remote` can tell
     /// that the bridge tried again after a new access code was saved.
     #[serde(default)]
     pub checked: u64,
@@ -330,7 +330,7 @@ impl RelayStatus {
         !self.connected && self.last_error.contains(share::ACCESS_REFUSAL)
     }
 
-    /// Whether the Kaku that wrote this is still running.
+    /// Whether the Tanku that wrote this is still running.
     pub fn is_current(&self) -> bool {
         // SAFETY: signal 0 only checks that the process exists.
         self.pid != 0 && unsafe { libc::kill(self.pid as libc::pid_t, 0) } == 0
@@ -338,7 +338,7 @@ impl RelayStatus {
 }
 
 fn relay_status_path() -> std::path::PathBuf {
-    std::env::temp_dir().join("kaku-remote-relay.json")
+    std::env::temp_dir().join("tanku-remote-relay.json")
 }
 
 /// Record a change in the relay link; `since` moves only when `connected`
@@ -407,13 +407,13 @@ const DEFAULT_PAGE: &str = "https://t.kaku.fun";
 /// Whether the bridge is serving; it follows `remote.enabled` on reload.
 static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static WEB_DIRTY: std::sync::OnceLock<web::WebDirty> = std::sync::OnceLock::new();
-/// This Kaku's hold on `remote.lock`, kept until it quits. flock locks
+/// This Tanku's hold on `remote.lock`, kept until it quits. flock locks
 /// belong to the open file, so opening it again in this process to turn
 /// remote access back on would conflict with this hold and wait on itself.
 static SOLE_LOCK: std::sync::OnceLock<std::fs::File> = std::sync::OnceLock::new();
 
 /// Called once at GUI startup. Remote access stays off until the user turns
-/// it on (`kaku remote` writes `remote.enabled`); the bridge then starts on
+/// it on (`tanku remote` writes `remote.enabled`); the bridge then starts on
 /// that config reload, and stops, ending every web session, when it is
 /// turned off again.
 pub fn start() {
@@ -477,7 +477,7 @@ fn follow_config() {
     use std::sync::atomic::Ordering;
     if !configuration().remote.enabled {
         if !RUNNING.load(Ordering::SeqCst) {
-            // A state file left by an earlier run would tell `kaku remote`
+            // A state file left by an earlier run would tell `tanku remote`
             // that sharing is on.
             remove_state_unless_live_owner(&state_path());
         }
@@ -488,18 +488,18 @@ fn follow_config() {
     }
 }
 
-/// One Kaku per data directory serves remote access. A second one (a copy
-/// opened from a build folder, or `kaku start` starting another GUI) shares
+/// One Tanku per data directory serves remote access. A second one (a copy
+/// opened from a build folder, or `tanku start` starting another GUI) shares
 /// the identity, so it registered with the relay as the same Mac and took
 /// the browser over to its own terminals; it also overwrote the state file
-/// `kaku remote` reads. It now waits for the first to quit and takes over.
+/// `tanku remote` reads. It now waits for the first to quit and takes over.
 fn launch_when_sole() {
     let path = config::DATA_DIR.join("remote.lock");
     match hold_sole_lock(&SOLE_LOCK, &path) {
         Ok(true) => launch(),
         Ok(false) => {
             log::info!(
-                "kaku-remote: another Kaku serves remote access; this one takes over when it quits"
+                "kaku-remote: another Tanku serves remote access; this one takes over when it quits"
             );
             let spawned = std::thread::Builder::new()
                 .name("kaku-remote-wait".to_string())
@@ -558,7 +558,7 @@ fn hold_sole_lock(
 }
 
 /// The lock if no other process holds it. It is released when the returned
-/// file closes, which the OS also does for a Kaku that crashed.
+/// file closes, which the OS also does for a Tanku that crashed.
 fn try_sole_lock(path: &std::path::Path) -> anyhow::Result<Option<std::fs::File>> {
     use std::os::unix::io::AsRawFd;
     let file = open_lock(path)?;
@@ -642,8 +642,8 @@ fn launch() {
         .expect("spawn kaku-remote thread");
 }
 
-/// Bind the local page's port, then record the state `kaku remote` reads.
-/// The token and port go into the state only once the port is Kaku's: with
+/// Bind the local page's port, then record the state `tanku remote` reads.
+/// The token and port go into the state only once the port is Tanku's: with
 /// another app (another account, a sandboxed one) holding it, the printed
 /// link would hand that app the token and a page of its own to type into.
 /// Port 0 then says the local page is not served; the relay link still is.
@@ -715,7 +715,7 @@ mod relay_status_tests {
     use super::*;
 
     /// Another app on the port must not be handed the token in the link
-    /// `kaku remote` prints.
+    /// `tanku remote` prints.
     #[tokio::test]
     async fn a_port_held_by_another_app_keeps_the_token_out_of_the_state() {
         let squatter = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -744,14 +744,14 @@ mod relay_status_tests {
     }
 
     #[test]
-    fn only_one_kaku_per_data_dir_serves_remote_access() {
+    fn only_one_tanku_per_data_dir_serves_remote_access() {
         let dir = std::env::temp_dir().join(format!("kaku-remote-lock-{}", std::process::id()));
         let path = dir.join("remote.lock");
         let first = try_sole_lock(&path)
             .unwrap()
             .expect("the first copy serves");
         // flock locks belong to the open file, so a second open in this
-        // process stands in for a second Kaku.
+        // process stands in for a second Tanku.
         assert!(try_sole_lock(&path).unwrap().is_none());
         let (tx, rx) = std::sync::mpsc::channel();
         let waiting = path.clone();
@@ -765,10 +765,10 @@ mod relay_status_tests {
     }
 
     #[test]
-    fn a_kaku_with_remote_off_leaves_a_running_kakus_state_file() {
+    fn a_tanku_with_remote_off_leaves_a_running_tankus_state_file() {
         let dir = std::env::temp_dir().join(format!("kaku-remote-state-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("kaku-remote.json");
+        let path = dir.join("tanku-remote.json");
         let write = |pid: Option<u32>| {
             let mut state = serde_json::json!({"port": 9988, "token": "t"});
             if let Some(pid) = pid {
@@ -777,14 +777,14 @@ mod relay_status_tests {
             std::fs::write(&path, state.to_string()).unwrap();
         };
 
-        // Another Kaku that is still running keeps its file.
+        // Another Tanku that is still running keeps its file.
         let mut serving = std::process::Command::new("/bin/sleep")
             .arg("30")
             .spawn()
             .unwrap();
         write(Some(serving.id()));
         remove_state_unless_live_owner(&path);
-        assert!(path.exists(), "a running Kaku lost its state file");
+        assert!(path.exists(), "a running Tanku lost its state file");
 
         // Once it has exited, the file is stale.
         serving.kill().unwrap();
@@ -792,7 +792,7 @@ mod relay_status_tests {
         remove_state_unless_live_owner(&path);
         assert!(!path.exists());
 
-        // This Kaku removes its own file, and so does one written before
+        // This Tanku removes its own file, and so does one written before
         // the file recorded a pid.
         write(Some(std::process::id()));
         remove_state_unless_live_owner(&path);
@@ -804,14 +804,14 @@ mod relay_status_tests {
     }
 
     #[test]
-    fn turning_remote_access_back_on_reuses_this_kakus_lock() {
+    fn turning_remote_access_back_on_reuses_this_tankus_lock() {
         let dir = std::env::temp_dir().join(format!("kaku-remote-relock-{}", std::process::id()));
         let path = dir.join("remote.lock");
         let held = std::sync::OnceLock::new();
         assert!(hold_sole_lock(&held, &path).unwrap());
-        // Off and on again in the same Kaku: it must not wait on itself.
+        // Off and on again in the same Tanku: it must not wait on itself.
         assert!(hold_sole_lock(&held, &path).unwrap());
-        // Another Kaku still waits.
+        // Another Tanku still waits.
         let other = std::sync::OnceLock::new();
         assert!(!hold_sole_lock(&other, &path).unwrap());
         let _ = std::fs::remove_dir_all(dir);
@@ -835,7 +835,7 @@ mod relay_status_tests {
             (still_down.since, still_down.last_error.as_str()),
             (200, "timed out")
         );
-        // A new Kaku, or another relay, starts its own clock.
+        // A new Tanku, or another relay, starts its own clock.
         assert_eq!(
             next_relay_status(Some(&down), "wss://r", false, None, 300, 8).since,
             300

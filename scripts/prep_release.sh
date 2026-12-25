@@ -76,7 +76,7 @@ current_version=$(get_cargo_version "$REPO_ROOT")
 gui_version=$(get_kaku_gui_version "$REPO_ROOT")
 
 if [[ "$current_version" != "$gui_version" ]]; then
-    die "Cargo.toml versions are inconsistent: kaku=$current_version, kaku-gui=$gui_version. Fix before bumping."
+    die "Cargo.toml versions are inconsistent: tanku=$current_version, kaku-gui=$gui_version. Fix before bumping."
 fi
 
 case "$TARGET_BUMP" in
@@ -151,7 +151,7 @@ emit_section() {
     fi
 }
 
-draft_path=$(mktemp -t kaku-release-notes-draft.XXXXXX)
+draft_path=$(mktemp -t tanku-release-notes-draft.XXXXXX)
 # shellcheck disable=SC2064
 trap "rm -f '$draft_path'" EXIT
 
@@ -160,8 +160,8 @@ trap "rm -f '$draft_path'" EXIT
 # V${new_version} <emoji TBD>
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/tw93/Kaku/main/assets/logo.png" alt="Kaku Logo" width="120" height="120" />
-  <h1 style="margin: 12px 0 6px;">Kaku V${new_version}</h1>
+  <img src="https://raw.githubusercontent.com/tw93/Kaku/main/assets/logo.png" alt="Tanku Logo" width="120" height="120" />
+  <h1 style="margin: 12px 0 6px;">Tanku V${new_version}</h1>
   <p><em>A fast, out-of-the-box terminal built for AI coding.</em></p>
 </div>
 
@@ -233,10 +233,10 @@ sed -i '' "s|^version = \"${current_version}\"$|version = \"${new_version}\"|" "
 sed -i '' "s|^version = \"${current_version}\"$|version = \"${new_version}\"|" "$REPO_ROOT/kaku-gui/Cargo.toml"
 
 # Verify both files were actually updated.
-new_in_kaku=$(get_cargo_version "$REPO_ROOT")
+new_in_tanku=$(get_cargo_version "$REPO_ROOT")
 new_in_gui=$(get_kaku_gui_version "$REPO_ROOT")
-if [[ "$new_in_kaku" != "$new_version" || "$new_in_gui" != "$new_version" ]]; then
-    die "Cargo.toml bump failed (kaku=$new_in_kaku, kaku-gui=$new_in_gui). Restore: git checkout kaku/Cargo.toml kaku-gui/Cargo.toml"
+if [[ "$new_in_tanku" != "$new_version" || "$new_in_gui" != "$new_version" ]]; then
+    die "Cargo.toml bump failed (tanku=$new_in_tanku, kaku-gui=$new_in_gui). Restore: git checkout kaku/Cargo.toml kaku-gui/Cargo.toml"
 fi
 
 # Refresh Cargo.lock so the prep commit ships with a consistent lockfile.

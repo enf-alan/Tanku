@@ -14,7 +14,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const KAKU_AUTO_COLOR_SCHEME_EXPR: &str = "(wezterm.gui and wezterm.gui.get_appearance() or 'Dark'):find('Dark') and 'Kaku Dark' or 'Kaku Light'";
+const TANKU_AUTO_COLOR_SCHEME_EXPR: &str = "(wezterm.gui and wezterm.gui.get_appearance() or 'Dark'):find('Dark') and 'Kaku Dark' or 'Kaku Light'";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum NormalModeAction {
@@ -321,7 +321,7 @@ fn choices(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| value.to_string()).collect()
 }
 
-/// Theme labels for the Appearance row: Kaku's fixed entries followed by every
+/// Theme labels for the Appearance row: Tanku's fixed entries followed by every
 /// user-provided scheme discovered on disk or in the user's Lua config.
 fn theme_choices() -> Vec<String> {
     merge_theme_choices(config::user_color_schemes())
@@ -847,7 +847,7 @@ impl App {
                 return Self::parse_lua_short_string(value_part);
             }
             let value = Self::strip_trailing_comment(value_part);
-            if key == "color_scheme" && Self::is_kaku_auto_color_scheme_expr(&value) {
+            if key == "color_scheme" && Self::is_tanku_auto_color_scheme_expr(&value) {
                 return Some("Auto".to_string());
             }
             // Number, boolean, or identifier
@@ -885,8 +885,8 @@ impl App {
         None
     }
 
-    fn is_kaku_auto_color_scheme_expr(raw: &str) -> bool {
-        raw.trim() == KAKU_AUTO_COLOR_SCHEME_EXPR
+    fn is_tanku_auto_color_scheme_expr(raw: &str) -> bool {
+        raw.trim() == TANKU_AUTO_COLOR_SCHEME_EXPR
     }
 
     fn strip_trailing_comment(s: &str) -> String {
@@ -1299,7 +1299,7 @@ impl App {
                 continue;
             }
             // Always write the field, even when the value matches the default.
-            // kaku.lua is a single-file config (not an overlay on bundled
+            // tanku.lua is a single-file config (not an overlay on bundled
             // defaults): removing a "default-valued" line deletes it from the
             // only source of truth, which silently breaks line_height,
             // window_decorations, opacity, and close-confirmation settings.
@@ -1332,7 +1332,7 @@ impl App {
                 };
                 // Always write window_decorations explicitly. Removing the
                 // line when all bits match the bundled default is unsafe:
-                // kaku.lua is the single source of truth and the line may
+                // tanku.lua is the single source of truth and the line may
                 // not be re-synthesized on the next load.
                 let lua_value = Self::compose_window_decorations(tl_on, sh_on, resize);
                 content = self.set_lua_config(&content, "window_decorations", lua_value);
@@ -1407,8 +1407,8 @@ impl App {
 
     fn strip_managed_theme_blocks(content: &str) -> String {
         let (content, _) =
-            Self::strip_theme_block(content, "-- ===== Kaku Theme Defaults (managed) =====");
-        let (content, _) = Self::strip_theme_block(&content, "-- ===== Kaku Theme =====");
+            Self::strip_theme_block(content, "-- ===== Tanku Theme Defaults (managed) =====");
+        let (content, _) = Self::strip_theme_block(&content, "-- ===== Tanku Theme =====");
         content
     }
 
@@ -1418,7 +1418,7 @@ impl App {
             return (content.to_string(), false);
         };
 
-        // Older Kaku versions appended managed colors/window_frame just before
+        // Older Tanku versions appended managed colors/window_frame just before
         // `return config`. Only remove blocks with that clear terminator.
         let Some(return_idx) = lines
             .iter()
@@ -1518,7 +1518,7 @@ impl App {
         match field.lua_key {
             "color_scheme" => {
                 if field.value == "Auto" {
-                    KAKU_AUTO_COLOR_SCHEME_EXPR.into()
+                    TANKU_AUTO_COLOR_SCHEME_EXPR.into()
                 } else {
                     // Scheme names come from the user, so quote them like Lua
                     // string literals instead of interpolating raw text.
@@ -1647,12 +1647,12 @@ fn open_config_in_editor(config_path: &Path) -> anyhow::Result<()> {
 fn signal_config_changed() {
     use std::io::Write;
     // OSC 1337 ; SetUserVar=name=base64(value) ST
-    // name: KAKU_CONFIG_CHANGED, value: "1" -> base64 "MQ=="
+    // name: TANKU_CONFIG_CHANGED, value: "1" -> base64 "MQ=="
     let seq = if std::env::var("TMUX").is_ok() {
         // tmux passthrough: wrap OSC in DCS tmux; ... ST
-        b"\x1bPtmux;\x1b\x1b]1337;SetUserVar=KAKU_CONFIG_CHANGED=MQ==\x07\x1b\\" as &[u8]
+        b"\x1bPtmux;\x1b\x1b]1337;SetUserVar=TANKU_CONFIG_CHANGED=MQ==\x07\x1b\\" as &[u8]
     } else {
-        b"\x1b]1337;SetUserVar=KAKU_CONFIG_CHANGED=MQ==\x07" as &[u8]
+        b"\x1b]1337;SetUserVar=TANKU_CONFIG_CHANGED=MQ==\x07" as &[u8]
     };
     let _ = std::io::stdout().write_all(seq);
     let _ = std::io::stdout().flush();
@@ -1662,7 +1662,7 @@ fn signal_config_changed() {
 mod tests {
     use super::{
         choices, ensure_editable_config_exists, normal_mode_action, with_remote_enabled, App,
-        ConfigField, Mode, NormalModeAction, KAKU_AUTO_COLOR_SCHEME_EXPR,
+        ConfigField, Mode, NormalModeAction, TANKU_AUTO_COLOR_SCHEME_EXPR,
     };
     use crossterm::event::KeyCode;
     use std::path::PathBuf;
@@ -1675,7 +1675,7 @@ mod tests {
     }
 
     fn test_app() -> App {
-        test_app_at(PathBuf::from("/tmp/kaku-config-tui-test.lua"))
+        test_app_at(PathBuf::from("/tmp/tanku-config-tui-test.lua"))
     }
 
     fn theme_field(app: &App) -> &ConfigField {
@@ -1772,7 +1772,7 @@ mod tests {
 
         assert_eq!(
             app.to_lua_value(&app.fields[idx]),
-            KAKU_AUTO_COLOR_SCHEME_EXPR
+            TANKU_AUTO_COLOR_SCHEME_EXPR
         );
     }
 
@@ -1800,7 +1800,7 @@ mod tests {
     #[test]
     fn selecting_a_user_scheme_writes_its_name() {
         let mut app = App::with_theme_choices(
-            PathBuf::from("/tmp/kaku-config-tui-test.lua"),
+            PathBuf::from("/tmp/tanku-config-tui-test.lua"),
             choices(&[
                 "Auto",
                 "Kaku Dark",
@@ -1841,7 +1841,7 @@ mod tests {
     #[test]
     fn user_scheme_names_with_quotes_survive_a_save_and_reload() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         for name in [
             "O'Brien Dark",
             r"Back\slash",
@@ -1893,7 +1893,7 @@ mod tests {
     #[test]
     fn load_config_keeps_a_selected_scheme_that_was_not_discovered() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(&config_path, "config.color_scheme = 'Local Only'\n").expect("write config");
 
         let mut app = test_app_at(config_path);
@@ -1920,7 +1920,7 @@ mod tests {
 local wezterm = require 'wezterm'
 local config = {}
 
--- ===== Kaku Theme =====
+-- ===== Tanku Theme =====
 config.colors = {
   foreground = '#d4d4d4',
   background = '#1e1e1e',
@@ -1934,7 +1934,7 @@ return config
 
         let updated = app.update_lua_config(content, &app.fields[idx]);
 
-        assert!(!updated.contains("-- ===== Kaku Theme ====="));
+        assert!(!updated.contains("-- ===== Tanku Theme ====="));
         assert!(!updated.contains("config.colors"));
         assert!(!updated.contains("config.window_frame"));
         assert!(updated.contains("config.color_scheme = 'Kaku Light'"));
@@ -1973,7 +1973,7 @@ return config
     #[test]
     fn load_config_flags_a_theme_overridden_by_user_colors() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "config.color_scheme = 'Kaku Light'\nconfig.colors = { background = '#15141b' }\n",
@@ -1989,7 +1989,7 @@ return config
     #[test]
     fn load_config_leaves_theme_unflagged_without_palette_overrides() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(&config_path, "config.color_scheme = 'Kaku Light'\n").expect("write config");
 
         let mut app = test_app_at(config_path);
@@ -2001,10 +2001,10 @@ return config
     #[test]
     fn load_config_round_trips_serialized_auto_theme_expression() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
-            format!("config.color_scheme = {KAKU_AUTO_COLOR_SCHEME_EXPR}\n"),
+            format!("config.color_scheme = {TANKU_AUTO_COLOR_SCHEME_EXPR}\n"),
         )
         .expect("write config");
 
@@ -2030,8 +2030,8 @@ return config
             .find(|f| f.lua_key == "show_new_tab_button_in_tab_bar")
             .expect("show_new_tab_button_in_tab_bar field to exist");
         let bundled = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
-        let content = std::fs::read_to_string(bundled).expect("read bundled kaku.lua");
+            .join("../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
+        let content = std::fs::read_to_string(bundled).expect("read bundled tanku.lua");
 
         assert_eq!(field.default, "On");
         assert!(content.contains("config.show_new_tab_button_in_tab_bar = true\n"));
@@ -2122,7 +2122,7 @@ return config
 
         // A config that already turned it on by hand opens with the toggle On.
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(&config_path, "config.show_tab_index_in_tab_bar = true\n")
             .expect("write config");
         let mut app = test_app_at(config_path);
@@ -2341,7 +2341,7 @@ return config
     #[test]
     fn ensure_editable_config_creates_missing_custom_path() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("nested").join("custom-kaku.lua");
+        let config_path = dir.path().join("nested").join("custom-tanku.lua");
 
         let ensured = ensure_editable_config_exists(Some(&config_path)).expect("ensure config");
 
@@ -2556,7 +2556,7 @@ return config
     #[test]
     fn save_config_produces_trailing_newline() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         // Write a minimal valid config so save_config has something to update.
         std::fs::write(
             &config_path,
@@ -2648,7 +2648,7 @@ return config
         ];
         for (lua_val, expected_tl, expected_shadow, expected_resize) in &cases {
             let dir = tempdir().expect("tempdir");
-            let config_path = dir.path().join("kaku.lua");
+            let config_path = dir.path().join("tanku.lua");
             std::fs::write(
                 &config_path,
                 format!("config.window_decorations = \"{}\"\n", lua_val),
@@ -2713,7 +2713,7 @@ return config
         ];
         for (tl_val, sh_val, expected_line) in cases {
             let dir = tempdir().expect("tempdir");
-            let config_path = dir.path().join("kaku.lua");
+            let config_path = dir.path().join("tanku.lua");
             std::fs::write(
                 &config_path,
                 "local wezterm = require 'wezterm'\nlocal config = {}\nreturn config\n",
@@ -2748,7 +2748,7 @@ return config
     #[test]
     fn window_decorations_integrated_buttons_no_resize_preserved_on_save() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"INTEGRATED_BUTTONS\"\nreturn config\n",
@@ -2770,7 +2770,7 @@ return config
     #[test]
     fn window_decorations_integrated_buttons_no_resize_preserved_on_shadow_toggle() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"INTEGRATED_BUTTONS\"\nreturn config\n",
@@ -2803,7 +2803,7 @@ return config
     #[test]
     fn window_decorations_unsupported_preserved_on_noop_save() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         let original = "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"TITLE|RESIZE\"\nreturn config\n";
         std::fs::write(&config_path, original).expect("write");
 
@@ -2844,7 +2844,7 @@ return config
         // Toggling traffic lights (Off→On) should produce INTEGRATED_BUTTONS|RESIZE
         // while preserving the shadow state.
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"TITLE|RESIZE\"\nreturn config\n",
@@ -2881,7 +2881,7 @@ return config
         // TITLE|RESIZE|MACOS_FORCE_DISABLE_SHADOW: bits → TL=Off, Shadow=Off.
         // Toggling only traffic lights should preserve Shadow=Off.
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"TITLE|RESIZE|MACOS_FORCE_DISABLE_SHADOW\"\nreturn config\n",
@@ -2932,7 +2932,7 @@ return config
     #[test]
     fn window_decorations_default_state_preserves_explicit_line() {
         let dir = tempdir().expect("tempdir");
-        let config_path = dir.path().join("kaku.lua");
+        let config_path = dir.path().join("tanku.lua");
         std::fs::write(
             &config_path,
             "local wezterm = require 'wezterm'\nlocal config = {}\nconfig.window_decorations = \"INTEGRATED_BUTTONS|RESIZE\"\nreturn config\n",
@@ -2943,7 +2943,7 @@ return config
         app.load_config();
 
         // Both loaded as "On" (default state). Save must keep the line
-        // because kaku.lua is the single source of truth; removing it
+        // because tanku.lua is the single source of truth; removing it
         // would silently break window_decorations on the next launch.
         app.save_config().expect("save_config");
         let content = std::fs::read_to_string(&config_path).expect("read config");

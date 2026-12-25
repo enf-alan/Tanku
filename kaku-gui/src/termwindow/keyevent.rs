@@ -526,7 +526,7 @@ impl super::TermWindow {
     }
 
     pub fn raw_key_event_impl(&mut self, key: RawKeyEvent, context: &dyn WindowOps) {
-        // A modifier alone is not typing: switching to Kaku with Cmd+Tab or
+        // A modifier alone is not typing: switching to Tanku with Cmd+Tab or
         // a Ctrl+arrow Space swipe delivers one, and taking the tab back
         // then resized it under the browser on every switch.
         #[cfg(feature = "remote")]
@@ -751,7 +751,7 @@ impl super::TermWindow {
         // Skip entirely when the pane is on the alternate screen (a TUI app
         // such as Claude Code, vim, less, htop). This path is tailored for
         // zsh + setup_zsh.sh shell widgets: it rewrites Shift/Option/Cmd
-        // arrow keys into Kaku-specific sequences (`\x1b[99X~`, Ctrl-B/F/A/E)
+        // arrow keys into Tanku-specific sequences (`\x1b[99X~`, Ctrl-B/F/A/E)
         // and tracks an internal selection anchor. In a TUI those bytes are
         // gibberish and the anchor state leaks, breaking plain arrow keys.
         if pane.is_alt_screen_active() {
@@ -773,7 +773,7 @@ impl super::TermWindow {
         match (&window_key.key, mods) {
             (WK::LeftArrow | WK::ApplicationLeftArrow, Modifiers::SHIFT) => {
                 // Send the Shift+Left CSI sequence so the shell-side
-                // _kaku_select_left_char widget activates REGION_ACTIVE and
+                // _tanku_select_left_char widget activates REGION_ACTIVE and
                 // produces the visible selection highlight.
                 out.extend_from_slice(b"\x1b[1;2D");
                 self.extend_line_editor_charwise(Dir::Left);
@@ -802,7 +802,7 @@ impl super::TermWindow {
             (WK::LeftArrow | WK::ApplicationLeftArrow, Modifiers::NONE)
                 if self.has_line_editor_selection() =>
             {
-                // Collapse selection leftward. The shell-side _kaku_mv_backward_char widget
+                // Collapse selection leftward. The shell-side _tanku_mv_backward_char widget
                 // (bound to ^B) deactivates REGION_ACTIVE before moving the cursor, so no
                 // special escape sequence is needed here.
                 out.push(0x02); // Ctrl-B (backward-char)

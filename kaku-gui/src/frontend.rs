@@ -57,7 +57,7 @@ pub fn record_cold_start_default_tab(window_id: MuxWindowId, tab_id: TabId) {
 }
 
 /// `target_window_id` is the window the request opens a tab in, or None when
-/// it opens its own ("New Kaku Window Here"); the untouched default window is
+/// it opens its own ("New Tanku Window Here"); the untouched default window is
 /// left over either way.
 fn should_replace_cold_start_tab(
     recorded: ColdStartDefaultTab,
@@ -189,7 +189,7 @@ pub(crate) fn refresh_fast_config_snapshot() {
     FAST_CONFIG_SNAPSHOT.lock().unwrap().replace(cfg);
 }
 
-fn resolve_bundled_kaku_bin() -> anyhow::Result<PathBuf> {
+fn resolve_bundled_tanku_bin() -> anyhow::Result<PathBuf> {
     fn add_candidate(candidates: &mut Vec<PathBuf>, path: PathBuf) {
         if !candidates.iter().any(|p| p == &path) {
             candidates.push(path);
@@ -198,18 +198,18 @@ fn resolve_bundled_kaku_bin() -> anyhow::Result<PathBuf> {
 
     let mut candidates = Vec::new();
 
-    if let Some(path) = std::env::var_os("KAKU_BIN") {
+    if let Some(path) = std::env::var_os("TANKU_BIN") {
         add_candidate(&mut candidates, PathBuf::from(path));
     }
 
     let current_exe = std::env::current_exe().context("resolve executable path")?;
     if let Some(parent) = current_exe.parent() {
-        add_candidate(&mut candidates, parent.join("kaku"));
+        add_candidate(&mut candidates, parent.join("tanku"));
     }
 
     if let Ok(resolved_exe) = std::fs::canonicalize(&current_exe) {
         if let Some(parent) = resolved_exe.parent() {
-            add_candidate(&mut candidates, parent.join("kaku"));
+            add_candidate(&mut candidates, parent.join("tanku"));
         }
     }
 
@@ -217,26 +217,26 @@ fn resolve_bundled_kaku_bin() -> anyhow::Result<PathBuf> {
         &mut candidates,
         config::HOME_DIR
             .join(".config")
-            .join("kaku")
+            .join("tanku")
             .join("zsh")
             .join("bin")
-            .join("kaku"),
+            .join("tanku"),
     );
 
     #[cfg(target_os = "macos")]
     {
         add_candidate(
             &mut candidates,
-            PathBuf::from("/Applications/Kaku.app/Contents/MacOS/kaku"),
+            PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku"),
         );
         add_candidate(
             &mut candidates,
             config::HOME_DIR
                 .join("Applications")
-                .join("Kaku.app")
+                .join("Tanku.app")
                 .join("Contents")
                 .join("MacOS")
-                .join("kaku"),
+                .join("tanku"),
         );
     }
 
@@ -245,7 +245,7 @@ fn resolve_bundled_kaku_bin() -> anyhow::Result<PathBuf> {
     }
 
     anyhow::bail!(
-        "could not find kaku binary; checked: {}",
+        "could not find tanku binary; checked: {}",
         candidates
             .iter()
             .map(|p| p.display().to_string())
@@ -254,21 +254,21 @@ fn resolve_bundled_kaku_bin() -> anyhow::Result<PathBuf> {
     )
 }
 
-pub(crate) fn kaku_cli_program_for_spawn() -> String {
-    match resolve_bundled_kaku_bin() {
+pub(crate) fn tanku_cli_program_for_spawn() -> String {
+    match resolve_bundled_tanku_bin() {
         Ok(path) => path.to_string_lossy().into_owned(),
         Err(err) => {
             // Finder-launched apps can have a minimal PATH; fall back only when
             // we cannot resolve the bundled companion binary.
-            log::warn!("Falling back to PATH lookup for `kaku`: {err:#}");
-            "kaku".to_string()
+            log::warn!("Falling back to PATH lookup for `tanku`: {err:#}");
+            "tanku".to_string()
         }
     }
 }
 
 /// Run `script` in the user's login shell, so a program started from the GUI
 /// finds the PATH, proxy and tool settings their own tabs have. `-l -i` matches
-/// the default Kaku tab, whose argv0 is `-zsh`.
+/// the default Tanku tab, whose argv0 is `-zsh`.
 fn login_shell_args(script: String) -> Vec<String> {
     shell_args(
         std::env::var("SHELL").unwrap_or_else(|_| "sh".to_string()),
@@ -356,8 +356,8 @@ where
     .detach();
 }
 
-fn kaku_config_command(kaku_bin: String, config_file: Option<&Path>) -> Vec<String> {
-    let mut args = vec![kaku_bin];
+fn tanku_config_command(tanku_bin: String, config_file: Option<&Path>) -> Vec<String> {
+    let mut args = vec![tanku_bin];
     if let Some(path) = config_file {
         // Settings must edit the file that this GUI loads, even when its new
         // window starts in a different working directory.
@@ -369,32 +369,32 @@ fn kaku_config_command(kaku_bin: String, config_file: Option<&Path>) -> Vec<Stri
     args
 }
 
-pub fn open_kaku_config() {
-    let args = kaku_config_command(
-        kaku_cli_program_for_spawn(),
+pub fn open_tanku_config() {
+    let args = tanku_config_command(
+        tanku_cli_program_for_spawn(),
         config::config_file_override().as_deref(),
     );
-    open_singleton_command("kaku-config", args);
+    open_singleton_command("tanku-config", args);
 }
 
-/// Open AI settings in their own window. Typing `kaku ai` into the active pane
+/// Open AI settings in their own window. Typing `tanku ai` into the active pane
 /// handed the command to whatever program held it: an agent, an editor or a
-/// remote shell. `kaku ai` runs `gh`, `claude` and `kaku` from PATH, so unlike
-/// `kaku config` it needs the login shell's environment.
-pub fn open_kaku_ai_config() {
-    let kaku_bin = shell_quote_program(&kaku_cli_program_for_spawn());
-    open_singleton_command("kaku-ai-config", login_shell_args(format!("{kaku_bin} ai")));
+/// remote shell. `tanku ai` runs `gh`, `claude` and `tanku` from PATH, so unlike
+/// `tanku config` it needs the login shell's environment.
+pub fn open_tanku_ai_config() {
+    let tanku_bin = shell_quote_program(&tanku_cli_program_for_spawn());
+    open_singleton_command("tanku-ai-config", login_shell_args(format!("{tanku_bin} ai")));
 }
 
-/// Open the `kaku` menu in its own window and leave a shell there afterwards,
+/// Open the `tanku` menu in its own window and leave a shell there afterwards,
 /// so the output of what was picked stays readable.
-pub fn open_kaku_cli_menu() {
-    let kaku_bin = shell_quote_program(&kaku_cli_program_for_spawn());
-    let args = login_shell_args(format!("{kaku_bin}; exec \"$SHELL\" -l"));
+pub fn open_tanku_cli_menu() {
+    let tanku_bin = shell_quote_program(&tanku_cli_program_for_spawn());
+    let args = login_shell_args(format!("{tanku_bin}; exec \"$SHELL\" -l"));
     // Not a singleton: the window outlives the menu as an ordinary shell.
     promise::spawn::spawn(async move {
         if let Err(err) = spawn_command_window(args).await {
-            log::error!("open the kaku menu: {err:#}");
+            log::error!("open the tanku menu: {err:#}");
         }
     })
     .detach();
@@ -429,14 +429,14 @@ async fn spawn_command_window(args: Vec<String>) -> anyhow::Result<MuxWindowId> 
 // - Toast click              -> confirm_and_apply_update (overlay)
 // - Menu Restart to Update  -> confirm_and_apply_update (overlay)
 // - Menu Check (staged)     -> confirm_and_apply_update (overlay)
-// - Menu Check (download)   -> run_kaku_update_in_tab(auto_confirm=false) -> CLI prompt
+// - Menu Check (download)   -> run_tanku_update_in_tab(auto_confirm=false) -> CLI prompt
 // - Overlay confirmed       -> apply_update_now -> staged restart or tab(auto_confirm=true)
 // - CLI direct / brew       -> confirm_apply_update in kaku/src/update.rs
 // AUTO_CONFIRM is set only after overlay confirm, never for exploratory menu check.
 
 /// Menu "Check for Updates...". When a staged package is already ready, ask
 /// before restarting (same overlay as toast). Otherwise open a tab that runs
-/// `kaku update` interactively so the CLI can prompt before install.
+/// `tanku update` interactively so the CLI can prompt before install.
 pub fn check_for_updates_from_menu() {
     if crate::update::staged_update_available().is_some() {
         confirm_and_apply_update();
@@ -446,26 +446,26 @@ pub fn check_for_updates_from_menu() {
                 log::error!("failed to save session snapshot before update: {err:#}");
             }
         }
-        run_kaku_update_in_tab(/* auto_confirm */ false);
+        run_tanku_update_in_tab(/* auto_confirm */ false);
     }
 }
 
-/// Open a terminal tab running `kaku update` without pre-confirming install.
+/// Open a terminal tab running `tanku update` without pre-confirming install.
 /// Used by the menu check path and by staged-update failure fallbacks.
-pub fn run_kaku_update_from_menu() {
-    run_kaku_update_in_tab(/* auto_confirm */ false);
+pub fn run_tanku_update_from_menu() {
+    run_tanku_update_in_tab(/* auto_confirm */ false);
 }
 
-fn run_kaku_update_in_tab(auto_confirm: bool) {
+fn run_tanku_update_in_tab(auto_confirm: bool) {
     static UPDATE_RUNNING: AtomicBool = AtomicBool::new(false);
     if UPDATE_RUNNING
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        log::info!("run_kaku_update_in_tab: update already running, ignoring");
+        log::info!("run_tanku_update_in_tab: update already running, ignoring");
         return;
     }
-    run_kaku_subcommand_in_new_tab("update", Some(&UPDATE_RUNNING), auto_confirm);
+    run_tanku_subcommand_in_new_tab("update", Some(&UPDATE_RUNNING), auto_confirm);
 }
 
 /// Bring the pane that raised a clicked notification to the front.
@@ -510,7 +510,7 @@ pub(crate) fn apply_update_now() {
     if crate::update::staged_update_available().is_some() {
         restart_to_update();
     } else {
-        run_kaku_update_in_tab(/* auto_confirm */ true);
+        run_tanku_update_in_tab(/* auto_confirm */ true);
     }
 }
 
@@ -526,7 +526,7 @@ fn staged_update_failed(msg: &str) {
         "Update Failed",
         "Automatic update failed. Trying manual update.",
     );
-    run_kaku_update_from_menu();
+    run_tanku_update_from_menu();
     STAGED_UPDATE_RUNNING.store(false, Ordering::SeqCst);
 }
 
@@ -537,7 +537,7 @@ pub fn restart_to_update() {
 
     // Toast click can fire twice (rapid double-click, or two GUI processes
     // both registering the click callback). Without this guard, two helper
-    // scripts race to ditto into the same Kaku.app.
+    // scripts race to ditto into the same Tanku.app.
     if STAGED_UPDATE_RUNNING
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
@@ -550,7 +550,7 @@ pub fn restart_to_update() {
         Some(info) => info,
         None => {
             log::warn!("restart_to_update: no staged update available, falling back to menu flow");
-            run_kaku_update_from_menu();
+            run_tanku_update_from_menu();
             STAGED_UPDATE_RUNNING.store(false, Ordering::SeqCst);
             return;
         }
@@ -623,12 +623,12 @@ fn replace_with_staged_update(
     );
 
     // The helper hands itself to a launchd job and stages the new app before
-    // stopping Kaku, so a failed copy leaves this process running. Let the
+    // stopping Tanku, so a failed copy leaves this process running. Let the
     // user try again rather than ignoring every later click (#591).
     std::thread::spawn(|| {
         std::thread::sleep(UPDATE_HELPER_GRACE);
         log::warn!(
-            "restart_to_update: Kaku still running after the helper started; allowing a retry"
+            "restart_to_update: Tanku still running after the helper started; allowing a retry"
         );
         STAGED_UPDATE_RUNNING.store(false, Ordering::SeqCst);
     });
@@ -636,31 +636,31 @@ fn replace_with_staged_update(
 
 const UPDATE_HELPER_GRACE: std::time::Duration = std::time::Duration::from_secs(60);
 
-pub fn run_kaku_doctor_in_new_tab() {
-    run_kaku_subcommand_in_new_tab("doctor", None, false);
+pub fn run_tanku_doctor_in_new_tab() {
+    run_tanku_subcommand_in_new_tab("doctor", None, false);
 }
 
-fn run_kaku_subcommand_in_new_tab(
+fn run_tanku_subcommand_in_new_tab(
     subcommand: &str,
     running_flag: Option<&'static AtomicBool>,
     auto_confirm: bool,
 ) {
     let subcommand = subcommand.to_string();
-    let kaku_bin = kaku_cli_program_for_spawn();
-    let fallback_bin = shell_quote_program(&kaku_bin);
+    let tanku_bin = tanku_cli_program_for_spawn();
+    let fallback_bin = shell_quote_program(&tanku_bin);
 
-    // Use login + interactive shell (-lic / -l -i -c) to match the default Kaku
+    // Use login + interactive shell (-lic / -l -i -c) to match the default Tanku
     // tab behavior (argv0 = "-zsh"). This ensures ~/.zprofile is sourced, where
     // macOS users typically export proxy variables (https_proxy, ALL_PROXY, etc.).
     // Without -l, the GUI process env (launched via launchd with a minimal
     // environment) is inherited and ~/.zprofile is never loaded, so curl hits
     // api.github.com without a proxy -- causing 30+ second timeouts on Chinese
     // networks. The extra few hundred ms of profile loading is negligible.
-    // Only set KAKU_UPDATE_AUTO_CONFIRM after the user already confirmed in the
+    // Only set TANKU_UPDATE_AUTO_CONFIRM after the user already confirmed in the
     // GUI overlay. Menu "Check for Updates" leaves this unset so the CLI still
     // prompts before replacing the app and quitting.
     let env_prefix = if subcommand == "update" && auto_confirm {
-        "KAKU_UPDATE_AUTO_CONFIRM=1 "
+        "TANKU_UPDATE_AUTO_CONFIRM=1 "
     } else {
         ""
     };
@@ -744,13 +744,13 @@ pub fn set_default_terminal_with_feedback() {
     match Connection::get() {
         Some(conn) => match conn.set_default_terminal() {
             Ok(()) => {
-                let message = "Kaku is now the default terminal";
+                let message = "Tanku is now the default terminal";
                 if !show_window_toast(message) {
                     conn.alert("Default Terminal", message);
                 }
             }
             Err(err) => {
-                let message = format!("Failed to set Kaku as default terminal: {err:#}");
+                let message = format!("Failed to set Tanku as default terminal: {err:#}");
                 log::error!("{message}");
                 if !show_window_toast("Failed to set default terminal") {
                     conn.alert("Default Terminal", &message);
@@ -1287,21 +1287,21 @@ impl GuiFrontEnd {
 
                 match action {
                     KeyAssignment::EmitEvent(event)
-                        if event == "update-kaku" || event == "run-kaku-update" =>
+                        if event == "update-tanku" || event == "run-tanku-update" =>
                     {
                         check_for_updates_from_menu();
                     }
                     KeyAssignment::EmitEvent(event) if event == "restart-to-update" => {
                         confirm_and_apply_update();
                     }
-                    KeyAssignment::EmitEvent(event) if event == "run-kaku-cli" => {
-                        open_kaku_cli_menu();
+                    KeyAssignment::EmitEvent(event) if event == "run-tanku-cli" => {
+                        open_tanku_cli_menu();
                     }
-                    KeyAssignment::EmitEvent(event) if event == "run-kaku-ai-config" => {
-                        open_kaku_ai_config();
+                    KeyAssignment::EmitEvent(event) if event == "run-tanku-ai-config" => {
+                        open_tanku_ai_config();
                     }
-                    KeyAssignment::EmitEvent(event) if event == "open-kaku-config" => {
-                        open_kaku_config();
+                    KeyAssignment::EmitEvent(event) if event == "open-tanku-config" => {
+                        open_tanku_config();
                     }
                     KeyAssignment::EmitEvent(event) if event == SET_DEFAULT_TERMINAL_EVENT => {
                         set_default_terminal_with_feedback();
@@ -1486,7 +1486,7 @@ impl GuiFrontEnd {
                     log::error!("Failed to create window: {:#}", err);
                     if err_text.contains("failed to create NSOpenGLPixelFormat") {
                         log::error!(
-                            "OpenGL initialization failed. This often means no compatible GPU renderer is available (for example in some VMs). Try setting `front_end = 'WebGpu'` in kaku.lua or enabling VM GPU acceleration."
+                            "OpenGL initialization failed. This often means no compatible GPU renderer is available (for example in some VMs). Try setting `front_end = 'WebGpu'` in tanku.lua or enabling VM GPU acceleration."
                         );
                     }
                     let mux = Mux::get();
@@ -1708,7 +1708,7 @@ pub fn try_new() -> Result<Rc<GuiFrontEnd>, Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::{kaku_config_command, shell_quote_program};
+    use super::{tanku_config_command, shell_quote_program};
     use std::path::Path;
 
     #[test]
@@ -1759,7 +1759,7 @@ mod tests {
                 "pub fn confirm_and_apply_update()",
                 "pub(crate) fn apply_update_now()",
             ),
-            ("fn run_kaku_subcommand_in_new_tab(", "impl GuiFrontEnd {"),
+            ("fn run_tanku_subcommand_in_new_tab(", "impl GuiFrontEnd {"),
             ("fn app_event_handler(", "pub fn run_forever("),
         ] {
             let route = source
@@ -1916,7 +1916,7 @@ mod tests {
         let keys = include_str!("termwindow/keyevent.rs");
         let mouse = include_str!("termwindow/mouseevent.rs");
         assert!(keys.contains("self.reclaim_active_tab_size();"));
-        // A modifier alone (Cmd+Tab back to Kaku) is not typing.
+        // A modifier alone (Cmd+Tab back to Tanku) is not typing.
         let raw = keys
             .split("fn raw_key_event_impl(")
             .nth(1)
@@ -2232,8 +2232,8 @@ mod tests {
 
         // A rebuild must reproduce the first build without dropping what
         // AppKit injected at launch (AutoFill, Start Dictation, Emoji &
-        // Symbols in Edit): remove only the items Kaku tagged, keep the
-        // existing menus, re-add the fixed Kaku menu items every time and
+        // Symbols in Edit): remove only the items Tanku tagged, keep the
+        // existing menus, re-add the fixed Tanku menu items every time and
         // insert ahead of the injected items rather than append after them.
         let commands = include_str!("commands.rs");
         let rebuild = commands
@@ -2243,9 +2243,9 @@ mod tests {
             .expect("macOS recreate_menubar body");
         assert!(
             rebuild.contains(
-                "if item.get_tag() == KAKU_MENU_ITEM_TAG {\n                                menu.remove_item(&item);\n"
+                "if item.get_tag() == TANKU_MENU_ITEM_TAG {\n                                menu.remove_item(&item);\n"
             ),
-            "a rebuild must remove only the menu items Kaku added"
+            "a rebuild must remove only the menu items Tanku added"
         );
         assert!(
             !rebuild.contains(".remove_all_items();"),
@@ -2255,7 +2255,7 @@ mod tests {
             rebuild.contains(
                 "\n                if next_index == 0 {\n                    let menu = &submenu;\n"
             ) && rebuild.contains("insert_owned(menu, &about_item, &mut next_index);"),
-            "the fixed Kaku menu items must be re-added on every build, not only when the menu is new"
+            "the fixed Tanku menu items must be re-added on every build, not only when the menu is new"
         );
         assert!(
             rebuild.contains("insert_owned(&submenu, &item, &mut next_index);"),
@@ -2266,23 +2266,23 @@ mod tests {
     #[test]
     fn settings_command_preserves_custom_config_path() {
         assert_eq!(
-            kaku_config_command("kaku".into(), Some(Path::new("/tmp/custom config.lua"))),
-            vec!["kaku", "--config-file", "/tmp/custom config.lua", "config"]
+            tanku_config_command("tanku".into(), Some(Path::new("/tmp/custom config.lua"))),
+            vec!["tanku", "--config-file", "/tmp/custom config.lua", "config"]
         );
     }
 
     #[test]
     fn settings_command_keeps_default_config_resolution() {
         assert_eq!(
-            kaku_config_command("kaku".into(), None),
-            vec!["kaku", "config"]
+            tanku_config_command("tanku".into(), None),
+            vec!["tanku", "config"]
         );
     }
 
     #[test]
     fn settings_command_resolves_relative_config_before_spawn() {
         let relative = Path::new("Cargo.toml");
-        let args = kaku_config_command("kaku".into(), Some(relative));
+        let args = tanku_config_command("tanku".into(), Some(relative));
         let expected = std::fs::canonicalize(relative).expect("existing fixture");
         assert_eq!(Path::new(&args[2]), expected);
         assert!(Path::new(&args[2]).is_absolute());
@@ -2290,7 +2290,7 @@ mod tests {
 
     #[test]
     fn shell_program_with_spaces_round_trips_as_one_token() {
-        let program = "/Applications/Kaku Nightly.app/Contents/MacOS/kaku";
+        let program = "/Applications/Tanku Nightly.app/Contents/MacOS/tanku";
         let quoted = shell_quote_program(program);
         assert_eq!(shlex::split(&quoted), Some(vec![program.to_string()]));
     }
@@ -2310,7 +2310,7 @@ mod tests {
     }
 
     #[test]
-    fn kaku_menu_links_to_notification_settings() {
+    fn tanku_menu_links_to_notification_settings() {
         // macOS never re-prompts after a denial, so the menu is the way back.
         let commands = include_str!("commands.rs")
             .split("#[cfg(test)]")
@@ -2336,7 +2336,7 @@ mod tests {
         // Window-scoped EmitEvent handlers.
         assert!(
             termwindow.contains("check_for_updates_from_menu()"),
-            "run-kaku-update must go through check_for_updates_from_menu"
+            "run-tanku-update must go through check_for_updates_from_menu"
         );
         assert!(
             termwindow.contains("confirm_and_apply_update()"),
@@ -2360,7 +2360,7 @@ mod tests {
         // Menubar path when no window has focus.
         assert!(
             frontend.contains("check_for_updates_from_menu()"),
-            "menubar run-kaku-update must confirm-or-prompt"
+            "menubar run-tanku-update must confirm-or-prompt"
         );
         let fe_restart = frontend
             .split("event == \"restart-to-update\"")
@@ -2409,7 +2409,7 @@ mod tests {
             "the save must sit behind the restore_previous_session setting"
         );
         let restart = apply.find("restart_to_update()").unwrap();
-        let tab = apply.find("run_kaku_update_in_tab(").unwrap();
+        let tab = apply.find("run_tanku_update_in_tab(").unwrap();
         assert!(
             save < restart,
             "the session must be saved before the app is replaced"
@@ -2443,7 +2443,7 @@ mod tests {
             .find("crate::session_restore::save_session_checkpoint()")
             .expect("checking for updates must save the session before the update tab");
         let tab = body
-            .find("run_kaku_update_in_tab(")
+            .find("run_tanku_update_in_tab(")
             .expect("checking for updates opens the update tab");
         assert!(
             gate < save,
@@ -2475,7 +2475,7 @@ mod tests {
             tab_id: 11usize.into(),
             spawned_at: now,
         };
-        // Some: a tab in the default window. None: "New Kaku Window Here".
+        // Some: a tab in the default window. None: "New Tanku Window Here".
         for target in [Some(7), None] {
             assert!(super::should_replace_cold_start_tab(
                 recorded,
@@ -2523,8 +2523,8 @@ mod tests {
     fn settings_and_menu_events_never_type_into_the_active_pane() {
         let termwindow = include_str!("termwindow/mod.rs");
         for (event, opens) in [
-            ("run-kaku-cli", "open_kaku_cli_menu()"),
-            ("run-kaku-ai-config", "open_kaku_ai_config()"),
+            ("run-tanku-cli", "open_tanku_cli_menu()"),
+            ("run-tanku-ai-config", "open_tanku_ai_config()"),
         ] {
             let arm = termwindow
                 .split(&format!("name == \"{event}\" {{"))
@@ -2538,12 +2538,12 @@ mod tests {
 
     #[test]
     fn login_shell_args_follow_the_shell() {
-        let args = |shell: &str| super::shell_args(shell.to_string(), "kaku ai".to_string());
-        assert_eq!(args("/bin/zsh"), ["/bin/zsh", "-lic", "kaku ai"]);
-        assert_eq!(args("/bin/bash"), ["/bin/bash", "-lic", "kaku ai"]);
+        let args = |shell: &str| super::shell_args(shell.to_string(), "tanku ai".to_string());
+        assert_eq!(args("/bin/zsh"), ["/bin/zsh", "-lic", "tanku ai"]);
+        assert_eq!(args("/bin/bash"), ["/bin/bash", "-lic", "tanku ai"]);
         assert_eq!(
             args("/opt/homebrew/bin/fish"),
-            ["/opt/homebrew/bin/fish", "-l", "-i", "-c", "kaku ai"]
+            ["/opt/homebrew/bin/fish", "-l", "-i", "-c", "tanku ai"]
         );
     }
 
@@ -2566,7 +2566,7 @@ mod tests {
     /// guard and the recorded default tab were never reached.
     #[test]
     fn bundled_gui_startup_leaves_the_default_tab_to_rust() {
-        let lua = include_str!("../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let lua = include_str!("../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let handler = lua
             .split("wezterm.on('gui-startup'")
             .nth(1)

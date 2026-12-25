@@ -416,7 +416,7 @@ mod tests {
                 dpi: 96,
             },
             Arc::new(TestConfig),
-            "Kaku",
+            "Tanku",
             "test",
             Box::new(Vec::new()),
         )

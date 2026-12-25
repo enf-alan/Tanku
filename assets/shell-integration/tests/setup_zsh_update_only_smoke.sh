@@ -6,16 +6,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHELL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$SHELL_DIR/../.." && pwd)"
 
-# A shell inside Kaku exports KAKU_CONFIG_FILE, which would point the theme
-# lookup at the real config instead of the scratch HOME's kaku.lua.
-unset KAKU_CONFIG_FILE XDG_CONFIG_HOME
+# A shell inside Tanku exports TANKU_CONFIG_FILE, which would point the theme
+# lookup at the real config instead of the scratch HOME's tanku.lua.
+unset TANKU_CONFIG_FILE XDG_CONFIG_HOME
 
 fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
 
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/kaku-setup-zsh-smoke.XXXXXX")"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tanku-setup-zsh-smoke.XXXXXX")"
 trap 'chmod -R u+w "$tmp_dir" 2>/dev/null; rm -rf "$tmp_dir"' EXIT
 
 tmp_home="$tmp_dir/home"
@@ -36,10 +36,10 @@ output_log="$tmp_dir/output.log"
 error_log="$tmp_dir/error.log"
 
 if ! HOME="$tmp_home" \
-  KAKU_INIT_INTERNAL=1 \
-  KAKU_SKIP_TOOL_BOOTSTRAP=1 \
-  KAKU_SKIP_TERMINFO_BOOTSTRAP=1 \
-  KAKU_VENDOR_DIR="$tmp_vendor" \
+  TANKU_INIT_INTERNAL=1 \
+  TANKU_SKIP_TOOL_BOOTSTRAP=1 \
+  TANKU_SKIP_TERMINFO_BOOTSTRAP=1 \
+  TANKU_VENDOR_DIR="$tmp_vendor" \
   bash "$SHELL_DIR/setup_zsh.sh" --update-only >"$output_log" 2>"$error_log"; then
   cat "$output_log" >&2
   cat "$error_log" >&2
@@ -53,12 +53,12 @@ if grep -Fq "local: can only be used in a function" "$output_log" "$error_log"; 
 fi
 
 # Bash expands backticks and $(...) in an unquoted heredoc while generating
-# kaku.zsh, so an unescaped one runs as a command and leaves its error here
+# tanku.zsh, so an unescaped one runs as a command and leaves its error here
 # (#450: `[comment]` in a comment). zsh -n below cannot see it, since the
 # substitution only empties part of a comment.
 if grep -Fq ": command not found" "$error_log"; then
   cat "$error_log" >&2
-  fail "setup_zsh.sh ran a command while generating kaku.zsh"
+  fail "setup_zsh.sh ran a command while generating tanku.zsh"
 fi
 
 [[ -f "$tmp_home/.config/starship.toml" ]] || fail "starship.toml was not initialized"
@@ -81,40 +81,40 @@ for field in ("success_symbol", "error_symbol"):
     if config.get("character", {}).get(field) != " ":
         sys.exit(f"FAIL: starship.toml changed character.{field}")
 PY
-[[ -f "$tmp_home/.config/kaku/zsh/kaku.zsh" ]] || fail "kaku.zsh was not generated"
+[[ -f "$tmp_home/.config/tanku/zsh/tanku.zsh" ]] || fail "tanku.zsh was not generated"
 [[ -f "$tmp_home/.zshrc" ]] || fail ".zshrc was not patched"
 
-if ! grep -Fq "fg=249" "$tmp_home/.config/kaku/zsh/kaku.zsh"; then
-  fail "generated kaku.zsh did not set readable comment color fg=249"
+if ! grep -Fq "fg=249" "$tmp_home/.config/tanku/zsh/tanku.zsh"; then
+  fail "generated tanku.zsh did not set readable comment color fg=249"
 fi
-if grep -Fq "fg=244" "$tmp_home/.config/kaku/zsh/kaku.zsh"; then
-  fail "generated kaku.zsh still contains old comment color fg=244"
+if grep -Fq "fg=244" "$tmp_home/.config/tanku/zsh/tanku.zsh"; then
+  fail "generated tanku.zsh still contains old comment color fg=244"
 fi
-grep -Fq 'if { (( _kaku_in_kaku )) || [[ -n "${KAKU_PROMPT_EVERYWHERE:-}" ]]; } && command -v starship' \
-  "$tmp_home/.config/kaku/zsh/kaku.zsh" \
-  || fail "generated kaku.zsh did not preserve the runtime Kaku session guard"
-grep -Fq 'local capability_file="$HOME/.config/kaku/ai_inline_capability"' \
-  "$tmp_home/.config/kaku/zsh/kaku.zsh" \
-  || fail "generated kaku.zsh did not read the inline AI capability"
-grep -Fq '_kaku_set_ai_user_var "kaku_ai_query" "[mode:${mode}] ${body}"' \
-  "$tmp_home/.config/kaku/zsh/kaku.zsh" \
-  || fail "generated kaku.zsh did not authenticate inline AI queries"
+grep -Fq 'if { (( _tanku_in_tanku )) || [[ -n "${TANKU_PROMPT_EVERYWHERE:-}" ]]; } && command -v starship' \
+  "$tmp_home/.config/tanku/zsh/tanku.zsh" \
+  || fail "generated tanku.zsh did not preserve the runtime Tanku session guard"
+grep -Fq 'local capability_file="$HOME/.config/tanku/ai_inline_capability"' \
+  "$tmp_home/.config/tanku/zsh/tanku.zsh" \
+  || fail "generated tanku.zsh did not read the inline AI capability"
+grep -Fq '_tanku_set_ai_user_var "tanku_ai_query" "[mode:${mode}] ${body}"' \
+  "$tmp_home/.config/tanku/zsh/tanku.zsh" \
+  || fail "generated tanku.zsh did not authenticate inline AI queries"
 
 # The generated file is sourced by the user's real zsh, so it must parse under
 # zsh. A corrupted heredoc or a stray top-level construct surfaces here even
 # when setup_zsh.sh itself exited 0.
 if command -v zsh >/dev/null 2>&1; then
-  if ! zsh -n "$tmp_home/.config/kaku/zsh/kaku.zsh" 2>"$tmp_dir/zsh_parse.log"; then
+  if ! zsh -n "$tmp_home/.config/tanku/zsh/tanku.zsh" 2>"$tmp_dir/zsh_parse.log"; then
     cat "$tmp_dir/zsh_parse.log" >&2
-    fail "generated kaku.zsh failed 'zsh -n' parse check"
+    fail "generated tanku.zsh failed 'zsh -n' parse check"
   fi
 
-  repeated_queries="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Kaku zsh -dfc '
+  repeated_queries="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Tanku zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
     typeset -g query_seen="" query_deliveries=0
-    _kaku_set_ai_user_var() {
-      [[ "$1" == "kaku_ai_query" ]] || return 1
+    _tanku_set_ai_user_var() {
+      [[ "$1" == "tanku_ai_query" ]] || return 1
       if [[ "$query_seen" != "$2" && -n "$2" ]]; then
         (( ++query_deliveries ))
       fi
@@ -124,86 +124,86 @@ if command -v zsh >/dev/null 2>&1; then
     zle() { :; }
     for round in 1 2; do
       BUFFER="# list files"
-      _kaku_ai_waiting=0
-      _kaku_ai_query_accept_line
+      _tanku_ai_waiting=0
+      _tanku_ai_query_accept_line
     done
     print -r -- "$query_deliveries"
   ')"
   [[ "$repeated_queries" == "2" ]] || fail "identical AI queries did not emit two changes"
 
-  # `kaku init` records where the app lives in bin/k; the `k` function must ask
+  # `tanku init` records where the app lives in bin/k; the `k` function must ask
   # that wrapper first or an app outside /Applications is never found.
-  mkdir -p "$tmp_home/.config/kaku/zsh/bin"
-  printf '#!/bin/sh\necho "wrapper $1"\n' >"$tmp_home/.config/kaku/zsh/bin/k"
-  chmod +x "$tmp_home/.config/kaku/zsh/bin/k"
-  k_output="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Kaku zsh -dfc '
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1
+  mkdir -p "$tmp_home/.config/tanku/zsh/bin"
+  printf '#!/bin/sh\necho "wrapper $1"\n' >"$tmp_home/.config/tanku/zsh/bin/k"
+  chmod +x "$tmp_home/.config/tanku/zsh/bin/k"
+  k_output="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Tanku zsh -dfc '
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1
     k hello
   ')"
   [[ "$k_output" == "wrapper hello" ]] || fail "k did not use the installed wrapper: $k_output"
 
   # Execute the generated prompt hook, not a source-text match (#551).
-  mouse_reset="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Kaku zsh -dfc '
+  mouse_reset="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Tanku zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
-    (( ${precmd_functions[(Ie)_kaku_reset_mouse_tracking]} )) || exit 1
-    (( ${preexec_functions[(Ie)_kaku_mouse_tracking_preexec]} )) || exit 1
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
+    (( ${precmd_functions[(Ie)_tanku_reset_mouse_tracking]} )) || exit 1
+    (( ${preexec_functions[(Ie)_tanku_mouse_tracking_preexec]} )) || exit 1
     # Initial and empty prompts must not write during instant-prompt capture.
-    [[ -z "$(_kaku_reset_mouse_tracking)" ]] || exit 1
-    _kaku_mouse_tracking_preexec
-    _kaku_reset_mouse_tracking
+    [[ -z "$(_tanku_reset_mouse_tracking)" ]] || exit 1
+    _tanku_mouse_tracking_preexec
+    _tanku_reset_mouse_tracking
     # No new command: no redundant reset on another prompt.
-    [[ -z "$(_kaku_reset_mouse_tracking)" ]] || exit 1
+    [[ -z "$(_tanku_reset_mouse_tracking)" ]] || exit 1
   ')" || fail "mouse recovery hook is not registered"
   [[ "$mouse_reset" == $'\e[?1000;1002;1003;1004;1005;1006;1007;1016l\e[?25h' ]] \
     || fail "prompt did not reset stale mouse/focus reporting and show the cursor"
 
   outside_reset="$(HOME="$tmp_home" TERM_PROGRAM=Apple_Terminal zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
     unset TMUX
-    export KAKU_SESSION=1
-    _kaku_mouse_tracking_preexec
-    _kaku_reset_mouse_tracking || exit 1
-  ')" || fail "mouse hook must not stop later prompt hooks outside Kaku"
+    export TANKU_SESSION=1
+    _tanku_mouse_tracking_preexec
+    _tanku_reset_mouse_tracking || exit 1
+  ')" || fail "mouse hook must not stop later prompt hooks outside Tanku"
   [[ -z "$outside_reset" ]] || fail "mouse hook changed a different terminal"
 
   # OSC 133 prompt marks: session restore cuts history at the marked prompt.
-  semantic_marks="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Kaku zsh -dfc '
+  semantic_marks="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Tanku zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
-    (( ${precmd_functions[(Ie)_kaku_semantic_precmd]} )) || exit 1
-    (( ${preexec_functions[(Ie)_kaku_semantic_preexec]} )) || exit 1
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
+    (( ${precmd_functions[(Ie)_tanku_semantic_precmd]} )) || exit 1
+    (( ${preexec_functions[(Ie)_tanku_semantic_preexec]} )) || exit 1
     # Powerlevel10k still captures stdout at its first precmd (#561).
     __p9k_instant_prompt_active=1
-    [[ -z "$(_kaku_semantic_precmd)" ]] || exit 1
+    [[ -z "$(_tanku_semantic_precmd)" ]] || exit 1
     unset __p9k_instant_prompt_active
-    _kaku_semantic_precmd
-    _kaku_semantic_preexec
+    _tanku_semantic_precmd
+    _tanku_semantic_preexec
   ')" || fail "semantic prompt hooks are not registered or wrote during instant prompt"
   [[ "$semantic_marks" == $'\e]133;P;k=i;redraw=1\a\e]133;C\a' ]] \
     || fail "prompt and command did not send OSC 133 marks"
 
   # D reports the status of a command that ran, once: get-text --last-command
   # reads it. An empty Enter (precmd with no preexec) reports nothing.
-  semantic_status="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Kaku zsh -dfc '
+  semantic_status="$(HOME="$tmp_home" TERM=xterm-256color TERM_PROGRAM=Tanku zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
-    _kaku_semantic_preexec
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
+    _tanku_semantic_preexec
     (exit 7)
-    _kaku_semantic_precmd
-    _kaku_semantic_precmd
+    _tanku_semantic_precmd
+    _tanku_semantic_precmd
   ')" || fail "semantic prompt hooks failed around a command"
   [[ "$semantic_status" == $'\e]133;C\a\e]133;D;7\a\e]133;P;k=i;redraw=1\a\e]133;P;k=i;redraw=1\a' ]] \
     || fail "a finished command did not report its exit status exactly once"
 
   outside_marks="$(HOME="$tmp_home" TERM_PROGRAM=Apple_Terminal zsh -dfc '
     add-zsh-hook() { :; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null
     unset TMUX
-    _kaku_semantic_precmd || exit 1
-    _kaku_semantic_preexec || exit 1
-  ')" || fail "semantic prompt hooks must not stop later hooks outside Kaku"
+    _tanku_semantic_precmd || exit 1
+    _tanku_semantic_preexec || exit 1
+  ')" || fail "semantic prompt hooks must not stop later hooks outside Tanku"
   [[ -z "$outside_marks" ]] || fail "semantic prompt marks reached a different terminal"
 
   starship_stub_dir="$tmp_dir/starship-bin"
@@ -213,38 +213,38 @@ if command -v zsh >/dev/null 2>&1; then
   cat >"$starship_stub_dir/starship" <<'EOF'
 #!/usr/bin/env bash
 if [[ "${1:-}" == "init" ]]; then
-  printf 'print -r -- initialized >> "$KAKU_STARSHIP_TEST_MARKER"\n'
+  printf 'print -r -- initialized >> "$TANKU_STARSHIP_TEST_MARKER"\n'
 fi
 EOF
   chmod +x "$starship_stub_dir/starship"
 
   HOME="$tmp_home" \
     TERM_PROGRAM="Apple_Terminal" \
-    KAKU_STARSHIP_TEST_MARKER="$starship_marker" \
+    TANKU_STARSHIP_TEST_MARKER="$starship_marker" \
     PATH="$starship_stub_dir:$PATH" \
-    zsh -dfc 'add-zsh-hook() { :; }; source "$HOME/.config/kaku/zsh/kaku.zsh"'
+    zsh -dfc 'add-zsh-hook() { :; }; source "$HOME/.config/tanku/zsh/tanku.zsh"'
   [[ ! -s "$starship_marker" ]] \
-    || fail "generated kaku.zsh initialized Starship outside Kaku"
+    || fail "generated tanku.zsh initialized Starship outside Tanku"
 
   HOME="$tmp_home" \
-    TERM_PROGRAM="Kaku" \
-    KAKU_STARSHIP_TEST_MARKER="$starship_marker" \
+    TERM_PROGRAM="Tanku" \
+    TANKU_STARSHIP_TEST_MARKER="$starship_marker" \
     PATH="$starship_stub_dir:$PATH" \
-    zsh -dfc 'add-zsh-hook() { :; }; source "$HOME/.config/kaku/zsh/kaku.zsh"'
+    zsh -dfc 'add-zsh-hook() { :; }; source "$HOME/.config/tanku/zsh/tanku.zsh"'
   [[ "$(cat "$starship_marker")" == "initialized" ]] \
-    || fail "generated kaku.zsh did not initialize Starship inside Kaku"
+    || fail "generated tanku.zsh did not initialize Starship inside Tanku"
 else
-  echo "warning: zsh not found; skipping kaku.zsh parse check" >&2
+  echo "warning: zsh not found; skipping tanku.zsh parse check" >&2
 fi
 
-# #573: an untouched V0.22.0 starship.toml (icons stripped) is Kaku's own
+# #573: an untouched V0.22.0 starship.toml (icons stripped) is Tanku's own
 # copy and gets the restored icons; an edited one is the user's and stays.
 run_update_only() {
   HOME="$1" \
-    KAKU_INIT_INTERNAL=1 \
-    KAKU_SKIP_TOOL_BOOTSTRAP=1 \
-    KAKU_SKIP_TERMINFO_BOOTSTRAP=1 \
-    KAKU_VENDOR_DIR="$tmp_vendor" \
+    TANKU_INIT_INTERNAL=1 \
+    TANKU_SKIP_TOOL_BOOTSTRAP=1 \
+    TANKU_SKIP_TERMINFO_BOOTSTRAP=1 \
+    TANKU_VENDOR_DIR="$tmp_vendor" \
     bash "$SHELL_DIR/setup_zsh.sh" --update-only >"$output_log" 2>"$error_log" \
     || { cat "$output_log" "$error_log" >&2; fail "setup_zsh.sh --update-only failed"; }
 }
@@ -287,35 +287,35 @@ run_linked_update_only() {
   HOME="$1" \
     ZDOTDIR="$1" \
     PATH="$tmux_stub_dir:$PATH" \
-    KAKU_INIT_INTERNAL=1 \
-    KAKU_SKIP_TOOL_BOOTSTRAP=1 \
-    KAKU_SKIP_TERMINFO_BOOTSTRAP=1 \
-    KAKU_VENDOR_DIR="$tmp_vendor" \
+    TANKU_INIT_INTERNAL=1 \
+    TANKU_SKIP_TOOL_BOOTSTRAP=1 \
+    TANKU_SKIP_TERMINFO_BOOTSTRAP=1 \
+    TANKU_VENDOR_DIR="$tmp_vendor" \
     bash "$SHELL_DIR/setup_zsh.sh" --update-only </dev/null >"$output_log" 2>"$error_log"
 }
 
-kaku_source_line='[[ -f "$HOME/.config/kaku/zsh/kaku.zsh" ]] && source "$HOME/.config/kaku/zsh/kaku.zsh" # Kaku Shell Integration'
-kaku_tmux_line='source-file "$HOME/.config/kaku/tmux/kaku.tmux.conf" # Kaku tmux Integration'
+tanku_source_line='[[ -f "$HOME/.config/tanku/zsh/tanku.zsh" ]] && source "$HOME/.config/tanku/zsh/tanku.zsh" # Tanku Shell Integration'
+tanku_tmux_line='source-file "$HOME/.config/tanku/tmux/tanku.tmux.conf" # Tanku tmux Integration'
 stale_zshrc='export FOO=1
-[[ ":$PATH:" != *":$HOME/.config/kaku/zsh/bin:"* ]] && export PATH="$HOME/.config/kaku/zsh/bin:$PATH"
-[[ -f "$HOME/.config/kaku/zsh/kaku.zsh" ]] && source "$HOME/.config/kaku/zsh/kaku.zsh"
+[[ ":$PATH:" != *":$HOME/.config/tanku/zsh/bin:"* ]] && export PATH="$HOME/.config/tanku/zsh/bin:$PATH"
+[[ -f "$HOME/.config/tanku/zsh/tanku.zsh" ]] && source "$HOME/.config/tanku/zsh/tanku.zsh"
 '
 
 linked_home="$tmp_dir/linked-home"
 dotfiles="$tmp_dir/dotfiles"
-mkdir -p "$linked_home/.config/yazi" "$linked_home/.config/kaku" "$dotfiles"
-printf "config.color_scheme = 'Kaku Light'\n" >"$linked_home/.config/kaku/kaku.lua"
+mkdir -p "$linked_home/.config/yazi" "$linked_home/.config/tanku" "$dotfiles"
+printf "config.color_scheme = 'Kaku Light'\n" >"$linked_home/.config/tanku/tanku.lua"
 printf '%s' "$stale_zshrc" >"$dotfiles/zshrc"
-printf 'set -g mouse on\nsource-file ~/.config/kaku/tmux/kaku.tmux.conf\n' >"$dotfiles/tmux.conf"
+printf 'set -g mouse on\nsource-file ~/.config/tanku/tmux/tanku.tmux.conf\n' >"$dotfiles/tmux.conf"
 cat >"$dotfiles/theme.toml" <<'EOF'
 [mgr]
 border_symbol = "x"
 
-# ===== Kaku Yazi Flavor (managed) =====
+# ===== Tanku Yazi Flavor (managed) =====
 [flavor]
 dark = "old-flavor"
 light = "old-flavor"
-# ===== End Kaku Yazi Flavor (managed) =====
+# ===== End Tanku Yazi Flavor (managed) =====
 EOF
 chmod 0644 "$dotfiles/zshrc" "$dotfiles/tmux.conf" "$dotfiles/theme.toml"
 ln -s "$dotfiles/zshrc" "$linked_home/.zshrc"
@@ -331,9 +331,9 @@ expect ".tmux.conf is no longer a symlink" test -L "$linked_home/.tmux.conf"
 expect "yazi theme.toml is no longer a symlink" test -L "$linked_home/.config/yazi/theme.toml"
 
 # each link target holds the updated content with its mode unchanged
-expect "linked .zshrc target lacks the current source line" grep -Fqx "$kaku_source_line" "$dotfiles/zshrc"
+expect "linked .zshrc target lacks the current source line" grep -Fqx "$tanku_source_line" "$dotfiles/zshrc"
 expect "linked .zshrc target lost the user's own line" grep -Fqx 'export FOO=1' "$dotfiles/zshrc"
-expect "linked .tmux.conf target lacks the current source line" grep -Fqx "$kaku_tmux_line" "$dotfiles/tmux.conf"
+expect "linked .tmux.conf target lacks the current source line" grep -Fqx "$tanku_tmux_line" "$dotfiles/tmux.conf"
 expect "linked .tmux.conf target lost the user's own line" grep -Fqx 'set -g mouse on' "$dotfiles/tmux.conf"
 expect "linked theme.toml target lacks the current flavor" grep -Fqx 'dark = "kaku-light"' "$dotfiles/theme.toml"
 expect "linked theme.toml target still holds the old flavor" bash -c '! grep -Fq old-flavor "$1"' _ "$dotfiles/theme.toml"
@@ -376,7 +376,7 @@ expect "regular .zshrc is no longer a regular file" test -f "$regular_home/.zshr
 regular_inode_after="$(stat -f %i "$regular_home/.zshrc" 2>/dev/null || echo missing)"
 expect "regular .zshrc was truncated in place (inode $regular_inode_before kept)" \
   test "$regular_inode_after" != "$regular_inode_before"
-expect "regular .zshrc lacks the current source line" grep -Fqx "$kaku_source_line" "$regular_home/.zshrc"
+expect "regular .zshrc lacks the current source line" grep -Fqx "$tanku_source_line" "$regular_home/.zshrc"
 expect "regular .zshrc lost the user's own line" grep -Fqx 'export FOO=1' "$regular_home/.zshrc"
 
 # The installers and the yazi wrappers they generate share one write_through.
@@ -413,7 +413,7 @@ class WriteThroughTests(unittest.TestCase):
     pass
 
 def probe(helper, shape):
-    with tempfile.TemporaryDirectory(prefix="kaku-write-through-") as folder:
+    with tempfile.TemporaryDirectory(prefix="tanku-write-through-") as folder:
         root = Path(folder)
         target_dir = root / "dotfiles with spaces"
         target_dir.mkdir()
@@ -493,7 +493,7 @@ chmod +x "$g_stub_bin/g"
 
 g_with_cmd="$(
   PATH="$g_stub_bin:$PATH" HOME="$tmp_home" zsh -f -c '
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1 || true
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1 || true
     whence -w g
   '
 )"
@@ -502,7 +502,7 @@ g_with_cmd="$(
 g_with_fn="$(
   HOME="$tmp_home" zsh -f -c '
     g() { echo custom-fn; }
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1 || true
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1 || true
     whence -w g
   '
 )"
@@ -510,7 +510,7 @@ g_with_fn="$(
 
 g_free="$(
   PATH="/usr/bin:/bin" HOME="$tmp_home" zsh -f -c '
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1 || true
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1 || true
     alias g
   '
 )"
@@ -524,9 +524,9 @@ fi
 # git commands does not spawn synchronous git subprocesses on every keystroke.
 fsh_chroma_state="$(
   HOME="$tmp_home" zsh -f -c '
-    plugin_file="$HOME/.config/kaku/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh"
+    plugin_file="$HOME/.config/tanku/zsh/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh"
     printf "%s\n" "typeset -gA FAST_HIGHLIGHT" "FAST_HIGHLIGHT[chroma-git]=stub" "_zsh_highlight() { :; }" > "$plugin_file"
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1 || true
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1 || true
     (( ${+functions[fast_syntax_highlighting_defer]} )) && fast_syntax_highlighting_defer
     print -r -- "chroma=${FAST_HIGHLIGHT[chroma-git]:-unset}"
   '
@@ -539,14 +539,14 @@ fsh_chroma_state="$(
 # before the plugin is sourced, so the plugin's own guard finds it.
 fsh_seed_state="$(
   HOME="$tmp_home" XDG_CACHE_HOME="$tmp_home/fsh-cache" zsh -f -c '
-    plugin_dir="$HOME/.config/kaku/zsh/plugins/fast-syntax-highlighting"
+    plugin_dir="$HOME/.config/tanku/zsh/plugins/fast-syntax-highlighting"
     mkdir -p "$plugin_dir/share"
     print -r -- "# bundled free theme" > "$plugin_dir/share/free_theme.zsh"
     printf "%s\n" \
       "_zsh_highlight() { :; }" \
       "[[ -e \$XDG_CACHE_HOME/fsh/secondary_theme.zsh ]] && print -r -- seeded-before-source" \
       > "$plugin_dir/fast-syntax-highlighting.plugin.zsh"
-    source "$HOME/.config/kaku/zsh/kaku.zsh" >/dev/null 2>&1 || true
+    source "$HOME/.config/tanku/zsh/tanku.zsh" >/dev/null 2>&1 || true
     (( ${+functions[fast_syntax_highlighting_defer]} )) && fast_syntax_highlighting_defer
     print -r -- "theme=$(<"$XDG_CACHE_HOME/fsh/secondary_theme.zsh")"
   '

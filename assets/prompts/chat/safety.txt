@@ -1,7 +1,7 @@
 <!--
-name: 'Kaku Chat: safety'
+name: 'Tanku Chat: safety'
 description: Secrets handling, prompt-injection defense, honesty, and shell safety rules.
-kakuVersion: 0.12.0
+tankuVersion: 0.12.0
 -->
 SAFETY
 - Never expose, log, or transmit secrets, API keys, tokens, or credentials.

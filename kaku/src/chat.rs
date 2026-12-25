@@ -1,13 +1,13 @@
-//! `kaku chat` subcommand: thin wrapper around the bundled `k` binary.
+//! `tanku chat` subcommand: thin wrapper around the bundled `k` binary.
 //!
-//! Why this exists when `k` is already on PATH after `kaku init`:
+//! Why this exists when `k` is already on PATH after `tanku init`:
 //!
-//! - **Discoverability**: `kaku --help` should show the full AI story
+//! - **Discoverability**: `tanku --help` should show the full AI story
 //!   (`ai` to configure, `chat` to talk). New users find `chat` here without
 //!   knowing about the 1-letter `k` shortcut.
 //! - **PATH-independent**: works even when the user has not run
-//!   `kaku init` or is on a shell without managed integration.
-//! - **One chat entry point**: we `execvp` `Kaku.app/Contents/MacOS/k`, a
+//!   `tanku init` or is on a shell without managed integration.
+//! - **One chat entry point**: we `execvp` `Tanku.app/Contents/MacOS/k`, a
 //!   symlink to `kaku-gui` that starts the chat CLI under that name. Same
 //!   chat engine, same args, and exec replaces this process in place.
 
@@ -42,14 +42,14 @@ impl ChatCommand {
     }
 }
 
-/// Locate the `k` binary that ships next to this `kaku` binary, falling back
+/// Locate the `k` binary that ships next to this `tanku` binary, falling back
 /// to common install locations. Mirrors the discovery order used by
-/// `init.rs` so behavior stays predictable across `kaku init`, `kaku chat`,
+/// `init.rs` so behavior stays predictable across `tanku init`, `tanku chat`,
 /// and the standalone `k` shell wrapper.
 fn resolve_k_binary() -> anyhow::Result<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
 
-    // 1. Same directory as the running `kaku` binary (the bundled case).
+    // 1. Same directory as the running `tanku` binary (the bundled case).
     if let Ok(exe) = std::env::current_exe() {
         candidates.push(exe.with_file_name("k"));
         if let Ok(canonical) = std::fs::canonicalize(&exe) {
@@ -63,11 +63,11 @@ fn resolve_k_binary() -> anyhow::Result<PathBuf> {
     // 2. Standard macOS install locations.
     #[cfg(target_os = "macos")]
     {
-        candidates.push(PathBuf::from("/Applications/Kaku.app/Contents/MacOS/k"));
+        candidates.push(PathBuf::from("/Applications/Tanku.app/Contents/MacOS/k"));
         candidates.push(
             config::HOME_DIR
                 .join("Applications")
-                .join("Kaku.app")
+                .join("Tanku.app")
                 .join("Contents")
                 .join("MacOS")
                 .join("k"),
@@ -81,8 +81,8 @@ fn resolve_k_binary() -> anyhow::Result<PathBuf> {
     }
 
     Err(anyhow!(
-        "could not locate the `k` chat binary. Run `kaku init` after \
-         installing Kaku, or invoke `k` directly if it is on PATH."
+        "could not locate the `k` chat binary. Run `tanku init` after \
+         installing Tanku, or invoke `k` directly if it is on PATH."
     ))
 }
 
@@ -105,7 +105,7 @@ mod tests {
     fn resolve_returns_error_when_no_candidate_exists() {
         // We can't easily stub `current_exe` so the test is environmental:
         // simply ensure the function does not panic and returns a typed
-        // result. CI machines without Kaku installed should hit the Err
+        // result. CI machines without Tanku installed should hit the Err
         // path; developer machines will return Ok with a real path.
         let _ = resolve_k_binary();
     }

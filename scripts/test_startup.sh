@@ -2,7 +2,7 @@
 # Exercise report validation and the real measurement harness with a fake app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/kaku-startup-test.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/tanku-startup-test.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
 check_status() {
   local expected="$1" actual=0
@@ -30,14 +30,14 @@ cat > "$fixture/Fake.app/Contents/MacOS/kaku-gui" <<'APP'
 if [[ "${1:-}" == --version ]]; then echo fixture; exit; fi
 if [[ "${FAIL_STARTUP:-0}" == 1 ]]; then exit 1; fi
 printf '[startup] 0 window.show() done\n'
-printf 'ready\n' > "$KAKU_BENCH_PROMPT"
+printf 'ready\n' > "$TANKU_BENCH_PROMPT"
 printf '[startup] 1 first paint_impl done\n'
 while :; do sleep 1; done
 APP
 chmod +x "$fixture/Fake.app/Contents/MacOS/kaku-gui"
-APP_PATH="$fixture/Fake.app" RUNS=2 WARMUP=0 scripts/measure_startup_kaku.sh > "$fixture/report.json" 2>"$fixture/measure.log"
+APP_PATH="$fixture/Fake.app" RUNS=2 WARMUP=0 scripts/measure_startup_tanku.sh > "$fixture/report.json" 2>"$fixture/measure.log"
 jq -e '.schema_version == 2 and .runs == 2 and .version == "fixture" and .cold_ready.p95_ms > 0 and .warm_window.mean_ms > 0' "$fixture/report.json" >/dev/null
-if FAIL_STARTUP=1 APP_PATH="$fixture/Fake.app" RUNS=2 WARMUP=0 scripts/measure_startup_kaku.sh > /dev/null 2>"$fixture/failed.log"; then
+if FAIL_STARTUP=1 APP_PATH="$fixture/Fake.app" RUNS=2 WARMUP=0 scripts/measure_startup_tanku.sh > /dev/null 2>"$fixture/failed.log"; then
   echo "A failed startup must not produce a successful report" >&2
   exit 1
 fi

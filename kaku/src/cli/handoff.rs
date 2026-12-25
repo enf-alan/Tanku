@@ -111,7 +111,7 @@ fn build_handoff_wrapper_command(
     prog: &[OsString],
 ) -> CommandBuilder {
     let mut cmd = CommandBuilder::new("/bin/sh");
-    cmd.args(["-c", HANDOFF_WRAPPER_SCRIPT, "kaku-handoff"]);
+    cmd.args(["-c", HANDOFF_WRAPPER_SCRIPT, "tanku-handoff"]);
     cmd.arg(rc_path.as_os_str());
     cmd.arg(rc_tmp.as_os_str());
     cmd.arg(if hold_for_capture { "1" } else { "0" });
@@ -248,7 +248,7 @@ impl Handoff {
             return Ok(());
         }
 
-        let temp_dir = tempfile::Builder::new().prefix("kaku-handoff-").tempdir()?;
+        let temp_dir = tempfile::Builder::new().prefix("tanku-handoff-").tempdir()?;
         let rc_path = temp_dir.path().join("exit_code");
         let rc_tmp = temp_dir.path().join("exit_code.tmp");
         let capture_lines = self.lines.unwrap_or(0);

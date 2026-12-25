@@ -1371,7 +1371,7 @@ mod tests {
         let messages = engine.build_api_messages();
         assert!(messages
             .iter()
-            .any(|message| { message.0.get("kaku_responses_output_item") == Some(&reasoning) }));
+            .any(|message| { message.0.get("tanku_responses_output_item") == Some(&reasoning) }));
         assert!(!messages
             .iter()
             .any(|message| { message.0["role"] == "assistant" && message.0["content"] == "done" }));
@@ -1399,7 +1399,7 @@ mod tests {
 
     #[test]
     fn strip_prompt_metadata_removes_comment_block() {
-        let input = "<!--\nname: 'test'\nkakuVersion: 0.5.0\n-->\nbody text";
+        let input = "<!--\nname: 'test'\ntankuVersion: 0.5.0\n-->\nbody text";
         assert_eq!(strip_prompt_metadata(input), "body text");
     }
 
@@ -1421,7 +1421,7 @@ mod tests {
         // prompt. Catches a missing include_str! path or an over-eager
         // metadata stripper.
         let prompt = build_system_prompt();
-        assert!(prompt.contains("Kaku AI"), "missing voice fragment");
+        assert!(prompt.contains("Tanku AI"), "missing voice fragment");
         assert!(
             prompt.contains("SHELL SAFETY") || prompt.contains("SAFETY"),
             "missing safety fragment"
@@ -1441,7 +1441,7 @@ mod tests {
         );
         // Metadata <!-- ... --> must never reach the model.
         assert!(
-            !prompt.contains("kakuVersion:"),
+            !prompt.contains("tankuVersion:"),
             "metadata leaked into final prompt: {}",
             prompt.chars().take(200).collect::<String>()
         );

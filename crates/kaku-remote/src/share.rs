@@ -1,13 +1,13 @@
-//! This Kaku, reached through the relay by the browsers paired with it.
+//! This Tanku, reached through the relay by the browsers paired with it.
 //!
-//! Kaku keeps a share identity on disk: a secret that registers this Mac with
+//! Tanku keeps a share identity on disk: a secret that registers this Mac with
 //! the relay and a key that signs each connection's exchange (see
 //! `pairing`). The secret goes only to the relay, over TLS, when this Mac
 //! registers; the relay checks it against the id (SHA-256 of the secret) and
 //! keeps nothing, so nobody else can register as this Mac, and it only ever
 //! forwards sealed bytes. Someone holding the secret could take the id
 //! offline, never a terminal: pages trust only this Mac's signing key. Resetting the identity forgets every paired browser: the running
-//! Kaku notices the new file and re-registers under the new id.
+//! Tanku notices the new file and re-registers under the new id.
 
 use crate::pairing::{self, Exchange, MacKey, PageAuth, SessionKeys};
 use crate::web::{self, WebDirty};
@@ -48,7 +48,7 @@ const MAX_BACKOFF: Duration = Duration::from_secs(30);
 /// Longest a connect, TLS and WebSocket handshake may take. A proxy can
 /// accept the TCP connection locally and then never answer once its own
 /// upstream is gone; without a limit the bridge waited there for hours and
-/// the link stayed offline until Kaku restarted.
+/// the link stayed offline until Tanku restarted.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// After the relay says it is restarting (a deploy), how long to keep
 /// retrying every `RESTART_RETRY` instead of backing off: a doubling backoff
@@ -156,7 +156,7 @@ fn access_path() -> PathBuf {
 }
 
 /// A short fingerprint of an access code, recorded with each attempt so
-/// `kaku remote` knows the relay's answer was to the code it just saved.
+/// `tanku remote` knows the relay's answer was to the code it just saved.
 pub fn access_fingerprint(code: &str) -> String {
     let digest = ring::digest::digest(&ring::digest::SHA256, code.trim().as_bytes());
     digest.as_ref()[..4]
@@ -172,14 +172,14 @@ pub(crate) fn tried_access() -> String {
     TRIED_ACCESS.lock().clone()
 }
 
-/// The relay's access code, once `kaku remote` asked for it.
+/// The relay's access code, once `tanku remote` asked for it.
 fn read_access_code() -> Option<String> {
     let code = std::fs::read_to_string(access_path()).ok()?;
     let code = code.trim();
     (!code.is_empty()).then(|| code.to_string())
 }
 
-/// Keep the relay's access code for the bridge to present. The running Kaku
+/// Keep the relay's access code for the bridge to present. The running Tanku
 /// notices the new file within a second and tries again.
 pub fn save_access_code(code: &str) -> anyhow::Result<()> {
     let code = code.trim();
@@ -199,7 +199,7 @@ pub fn save_access_code(code: &str) -> anyhow::Result<()> {
 /// `RelayStatus::needs_access_code` looks for.
 pub(crate) const ACCESS_REFUSAL: &str = "access code";
 
-/// This Kaku's share identity, created on first use.
+/// This Tanku's share identity, created on first use.
 pub fn load_or_create_identity() -> anyhow::Result<ShareIdentity> {
     if let Some(mut identity) = read_identity() {
         if identity.mac_key.is_empty() {
@@ -214,7 +214,7 @@ pub fn load_or_create_identity() -> anyhow::Result<ShareIdentity> {
 }
 
 /// Replace the identity and forget every paired browser; their sessions end
-/// once the running Kaku re-registers, within a few seconds.
+/// once the running Tanku re-registers, within a few seconds.
 pub fn reset_identity() -> anyhow::Result<ShareIdentity> {
     let identity = ShareIdentity::generate()?;
     write_identity(&identity)?;
@@ -262,8 +262,8 @@ fn open(key: &LessSafeKey, aad: &[u8], sealed: &[u8]) -> Option<String> {
 
 // ── One browser's connection ──────────────────────────────────────────────────
 
-/// Where a browser's connection is. Kaku sends its hello when the browser
-/// connects; the page answers with its own, Kaku signs the exchange, the page
+/// Where a browser's connection is. Tanku sends its hello when the browser
+/// connects; the page answers with its own, Tanku signs the exchange, the page
 /// proves it is a paired device (or pairs with a link), and only then does a
 /// session start. Nothing reaches the terminal before that.
 enum Stage {
@@ -272,7 +272,7 @@ enum Stage {
         transcript: [u8; 32],
         keys: Arc<SessionKeys>,
     },
-    /// A new browser with a valid link, waiting for Enter in `kaku remote`.
+    /// A new browser with a valid link, waiting for Enter in `tanku remote`.
     /// What it sends meanwhile (its hello, attach) is kept for the session.
     Confirm {
         keys: Arc<SessionKeys>,
@@ -305,7 +305,7 @@ enum Step {
     /// Send it these bytes, then turn it away with this close code.
     Refuse(Vec<u8>, u16),
     /// It proved it is `device` (`new`: paired just now); start its session,
-    /// numbering Kaku's messages from `first_seq`, and hand it `held`.
+    /// numbering Tanku's messages from `first_seq`, and hand it `held`.
     Admitted {
         device: pairing::Device,
         new: bool,
@@ -319,7 +319,7 @@ enum Step {
 /// Messages a page waiting for confirmation may have kept for its session.
 const HELD_WHILE_CONFIRMING: usize = 16;
 
-/// How long a new browser may wait for Enter in `kaku remote`; the link
+/// How long a new browser may wait for Enter in `tanku remote`; the link
 /// itself expires sooner unless it was printed just before.
 const CONFIRM_LIMIT: Duration = pairing::OFFER_LIFETIME;
 
@@ -349,7 +349,7 @@ fn resolve_pending(browser: &mut Browser, store: &mut dyn pairing::DeviceStore) 
         device: device.id.clone(),
         inbox: None,
     };
-    // Message 0 was Kaku's signature, 1 the note that it waits.
+    // Message 0 was Tanku's signature, 1 the note that it waits.
     Some(Step::Admitted {
         device,
         new: true,
@@ -431,7 +431,7 @@ fn advance(
                         device: device.id.clone(),
                         inbox: None,
                     };
-                    // Kaku's own signature was message 0.
+                    // Tanku's own signature was message 0.
                     Step::Admitted {
                         device,
                         new: false,
@@ -512,7 +512,7 @@ fn advance(
     }
 }
 
-/// The relay's refusal as `kaku remote` and `kaku doctor` print it. The
+/// The relay's refusal as `tanku remote` and `tanku doctor` print it. The
 /// relay is not trusted with the terminal: escape sequences in its text
 /// (a clipboard write, a title, a link) are dropped, not printed.
 fn refusal_text(body: &[u8]) -> String {
@@ -638,7 +638,7 @@ impl Drop for AssetRequests {
 
 // ── Tunnel ────────────────────────────────────────────────────────────────────
 
-/// Keep this Kaku registered with the relay for as long as the bridge runs.
+/// Keep this Tanku registered with the relay for as long as the bridge runs.
 pub(crate) async fn run(relay_url: String, dirty: WebDirty) {
     let mut backoff = Duration::from_secs(1);
     let mut restart_until: Option<tokio::time::Instant> = None;
@@ -899,7 +899,7 @@ async fn serve(
     let socket = connect_relay(request, CONNECT_TIMEOUT).await?;
     *connected_at = Some(tokio::time::Instant::now());
     // The id is half of every link to this Mac; the log, which goes into
-    // `kaku doctor` bundles, keeps only enough of it to tell links apart.
+    // `tanku doctor` bundles, keeps only enough of it to tell links apart.
     log::info!("kaku-share: registered with relay as {}…", &id[..8.min(id.len())]);
     crate::record_relay_status(relay_url, true, None);
     let (mut relay_tx, mut relay_rx) = socket.split();
@@ -929,7 +929,7 @@ async fn serve(
     let (ended_tx, mut ended_rx) = mpsc::unbounded_channel();
     let mut identity_check = tokio::time::interval(IDENTITY_CHECK);
     identity_check.tick().await;
-    // Short, so Enter in `kaku remote` lets the browser in at once; it reads
+    // Short, so Enter in `tanku remote` lets the browser in at once; it reads
     // a file only while a browser waits.
     let mut confirm_check = tokio::time::interval(CONFIRM_CHECK);
     confirm_check.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -1067,7 +1067,7 @@ async fn serve(
             _ = identity_check.tick() => {
                 let paired = pairing::paired_ids();
                 let ended: Vec<(u32, u16)> = browsers.iter().filter_map(|(&c, browser)| match &browser.stage {
-                    // Removed with `kaku remote revoke`: end its session.
+                    // Removed with `tanku remote revoke`: end its session.
                     Stage::Session { device, .. } if !paired.contains(device) => Some((c, 4403)),
                     Stage::Session { .. } => None,
                     // Waiting for Enter has its own limit.
@@ -1133,7 +1133,7 @@ fn begin_session(
     true
 }
 
-/// Start the session for browser `c`; returns where its messages go. Kaku's
+/// Start the session for browser `c`; returns where its messages go. Tanku's
 /// messages to it are numbered from `first_seq`.
 fn start_session(
     c: u32,
@@ -1555,14 +1555,14 @@ mod tests {
         rng: SystemRandom,
     }
 
-    /// A browser connected to Kaku, holding the keys its page derived.
+    /// A browser connected to Tanku, holding the keys its page derived.
     struct Connected {
         browser: Browser,
         keys: SessionKeys,
         transcript: [u8; 32],
         device: MacKey,
         sent: u64,
-        /// Kaku's first message, its signature and key.
+        /// Tanku's first message, its signature and key.
         mac_auth: serde_json::Value,
     }
 
@@ -1590,7 +1590,7 @@ mod tests {
             )
         }
 
-        /// Connect a page and check Kaku's signature the way the page does.
+        /// Connect a page and check Tanku's signature the way the page does.
         fn connect(&mut self) -> Connected {
             let exchange = Exchange::new(&self.rng).unwrap();
             let mac_hello = exchange.hello();
@@ -1601,7 +1601,7 @@ mod tests {
             };
             let page = TestPage::new();
             let Step::Send(signed) = self.step(&mut browser, &page.hello()) else {
-                panic!("Kaku answers the page's hello with its signature");
+                panic!("Tanku answers the page's hello with its signature");
             };
             let (transcript, keys, device) = page.finish(&self.identity.id(), &mac_hello);
             let auth = open(&keys.from_host, &aad(FROM_HOST, 0), &signed).unwrap();
@@ -1771,7 +1771,7 @@ mod tests {
         assert!(sizes[1] * 4 < sizes[0], "{sizes:?}");
     }
 
-    /// What Kaku sent the page as message `seq`, opened the way the page
+    /// What Tanku sent the page as message `seq`, opened the way the page
     /// opens it.
     fn opened(conn: &Connected, sealed: &[u8], seq: u64) -> serde_json::Value {
         let text = open(&conn.keys.from_host, &aad(FROM_HOST, seq), sealed).unwrap();
@@ -1802,7 +1802,7 @@ mod tests {
             code,
             pairing::pairing_code(&[1u8; 16], conn.device.public_key())
         );
-        // Enter in `kaku remote`.
+        // Enter in `tanku remote`.
         fx.store.request.as_mut().unwrap().allowed = Some(true);
         let Some(Step::Admitted {
             device,
@@ -1873,7 +1873,7 @@ mod tests {
     }
 
     #[test]
-    fn kaku_vouches_for_its_key_to_the_holder_of_the_pairing_link_only() {
+    fn tanku_vouches_for_its_key_to_the_holder_of_the_pairing_link_only() {
         let b64 = |b: &[u8]| base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b);
         let mut fx = Fixture::new();
         // No link out: the key, but nothing a page could check it against.
@@ -1906,7 +1906,7 @@ mod tests {
             )),
             tag
         );
-        // Once the link is used, Kaku no longer vouches with it.
+        // Once the link is used, Tanku no longer vouches with it.
         let Step::Send(_) = ({
             let m = join(&conn, &[9u8; 16]);
             fx.send(&mut conn, &m)

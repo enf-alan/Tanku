@@ -1,7 +1,7 @@
 //! Remote touch support. Remote desktop clients such as UU deliver a finger
 //! as a plain left button: a tap is a click and a long press arrives as a
 //! left press held for seconds, never as a right click. When Touch Mode is
-//! enabled for a window, Kaku turns a held, still left press into the right
+//! enabled for a window, Tanku turns a held, still left press into the right
 //! click the native menus answer to (with taller rows for fingers), adds a
 //! drawn close button to every tab of the retro bar, and extends the bottom
 //! tab bar's hit area into the last terminal row. The bar keeps its normal

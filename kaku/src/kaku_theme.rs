@@ -200,7 +200,7 @@ fn appearance_sensitive_theme(palette: ThemePalette, is_dark: bool) -> CachedThe
     }
 }
 
-fn builtin_kaku_theme(config: &Config) -> Option<CachedTheme> {
+fn builtin_tanku_theme(config: &Config) -> Option<CachedTheme> {
     let dark = dark_palette();
     let light = light_palette();
     let dark_terminal_text = rgb("#D5D4D6");
@@ -221,7 +221,7 @@ fn builtin_kaku_theme(config: &Config) -> Option<CachedTheme> {
         .as_deref()
         .filter(|_| scheme_name_is_authoritative)
     {
-        Some("Kaku Dark") | Some("Kaku Theme") | Some("Auto") => {
+        Some("Kaku Dark") | Some("Tanku Theme") | Some("Auto") => {
             // The color_scheme field might hold "Kaku Dark" either because:
             //   (a) the user explicitly chose Kaku Dark, OR
             //   (b) the user chose Auto, but the TUI process evaluated the Lua
@@ -289,13 +289,13 @@ fn parse_color_scheme_selection_line(line: &str) -> Option<ColorSchemeSelection>
     }
     if rhs_starts_with_quoted_literal(rhs, "Kaku Dark")
         || rhs_starts_with_quoted_literal(rhs, "Pure Black")
-        || rhs_starts_with_quoted_literal(rhs, "Kaku Theme")
+        || rhs_starts_with_quoted_literal(rhs, "Tanku Theme")
     {
         return Some(ColorSchemeSelection::Dark);
     }
     if rhs_starts_with_quoted_literal(rhs, "Auto")
         || rhs.contains("get_appearance")
-        || rhs.contains("resolve_kaku_color_scheme")
+        || rhs.contains("resolve_tanku_color_scheme")
     {
         return Some(ColorSchemeSelection::Auto);
     }
@@ -357,7 +357,7 @@ fn is_macos_dark_mode() -> bool {
 }
 
 fn theme_from_config(config: &ConfigHandle) -> CachedTheme {
-    if let Some(theme) = builtin_kaku_theme(config) {
+    if let Some(theme) = builtin_tanku_theme(config) {
         return theme;
     }
 
@@ -459,7 +459,7 @@ pub fn current_theme_palette() -> ThemePalette {
 #[cfg(test)]
 mod tests {
     use super::{
-        appearance_sensitive_theme, builtin_kaku_theme, cached_theme, color_distance,
+        appearance_sensitive_theme, builtin_tanku_theme, cached_theme, color_distance,
         color_scheme_selection_from_content, dark_palette, has_enough_separation,
         is_current_theme_cache_hit, light_palette, luminance, parse_color_scheme_selection_line,
         pick_visible, rgb, ColorSchemeSelection,
@@ -469,10 +469,10 @@ mod tests {
     /// not paint itself from the scheme name alone; doing so showed a light
     /// Settings screen in front of a window that stayed dark (#545).
     #[test]
-    fn kaku_pure_black_settings_sit_on_pure_black_with_dark_accents() {
+    fn tanku_pure_black_settings_sit_on_pure_black_with_dark_accents() {
         let mut config = config::Config::default_config();
         config.color_scheme = Some("Pure Black".to_string());
-        let palette = builtin_kaku_theme(&config).expect("Pure Black").palette;
+        let palette = builtin_tanku_theme(&config).expect("Pure Black").palette;
         assert_eq!(palette.bg, rgb("#000000"));
         assert!(!palette.is_light);
         assert_eq!(palette.primary, dark_palette().primary);
@@ -480,10 +480,10 @@ mod tests {
     }
 
     #[test]
-    fn kaku_pure_white_settings_sit_on_pure_white_with_light_accents() {
+    fn tanku_pure_white_settings_sit_on_pure_white_with_light_accents() {
         let mut config = config::Config::default_config();
         config.color_scheme = Some("Pure White".to_string());
-        let palette = builtin_kaku_theme(&config).expect("Pure White").palette;
+        let palette = builtin_tanku_theme(&config).expect("Pure White").palette;
         assert_eq!(palette.bg, rgb("#FFFFFF"));
         assert!(palette.is_light);
         assert_eq!(palette.primary, light_palette().primary);
@@ -495,7 +495,7 @@ mod tests {
         let mut config = config::Config::default_config();
         config.color_scheme = Some("Kaku Light".to_string());
         assert_eq!(
-            builtin_kaku_theme(&config).map(|theme| theme.palette.is_light),
+            builtin_tanku_theme(&config).map(|theme| theme.palette.is_light),
             Some(true),
             "a plain Kaku Light config still resolves by name"
         );
@@ -505,7 +505,7 @@ mod tests {
             ..Default::default()
         });
         assert_ne!(
-            builtin_kaku_theme(&config).map(|theme| theme.palette.is_light),
+            builtin_tanku_theme(&config).map(|theme| theme.palette.is_light),
             Some(true),
             "config.colors must stop the scheme name from deciding the theme"
         );
@@ -535,7 +535,7 @@ mod tests {
             parse_color_scheme_selection_line("config.color_scheme = 'Kaku Light'"),
             Some(ColorSchemeSelection::Light)
         );
-        // The template `kaku.lua` tells users to write this literal.
+        // The template `tanku.lua` tells users to write this literal.
         assert_eq!(
             parse_color_scheme_selection_line("config.color_scheme = 'Auto'"),
             Some(ColorSchemeSelection::Auto)
@@ -558,12 +558,12 @@ mod tests {
             ),
             Some(ColorSchemeSelection::Auto)
         );
-        // The bundled kaku.lua uses resolve_kaku_color_scheme which
+        // The bundled tanku.lua uses resolve_tanku_color_scheme which
         // internally delegates to get_appearance. The Rust-side detection
         // must recognize this wrapper as Auto too.
         assert_eq!(
             parse_color_scheme_selection_line(
-                "config.color_scheme = resolve_kaku_color_scheme(config.color_scheme)"
+                "config.color_scheme = resolve_tanku_color_scheme(config.color_scheme)"
             ),
             Some(ColorSchemeSelection::Auto)
         );

@@ -641,7 +641,7 @@ impl TabRenameModal {
 
     /// Selected text uses the terminal's selection colors, so a pending
     /// replace (Cmd+A, Shift+arrows) is visible. A fully transparent
-    /// `selection_fg` keeps the title color, as the terminal does. Kaku
+    /// `selection_fg` keeps the title color, as the terminal does. Tanku
     /// Light paints the active tab in exactly its selection colors, so when
     /// the selection would not stand out from the editor, use reverse video.
     fn selected_text_attrs(
@@ -1145,8 +1145,8 @@ mod tests {
         // it alone must not write it back, or closing a pane would keep the
         // dead pane's name in the tab.
         assert!(!TabRenameModal::should_apply(
-            "www/kaku∙www/kaku·claude",
-            "www/kaku∙www/kaku·claude"
+            "www/tanku∙www/tanku·claude",
+            "www/tanku∙www/tanku·claude"
         ));
     }
 
@@ -1161,7 +1161,7 @@ mod tests {
 
     #[test]
     fn edited_value_is_applied() {
-        assert!(TabRenameModal::should_apply("www/kaku", "build"));
+        assert!(TabRenameModal::should_apply("www/tanku", "build"));
     }
 
     #[test]

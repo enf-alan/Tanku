@@ -334,7 +334,7 @@ fn config_dir_file(name: &str) -> PathBuf {
     config::CONFIG_DIRS
         .first()
         .cloned()
-        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("kaku"))
+        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("tanku"))
         .join(name)
 }
 
@@ -1448,36 +1448,36 @@ fn delete_closed_window_file() {
 // then reach the wrapper too; the handlers keep it alive and are reset in
 // the subshell, so the program still gets the default action.
 const ZSH_RESUME_FIRST_SCRIPT: &str = concat!(
-    r#"builtin setopt no_err_exit no_err_return; __kaku_a0="$1"; shift; "#,
-    r#"case "$__kaku_a0" in /*) __kaku_p="$__kaku_a0" ;; *) __kaku_p=$(builtin whence -p -- "$__kaku_a0" 2>/dev/null) ;; esac; "#,
-    r#"if [ -n "$__kaku_p" ] && [ -x "$__kaku_p" ] && [ ! -d "$__kaku_p" ]; then "#,
-    r#"builtin unfunction -- "$__kaku_p" 2>/dev/null; exec -a "$__kaku_a0" -- "$__kaku_p" "$@"; "#,
+    r#"builtin setopt no_err_exit no_err_return; __tanku_a0="$1"; shift; "#,
+    r#"case "$__tanku_a0" in /*) __tanku_p="$__tanku_a0" ;; *) __tanku_p=$(builtin whence -p -- "$__tanku_a0" 2>/dev/null) ;; esac; "#,
+    r#"if [ -n "$__tanku_p" ] && [ -x "$__tanku_p" ] && [ ! -d "$__tanku_p" ]; then "#,
+    r#"builtin unfunction -- "$__tanku_p" 2>/dev/null; exec -a "$__tanku_a0" -- "$__tanku_p" "$@"; "#,
     r#"fi; exec "$0" -l"#,
 );
 
 const ZSH_RESUME_JOB_SCRIPT: &str = concat!(
-    r#"builtin setopt no_err_exit no_err_return; __kaku_a0="$1"; shift; "#,
-    r#"case "$__kaku_a0" in /*) __kaku_p="$__kaku_a0" ;; *) __kaku_p=$(builtin whence -p -- "$__kaku_a0" 2>/dev/null) ;; esac; "#,
-    r#"if [ -n "$__kaku_p" ] && [ -x "$__kaku_p" ] && [ ! -d "$__kaku_p" ]; then "#,
+    r#"builtin setopt no_err_exit no_err_return; __tanku_a0="$1"; shift; "#,
+    r#"case "$__tanku_a0" in /*) __tanku_p="$__tanku_a0" ;; *) __tanku_p=$(builtin whence -p -- "$__tanku_a0" 2>/dev/null) ;; esac; "#,
+    r#"if [ -n "$__tanku_p" ] && [ -x "$__tanku_p" ] && [ ! -d "$__tanku_p" ]; then "#,
     r#"builtin unsetopt monitor; builtin trap : INT QUIT; "#,
-    r#"(builtin unfunction -- "$__kaku_p" 2>/dev/null; exec -a "$__kaku_a0" -- "$__kaku_p" "$@"); "#,
+    r#"(builtin unfunction -- "$__tanku_p" 2>/dev/null; exec -a "$__tanku_a0" -- "$__tanku_p" "$@"); "#,
     r#"fi; exec "$0" -l"#,
 );
 
 const BASH_RESUME_FIRST_SCRIPT: &str = concat!(
-    r#"builtin set +e; __kaku_a0="$1"; shift; "#,
-    r#"case "$__kaku_a0" in /*) __kaku_p="$__kaku_a0" ;; *) __kaku_p=$(builtin type -P -- "$__kaku_a0" 2>/dev/null) ;; esac; "#,
-    r#"if [ -n "$__kaku_p" ] && [ -x "$__kaku_p" ] && [ ! -d "$__kaku_p" ]; then "#,
-    r#"builtin exec -a "$__kaku_a0" "$__kaku_p" "$@"; "#,
+    r#"builtin set +e; __tanku_a0="$1"; shift; "#,
+    r#"case "$__tanku_a0" in /*) __tanku_p="$__tanku_a0" ;; *) __tanku_p=$(builtin type -P -- "$__tanku_a0" 2>/dev/null) ;; esac; "#,
+    r#"if [ -n "$__tanku_p" ] && [ -x "$__tanku_p" ] && [ ! -d "$__tanku_p" ]; then "#,
+    r#"builtin exec -a "$__tanku_a0" "$__tanku_p" "$@"; "#,
     r#"fi; builtin exec "$0" -l"#,
 );
 
 const BASH_RESUME_JOB_SCRIPT: &str = concat!(
-    r#"builtin set +e; __kaku_a0="$1"; shift; "#,
-    r#"case "$__kaku_a0" in /*) __kaku_p="$__kaku_a0" ;; *) __kaku_p=$(builtin type -P -- "$__kaku_a0" 2>/dev/null) ;; esac; "#,
-    r#"if [ -n "$__kaku_p" ] && [ -x "$__kaku_p" ] && [ ! -d "$__kaku_p" ]; then "#,
+    r#"builtin set +e; __tanku_a0="$1"; shift; "#,
+    r#"case "$__tanku_a0" in /*) __tanku_p="$__tanku_a0" ;; *) __tanku_p=$(builtin type -P -- "$__tanku_a0" 2>/dev/null) ;; esac; "#,
+    r#"if [ -n "$__tanku_p" ] && [ -x "$__tanku_p" ] && [ ! -d "$__tanku_p" ]; then "#,
     r#"builtin set +m; builtin trap : INT QUIT; "#,
-    r#"(builtin exec -a "$__kaku_a0" "$__kaku_p" "$@"); "#,
+    r#"(builtin exec -a "$__tanku_a0" "$__tanku_p" "$@"); "#,
     r#"fi; builtin exec "$0" -l"#,
 );
 
@@ -2803,7 +2803,7 @@ mod tests {
 
     #[test]
     fn termination_checkpoint_persists_pristine_cwd_and_output() {
-        const CHILD: &str = "KAKU_TEST_TERMINATION_CHECKPOINT";
+        const CHILD: &str = "TANKU_TEST_TERMINATION_CHECKPOINT";
         if let Some(scratch) = std::env::var_os(CHILD) {
             use mux::domain::{Domain, LocalDomain};
             config::designate_this_as_the_main_thread();
@@ -3327,7 +3327,7 @@ mod tests {
                 // 3. Shell builtin `eval` must NOT execute, and a name that
                 // resolves to nothing ends in the login shell (which leaves
                 // cleanly here at end of input) rather than a dead pane.
-                for missing in ["eval", "kaku-no-such-program"] {
+                for missing in ["eval", "tanku-no-such-program"] {
                     let argv = vec![missing.to_string(), "echo pwned".to_string()];
                     let output = run_resume_command(&build_program_resume_command(
                         &argv,
@@ -3504,7 +3504,7 @@ mod tests {
         assert_eq!(guard.into_marker().as_deref(), Some(marker.as_path()));
         assert!(marker.exists(), "the marker must survive the restore call");
 
-        // Kaku dies inside the settle time: the next launch does not resume.
+        // Tanku dies inside the settle time: the next launch does not resume.
         let (_guard, allow) = ResumeAttemptGuard::begin(marker.clone(), true);
         assert!(!allow);
 

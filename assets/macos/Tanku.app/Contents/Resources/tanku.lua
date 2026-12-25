@@ -1,4 +1,4 @@
--- Kaku Configuration
+-- Tanku Configuration
 
 local wezterm = require 'wezterm'
 
@@ -6,7 +6,7 @@ local config = {}
 
 -- `config_builder` validates every assignment and is expensive on large configs.
 -- Keep startup fast by default; enable strict validation only when debugging config.
-if os.getenv('KAKU_STRICT_CONFIG') == '1' and wezterm.config_builder then
+if os.getenv('TANKU_STRICT_CONFIG') == '1' and wezterm.config_builder then
   config = wezterm.config_builder()
 end
 
@@ -27,47 +27,47 @@ local function url_decode(str)
   return result
 end
 
-local function default_kaku_user_config_path()
+local function default_tanku_user_config_path()
   local xdg = os.getenv('XDG_CONFIG_HOME')
   if xdg and xdg ~= '' then
-    return xdg .. '/kaku/kaku.lua'
+    return xdg .. '/tanku/tanku.lua'
   end
   local home = os.getenv('HOME')
   if home then
-    return home .. '/.config/kaku/kaku.lua'
+    return home .. '/.config/tanku/tanku.lua'
   end
   return nil
 end
 
-local function is_bundled_kaku_config_path(path)
+local function is_bundled_tanku_config_path(path)
   if type(path) ~= 'string' or path == '' then
     return false
   end
 
   local normalized = path:gsub('\\', '/')
-  return normalized:match('/Kaku%.app/Contents/Resources/kaku%.lua$') ~= nil
-    or normalized:match('/assets/macos/Kaku%.app/Contents/Resources/kaku%.lua$') ~= nil
+  return normalized:match('/Tanku%.app/Contents/Resources/tanku%.lua$') ~= nil
+    or normalized:match('/assets/macos/Tanku%.app/Contents/Resources/tanku%.lua$') ~= nil
 end
 
 -- Detect if user has custom config overrides in their config file.
 -- Prefer the actively loaded config file, but ignore the bundled defaults file.
-local function kaku_user_config_path()
+local function tanku_user_config_path()
   local runtime_config = nil
   if type(wezterm.config_file) == 'string' and wezterm.config_file ~= '' then
     runtime_config = wezterm.config_file
   end
   if (not runtime_config or runtime_config == '') then
-    local env_config = os.getenv('KAKU_CONFIG_FILE')
+    local env_config = os.getenv('TANKU_CONFIG_FILE')
     if env_config and env_config ~= '' then
       runtime_config = env_config
     end
   end
 
-  if runtime_config and runtime_config ~= '' and not is_bundled_kaku_config_path(runtime_config) then
+  if runtime_config and runtime_config ~= '' and not is_bundled_tanku_config_path(runtime_config) then
     return runtime_config
   end
 
-  return default_kaku_user_config_path()
+  return default_tanku_user_config_path()
 end
 
 local user_has_custom_padding = false
@@ -83,7 +83,7 @@ local user_theme_selection = nil
 
 -- Single scan of the user config (runs once at load time).
 do
-  local user_config_path = kaku_user_config_path()
+  local user_config_path = tanku_user_config_path()
   local file = user_config_path and io.open(user_config_path, 'r')
   if file then
     user_theme_selection = 'none'
@@ -128,7 +128,7 @@ end
 
 -- Detect macOS appearance via `defaults read` as a reliable fallback when
 -- wezterm.gui is not yet available (early Lua init, TUI processes like
--- `kaku config` / `kaku ai`). Mirrors the Rust-side is_macos_dark_mode().
+-- `tanku config` / `tanku ai`). Mirrors the Rust-side is_macos_dark_mode().
 -- The subprocess result is memoized for this config evaluation: TUI loads
 -- otherwise fork `defaults` several times per load. The GUI never consults
 -- this fallback at runtime (wezterm.gui.get_appearance takes priority), and
@@ -163,7 +163,7 @@ local function resolve_appearance_color_scheme()
   return is_macos_dark_appearance() and 'Kaku Dark' or 'Kaku Light'
 end
 
-local function resolve_kaku_color_scheme(scheme)
+local function resolve_tanku_color_scheme(scheme)
   if scheme == 'Auto' then
     return resolve_appearance_color_scheme()
   end
@@ -174,22 +174,22 @@ local function resolve_kaku_color_scheme(scheme)
 end
 
 local function is_light_color_scheme(scheme)
-  scheme = resolve_kaku_color_scheme(scheme)
+  scheme = resolve_tanku_color_scheme(scheme)
   return scheme == 'Kaku Light' or scheme == 'Pure White'
 end
 
--- Optional Claude Code theme sync with Kaku color scheme.
+-- Optional Claude Code theme sync with Tanku color scheme.
 -- Disabled by default because it writes ~/.claude.json.
--- Set KAKU_CLAUDE_SYNC=1 to opt in.
-local kaku_last_synced_cc_theme = nil
+-- Set TANKU_CLAUDE_SYNC=1 to opt in.
+local tanku_last_synced_cc_theme = nil
 
 local function sync_claude_code_theme(is_light)
-  if os.getenv('KAKU_CLAUDE_SYNC') ~= '1' then return end
+  if os.getenv('TANKU_CLAUDE_SYNC') ~= '1' then return end
   local target = is_light and 'light-ansi' or 'dark-ansi'
-  if kaku_last_synced_cc_theme == target then return end
+  if tanku_last_synced_cc_theme == target then return end
   local home = os.getenv('HOME')
   if not home or home == '' then return end
-  kaku_last_synced_cc_theme = target
+  tanku_last_synced_cc_theme = target
   wezterm.run_child_process({
     'python3', '-c',
     [[
@@ -390,13 +390,13 @@ local runtime_cwd_startup_grace_secs = 3
 local runtime_cwd_warmup_until_secs = now_secs() + runtime_cwd_startup_grace_secs
 
 local home_dir = os.getenv("HOME") or wezterm.home_dir
-local kaku_state_dir = home_dir and (home_dir .. "/.config/kaku") or nil
+local tanku_state_dir = home_dir and (home_dir .. "/.config/tanku") or nil
 local xdg_config_home = os.getenv("XDG_CONFIG_HOME")
-local kaku_config_dir = xdg_config_home and xdg_config_home ~= ""
-    and (xdg_config_home .. "/kaku")
-  or kaku_state_dir
-local lazygit_state_file = kaku_state_dir and (kaku_state_dir .. "/lazygit_state.json") or nil
-local last_cwd_file = kaku_state_dir and (kaku_state_dir .. "/last_cwd") or nil
+local tanku_config_dir = xdg_config_home and xdg_config_home ~= ""
+    and (xdg_config_home .. "/tanku")
+  or tanku_state_dir
+local lazygit_state_file = tanku_state_dir and (tanku_state_dir .. "/lazygit_state.json") or nil
+local last_cwd_file = tanku_state_dir and (tanku_state_dir .. "/last_cwd") or nil
 local last_saved_cwd = nil
 
 local function save_last_cwd(path)
@@ -419,7 +419,7 @@ local yazi_command_probe = { value = nil, command = nil, checked_at = 0 }
 local yazi_command_probe_interval_secs = 30
 local sshfs_command_probe = { value = nil, command = nil, checked_at = 0 }
 local sshfs_command_probe_interval_secs = 30
-local remote_files_mount_root = home_dir and (home_dir .. "/Library/Caches/dev.kaku/sshfs") or nil
+local remote_files_mount_root = home_dir and (home_dir .. "/Library/Caches/me.enf.tanku/sshfs") or nil
 local lazygit_hint_startup_grace_secs = 3
 local lazygit_hint_warmup_until_secs = now_secs() + lazygit_hint_startup_grace_secs
 local lazygit_hint_schedule_cooldown_secs = 8
@@ -539,7 +539,7 @@ local function strip_wrapping_quotes(value)
   return trimmed
 end
 
-local ai_fix_toml_path = kaku_config_dir and (kaku_config_dir .. "/assistant.toml") or nil
+local ai_fix_toml_path = tanku_config_dir and (tanku_config_dir .. "/assistant.toml") or nil
 local ai_fix_file_settings = {}
 
 local function strip_inline_toml_comment(line)
@@ -744,7 +744,7 @@ local ai_fix_state_by_pane = {}
 local trusted_ai_last_command_by_pane = {}
 local ai_fix_poll_interval_secs = 0.2
 local ai_fix_poll_deadline_secs = ai_fix_timeout_secs + 4
-local ai_fix_jobs_dir = kaku_state_dir and (kaku_state_dir .. "/ai_jobs") or "/tmp"
+local ai_fix_jobs_dir = tanku_state_dir and (tanku_state_dir .. "/ai_jobs") or "/tmp"
 local ai_fix_job_counter = 0
 local ai_inline_not_configured_status = 78
 
@@ -753,16 +753,16 @@ local function ai_debug_log(message)
     return
   end
   local now = os.date("!%Y-%m-%dT%H:%M:%SZ")
-  if not kaku_state_dir then
+  if not tanku_state_dir then
     return
   end
   local dir_status = os.execute(
-    string.format("mkdir -p %q && chmod 700 %q", kaku_state_dir, kaku_state_dir)
+    string.format("mkdir -p %q && chmod 700 %q", tanku_state_dir, tanku_state_dir)
   )
   if dir_status ~= true and dir_status ~= 0 then
     return
   end
-  local debug_path = kaku_state_dir .. "/ai_debug.log"
+  local debug_path = tanku_state_dir .. "/ai_debug.log"
   local file = io.open(debug_path, "a")
   if not file then
     return
@@ -805,7 +805,7 @@ local function detect_git_branch(path)
 end
 
 -- Loads a static prompt file shipped under assets/prompts/.
--- In a built bundle the prompts live next to kaku.lua under Resources/prompts/.
+-- In a built bundle the prompts live next to tanku.lua under Resources/prompts/.
 -- In dev mode (cargo run), fall back to the repo's assets/prompts/ path.
 -- Strips the leading <!-- ... --> metadata block. Caches the result.
 --
@@ -1026,7 +1026,7 @@ local function start_ai_fix_background_job(payload, window, pane)
 
   local launched_ok, launch_err = pcall(function()
     window:perform_action(
-      wezterm.action.EmitEvent("kaku-ai-inline-request:" .. job.id),
+      wezterm.action.EmitEvent("tanku-ai-inline-request:" .. job.id),
       pane
     )
   end)
@@ -1192,7 +1192,7 @@ local function is_dangerous_command(command)
   end
 
   -- Quitting or killing apps anywhere in the line: a fix once quit Stash (the
-  -- proxy) and Kaku itself, the terminal running the command, in one Enter.
+  -- proxy) and Tanku itself, the terminal running the command, in one Enter.
   if lower:find("osascript", 1, true) and lower:find("%f[%w]quit%f[%W]") then
     return true
   end
@@ -1808,7 +1808,7 @@ local function inject_ai_notice(pane, headline, detail, suggested_command)
   local is_light = is_light_color_scheme(config.color_scheme)
   local label_color = is_light and "\27[38;2;32;94;166m" or "\27[38;5;105m"
   local hint_color = is_light and "\27[38;5;244m" or "\27[38;5;249m"
-  local summary_line = label_color .. "╭─ Kaku Assistant\27[0m  \27[1m" .. summary .. "\27[0m"
+  local summary_line = label_color .. "╭─ Tanku Assistant\27[0m  \27[1m" .. summary .. "\27[0m"
   local command_line = ""
   if cmd ~= "" then
     command_line = label_color .. "╰─\27[0m " .. cmd .. "    " .. hint_color .. "Cmd+Shift+E\27[0m"
@@ -1847,7 +1847,7 @@ local function inject_ai_status(pane, message, full_text)
   local label_color = is_light and "\27[38;2;32;94;166m" or "\27[38;5;105m"
   local summary_color = full_text and "\27[0m"
     or (is_light and "\27[38;5;244m" or "\27[38;5;249m")
-  local line = label_color .. "╰─ Kaku Assistant\27[0m  " .. summary_color .. summary .. "\27[0m"
+  local line = label_color .. "╰─ Tanku Assistant\27[0m  " .. summary_color .. summary .. "\27[0m"
   local output = "\r\n" .. line .. "\r\n\r\n"
   pcall(function()
     pane:inject_output(output)
@@ -1869,7 +1869,7 @@ end
 
 local function clear_ai_progress_toast(window, pane)
   pcall(function()
-    window:perform_action(wezterm.action.EmitEvent("kaku-toast-ai-clear-progress"), pane)
+    window:perform_action(wezterm.action.EmitEvent("tanku-toast-ai-clear-progress"), pane)
   end)
 end
 
@@ -2170,7 +2170,7 @@ local function poll_ai_generate_job(window, pane, pane_id, job)
     ctrl_ai_generate_spinner(pane, pane_state, true)
     safe_send_clear(pane)
     pcall(function()
-      window:perform_action(wezterm.action.EmitEvent("kaku-toast-ai-missing-key"), pane)
+      window:perform_action(wezterm.action.EmitEvent("tanku-toast-ai-missing-key"), pane)
     end)
     return
   end
@@ -2274,7 +2274,7 @@ local function poll_ai_generate_job(window, pane, pane_id, job)
     -- A toast, not terminal output: the shell is still drawing the command, and
     -- text written under it moves the cursor the shell is counting on.
     pcall(function()
-      window:perform_action(wezterm.action.EmitEvent("kaku-toast-ai-dangerous"), pane)
+      window:perform_action(wezterm.action.EmitEvent("tanku-toast-ai-dangerous"), pane)
     end)
   end
 end
@@ -2303,11 +2303,11 @@ local function request_ai_generate_async(window, pane, pane_id, query, cwd, git_
   return true
 end
 
-local function ensure_kaku_state_dir()
-  if not kaku_state_dir or kaku_state_dir == "" then
+local function ensure_tanku_state_dir()
+  if not tanku_state_dir or tanku_state_dir == "" then
     return
   end
-  os.execute(string.format("mkdir -p %q", kaku_state_dir))
+  os.execute(string.format("mkdir -p %q", tanku_state_dir))
 end
 
 local function load_lazygit_state()
@@ -2346,7 +2346,7 @@ local function save_lazygit_state()
     return
   end
 
-  ensure_kaku_state_dir()
+  ensure_tanku_state_dir()
   local state = load_lazygit_state()
   local ok, encoded = pcall(wezterm.json_encode, state)
   if not ok or type(encoded) ~= "string" or encoded == "" then
@@ -2525,8 +2525,8 @@ local function resolve_yazi_command()
   local home = os.getenv("HOME") or ""
   local candidates = { "yazi", "/opt/homebrew/bin/yazi", "/usr/local/bin/yazi" }
   if home ~= "" then
-    table.insert(candidates, 1, home .. "/.config/kaku/zsh/bin/yazi")
-    table.insert(candidates, 1, home .. "/.config/kaku/fish/bin/yazi")
+    table.insert(candidates, 1, home .. "/.config/tanku/zsh/bin/yazi")
+    table.insert(candidates, 1, home .. "/.config/tanku/fish/bin/yazi")
   end
   local resolved = nil
   for _, cmd in ipairs(candidates) do
@@ -2545,8 +2545,8 @@ local function resolve_yazi_command()
   return resolved
 end
 
-local kaku_yazi_theme_marker_start = "# ===== Kaku Yazi Flavor (managed) ====="
-local kaku_yazi_theme_marker_end = "# ===== End Kaku Yazi Flavor (managed) ====="
+local tanku_yazi_theme_marker_start = "# ===== Tanku Yazi Flavor (managed) ====="
+local tanku_yazi_theme_marker_end = "# ===== End Tanku Yazi Flavor (managed) ====="
 
 local function current_yazi_flavor(window)
   local overrides = window and window:get_config_overrides() or {}
@@ -2559,9 +2559,9 @@ local function strip_managed_yazi_theme_block(content)
   local skipping = false
 
   for line in (content .. "\n"):gmatch("(.-)\n") do
-    if line == kaku_yazi_theme_marker_start then
+    if line == tanku_yazi_theme_marker_start then
       skipping = true
-    elseif line == kaku_yazi_theme_marker_end then
+    elseif line == tanku_yazi_theme_marker_end then
       skipping = false
     elseif not skipping then
       table.insert(lines, line)
@@ -2573,16 +2573,16 @@ end
 
 local function build_managed_yazi_theme_block(flavor)
   return table.concat({
-    kaku_yazi_theme_marker_start,
+    tanku_yazi_theme_marker_start,
     "[flavor]",
     string.format('dark = "%s"', flavor),
     string.format('light = "%s"', flavor),
-    kaku_yazi_theme_marker_end,
+    tanku_yazi_theme_marker_end,
   }, "\n")
 end
 
-local function is_legacy_kaku_yazi_theme(content)
-  if content:find("# Kaku%-aligned theme for Yazi 26%.x", 1) then
+local function is_legacy_tanku_yazi_theme(content)
+  if content:find("# Tanku%-aligned theme for Yazi 26%.x", 1) then
     return true
   end
 
@@ -2608,7 +2608,7 @@ local function sync_managed_yazi_theme(window)
   end
 
   -- yazi >= 26.5.6 rejects a `$schema` key in its config files (the supported
-  -- form is a `#:schema <url>` comment); older Kaku versions wrote the key,
+  -- form is a `#:schema <url>` comment); older Tanku versions wrote the key,
   -- which makes yazi fail to start, so rewrite it in existing user configs.
   -- Nested on purpose: the top-level chunk is at Lua's 200-local limit.
   local function migrate_schema_header(path)
@@ -2652,22 +2652,22 @@ local function sync_managed_yazi_theme(window)
     theme_file:close()
   end
 
-  if not is_legacy_kaku_yazi_theme(existing) and existing:find(managed_block, 1, true) then
+  if not is_legacy_tanku_yazi_theme(existing) and existing:find(managed_block, 1, true) then
     return
   end
 
   local updated
-  if existing == "" or is_legacy_kaku_yazi_theme(existing) then
+  if existing == "" or is_legacy_tanku_yazi_theme(existing) then
     updated = table.concat({
       "#:schema https://yazi-rs.github.io/schemas/theme.json",
       "",
-      "# Kaku manages the [flavor] section below so Yazi matches the current Kaku theme.",
+      "# Tanku manages the [flavor] section below so Yazi matches the current Tanku theme.",
       managed_block,
       "",
     }, "\n")
   else
     local has_user_flavor = ("\n" .. existing .. "\n"):find("\n%s*%[flavor%]%s*\n") ~= nil
-    local has_managed = existing:find(kaku_yazi_theme_marker_start, 1, true) ~= nil
+    local has_managed = existing:find(tanku_yazi_theme_marker_start, 1, true) ~= nil
     if has_user_flavor and not has_managed then
       return
     end
@@ -2968,7 +2968,7 @@ end
 -- Tab-title events hand us PaneInformation objects that expose plain fields
 -- only; method-style access (pane:get_xxx()) raises on them, so read fields
 -- directly instead of reusing the pane_* helpers above.
-function kaku_foreground_process_title(pane)
+function tanku_foreground_process_title(pane)
   if not pane then
     return nil
   end
@@ -3056,7 +3056,7 @@ function kaku_foreground_process_title(pane)
   return name
 end
 
-function kaku_context_process_title(context, process)
+function tanku_context_process_title(context, process)
   if type(context) ~= 'string' then
     context = ''
   end
@@ -3223,7 +3223,7 @@ local function ensure_remote_mount(sshfs_cmd, remote_target, mount_path)
     return false, message
   end
 
-  local volume_name = "Kaku-" .. sanitize_mount_component(remote_target)
+  local volume_name = "Tanku-" .. sanitize_mount_component(remote_target)
   local mount_ok, _, mount_stderr = run_process({
     sshfs_cmd,
     remote_target .. ":/",
@@ -3276,7 +3276,7 @@ local function open_remote_files(window, pane)
 
   local yazi_cmd = resolve_yazi_command()
   if not yazi_cmd then
-    show_remote_files_toast(window, "Yazi not found. Run kaku init.")
+    show_remote_files_toast(window, "Yazi not found. Run tanku init.")
     return
   end
 
@@ -3345,7 +3345,7 @@ local function maybe_show_lazygit_hint(window, pane)
     return
   end
 
-  show_lazygit_toast(window, pane, "kaku-toast-try-lazygit")
+  show_lazygit_toast(window, pane, "tanku-toast-try-lazygit")
   mark_repo_lazygit_hinted(repo_root)
 end
 
@@ -3447,13 +3447,13 @@ end
 local function launch_lazygit(window, pane)
   pane = resolve_active_pane(window, pane)
   if not pane then
-    show_lazygit_toast(window, pane, "kaku-toast-lazygit-no-pane")
+    show_lazygit_toast(window, pane, "tanku-toast-lazygit-no-pane")
     return
   end
 
   local lazygit_cmd = resolve_lazygit_command()
   if not lazygit_cmd then
-    show_lazygit_toast(window, pane, "kaku-toast-lazygit-missing")
+    show_lazygit_toast(window, pane, "tanku-toast-lazygit-missing")
     return
   end
 
@@ -3470,11 +3470,11 @@ local function launch_lazygit(window, pane)
     )
   end)
   if not ok then
-    show_lazygit_toast(window, pane, "kaku-toast-lazygit-dispatch-failed")
+    show_lazygit_toast(window, pane, "tanku-toast-lazygit-dispatch-failed")
     return
   end
   -- The shell that receives this input owns the real working directory. In a
-  -- nested terminal (for example Herdr or tmux), Kaku's outer pane cwd can be
+  -- nested terminal (for example Herdr or tmux), Tanku's outer pane cwd can be
   -- stale, so do not preflight Git here. Lazygit reports a non-repository
   -- directory itself after the current shell resolves the command.
 end
@@ -3482,7 +3482,7 @@ end
 local function launch_yazi(window, pane)
   pane = resolve_active_pane(window, pane)
   if not pane then
-    show_yazi_toast(window, pane, "kaku-toast-yazi-no-pane")
+    show_yazi_toast(window, pane, "tanku-toast-yazi-no-pane")
     return
   end
 
@@ -3494,7 +3494,7 @@ local function launch_yazi(window, pane)
 
     yazi_cmd = resolve_yazi_command()
     if not yazi_cmd then
-      show_yazi_toast(window, pane, "kaku-toast-yazi-missing")
+      show_yazi_toast(window, pane, "tanku-toast-yazi-missing")
       return
     end
 
@@ -3521,7 +3521,7 @@ local function launch_yazi(window, pane)
     )
   end)
   if not ok then
-    show_yazi_toast(window, pane, "kaku-toast-yazi-dispatch-failed")
+    show_yazi_toast(window, pane, "tanku-toast-yazi-dispatch-failed")
   end
 end
 
@@ -3608,12 +3608,12 @@ local function tab_path_parts(tab)
   return parent, current
 end
 
--- ===== Kaku Palette =====
+-- ===== Tanku Palette =====
 -- Highlight hues sit between Aura's vivid defaults and Aura "Soft":
 -- a third of the way back toward vivid, so colors stay punchy but not
 -- fluorescent on a #15141b background. Foreground white is dimmed by
 -- ~10% from Aura's #edecee for lower glare without losing legibility.
-local KAKU = {
+local TANKU = {
   BLACK = '#15141b',
   -- Render ANSI black foregrounds as light text in Kaku Dark. ANSI black
   -- backgrounds are mapped back to BLACK in color_overrides below.
@@ -3625,7 +3625,7 @@ local KAKU = {
   PURPLE_FADING = 'rgba(142,106,217,0.55)',
   SURFACE = '#1f1d28',
   SURFACE_ACTIVE = '#29263c',
-  -- Pure Black: a pure black ground, its raised surfaces kept at Kaku
+  -- Pure Black: a pure black ground, its raised surfaces kept at Tanku
   -- Dark's lightness steps above the ground (about 5 and 10 L*).
   PURE_BLACK = '#000000',
   PURE_SURFACE = '#111017',
@@ -3694,15 +3694,15 @@ local function tab_display_title(tab, effective_config)
 
   if text == '' and active_pane and effective_config and effective_config.tab_title_use_pane_title then
     local pane_title = active_pane.title or ''
-    -- 'kaku' is the terminal's default title, not one an application set.
-    if pane_title ~= 'kaku' then
+    -- 'tanku' is the terminal's default title, not one an application set.
+    if pane_title ~= 'tanku' then
       text = pane_title
     end
   end
 
   if text == '' then
     local show_process = effective_config and effective_config.tab_title_show_foreground_process == true
-    local process_title = show_process and active_pane and kaku_foreground_process_title(active_pane) or nil
+    local process_title = show_process and active_pane and tanku_foreground_process_title(active_pane) or nil
     local path_title = ''
     if tab then
       local parent, current = tab_path_parts(tab)
@@ -3712,7 +3712,7 @@ local function tab_display_title(tab, effective_config)
         path_title = parent .. '/' .. current
       end
     end
-    text = kaku_context_process_title(path_title, process_title) or ''
+    text = tanku_context_process_title(path_title, process_title) or ''
   end
 
   if text == '' and active_pane then
@@ -3752,15 +3752,15 @@ wezterm.on('format-tab-title', function(tab, tabs, panes, effective_config, hove
   -- Kaku Light and Pure White grounds.
   local tab_bg = tostring(tab_bar_colors and tab_bar_colors.background or ''):lower()
   local is_light = tab_bg == '#fffcf0' or tab_bg == '#ffffff'
-  local attention_dot_color = is_light and '#AD8301' or KAKU.ORANGE
+  local attention_dot_color = is_light and '#AD8301' or TANKU.ORANGE
   -- Only attention gets a dot; a running state would need someone to keep
   -- feeding the terminal progress events to stay honest.
   local status_dot = tab_status == 'attention'
     or (has_bell and effective_config.bell_tab_indicator ~= false)
   local status_dot_color = attention_dot_color
 
-  local fg_active = KAKU.WHITE
-  local fg_inactive_pane = KAKU.GRAY
+  local fg_active = TANKU.WHITE
+  local fg_inactive_pane = TANKU.GRAY
   if tab_bar_colors then
     local entry = tab.is_active and tab_bar_colors.active_tab
       or (hover and (tab_bar_colors.inactive_tab_hover or tab_bar_colors.inactive_tab))
@@ -3770,7 +3770,7 @@ wezterm.on('format-tab-title', function(tab, tabs, panes, effective_config, hove
     end
   end
   if not tab.is_active and not hover then
-    fg_active = KAKU.GRAY
+    fg_active = TANKU.GRAY
   end
 
   -- Collect panes for this tab, sorted by pane_id for stable order
@@ -3785,7 +3785,7 @@ wezterm.on('format-tab-title', function(tab, tabs, panes, effective_config, hove
   -- Multi-pane path: render each pane's cwd, active segment highlighted
   local app_pane_title = tab.active_pane and tab.active_pane.title or ''
   local shows_app_title = effective_config and effective_config.tab_title_use_pane_title
-    and app_pane_title ~= '' and app_pane_title ~= 'kaku'
+    and app_pane_title ~= '' and app_pane_title ~= 'tanku'
   if #own_panes > 1 and tab.tab_title == '' and not shows_app_title then
     local basename_only = effective_config and effective_config.tab_title_show_basename_only
     local show_process = effective_config and effective_config.tab_title_show_foreground_process == true
@@ -3797,10 +3797,10 @@ wezterm.on('format-tab-title', function(tab, tabs, panes, effective_config, hove
         full_text = parent .. '/' .. current
       end
       local short_text = current
-      local process_title = show_process and kaku_foreground_process_title(p) or nil
+      local process_title = show_process and tanku_foreground_process_title(p) or nil
       if process_title then
-        full_text = kaku_context_process_title(full_text, process_title) or ''
-        short_text = kaku_context_process_title(short_text, process_title) or ''
+        full_text = tanku_context_process_title(full_text, process_title) or ''
+        short_text = tanku_context_process_title(short_text, process_title) or ''
       end
       if full_text == '' then
         full_text = resolve_remote_target_from_pane(p) or p.title or '?'
@@ -4047,19 +4047,19 @@ wezterm.on('window-resized', function(window, _)
   update_window_config(window, dims.is_full_screen, active_pane)
 end)
 
-wezterm.on('kaku-launch-lazygit', function(window, pane)
+wezterm.on('tanku-launch-lazygit', function(window, pane)
   launch_lazygit(window, pane)
 end)
 
-wezterm.on('kaku-launch-yazi', function(window, pane)
+wezterm.on('tanku-launch-yazi', function(window, pane)
   launch_yazi(window, pane)
 end)
 
-wezterm.on('kaku-open-remote-files', function(window, pane)
+wezterm.on('tanku-open-remote-files', function(window, pane)
   open_remote_files(window, pane)
 end)
 
-wezterm.on('kaku-ai-apply-last-fix', function(window, pane)
+wezterm.on('tanku-ai-apply-last-fix', function(window, pane)
   pane = resolve_active_pane(window, pane)
   if not pane then
     return
@@ -4111,7 +4111,7 @@ end)
 
 wezterm.on('user-var-changed', function(window, pane, name, value)
   ai_debug_log("user-var-changed name=" .. tostring(name) .. " value=" .. tostring(value))
-  if name == "kaku_last_cmd" then
+  if name == "tanku_last_cmd" then
     if not pane then
       return
     end
@@ -4137,7 +4137,7 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     return
   end
 
-  if name == "kaku_user_typing" then
+  if name == "tanku_user_typing" then
     if not pane then
       return
     end
@@ -4177,7 +4177,7 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
     return
   end
 
-  if name ~= "kaku_last_exit_code" then
+  if name ~= "tanku_last_exit_code" then
     return
   end
   if not pane then
@@ -4218,7 +4218,7 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
 
   local failed_command = trusted_ai_last_command_by_pane[pane_id] or ""
   if failed_command == "" then
-    ai_debug_log("user-var-changed ignored missing kaku_last_cmd")
+    ai_debug_log("user-var-changed ignored missing tanku_last_cmd")
     return
   end
   refresh_ai_fix_settings()
@@ -4257,7 +4257,7 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
   pane_state.pending_job_id = nil
   pane_state.cursor, pane_state.cursor_polls = nil, 0
   pcall(function()
-    window:perform_action(wezterm.action.EmitEvent("kaku-toast-ai-analyzing"), pane)
+    window:perform_action(wezterm.action.EmitEvent("tanku-toast-ai-analyzing"), pane)
   end)
 
   local cwd = pane_cwd(pane)
@@ -4277,7 +4277,7 @@ wezterm.on('user-var-changed', function(window, pane, name, value)
 end)
 
 wezterm.on('user-var-changed', function(window, pane, name, value)
-  if name ~= "kaku_ai_query" then
+  if name ~= "tanku_ai_query" then
     return
   end
   if not pane then
@@ -4385,7 +4385,7 @@ wezterm.on('update-right-status', function(window, pane)
   end
 
   window:set_right_status(wezterm.format({
-    { Foreground = { Color = KAKU.GRAY } },
+    { Foreground = { Color = TANKU.GRAY } },
     { Text = ' ' .. wezterm.strftime('%H:%M') .. ' ' },
   }))
 end)
@@ -4545,7 +4545,7 @@ wezterm.on('window-config-reloaded', function(window, pane)
     return
   end
   local overrides = window:get_config_overrides() or {}
-  local scheme = resolve_kaku_color_scheme(overrides.color_scheme or config.color_scheme)
+  local scheme = resolve_tanku_color_scheme(overrides.color_scheme or config.color_scheme)
   local is_light = scheme == 'Kaku Light' or scheme == 'Pure White'
   sync_claude_code_theme(is_light)
   local overrides_changed = false
@@ -4638,7 +4638,7 @@ config.cursor_blink_ease_out = 'Constant'
 -- ===== Scrollback =====
 config.scrollback_lines = 10000
 
--- Optional editor for local file links. Kaku appends path[:line[:column]].
+-- Optional editor for local file links. Tanku appends path[:line[:column]].
 -- config.file_link_editor = 'zed'
 
 -- ===== Text Selection =====
@@ -4668,7 +4668,7 @@ config.text_background_opacity = 1.0
 config.text_min_contrast_ratio = 3.0
 
 -- ===== Close Protection =====
--- Default is 'SmartPrompt': Cmd+Q and the Quit Kaku menu silently quit when
+-- Default is 'SmartPrompt': Cmd+Q and the Quit Tanku menu silently quit when
 -- every pane is at a bare shell prompt, but pop a confirmation overlay when
 -- a stateful process is still running (same smart-skip logic as Cmd+W).
 -- Set to 'NeverPrompt' to quit instantly without asking, or 'AlwaysPrompt'
@@ -4703,52 +4703,52 @@ config.window_padding = get_default_padding()
 config.color_schemes = config.color_schemes or {}
 config.color_schemes['Kaku Dark'] = {
   -- Background
-  foreground = KAKU.WHITE,
-  background = KAKU.BLACK,
+  foreground = TANKU.WHITE,
+  background = TANKU.BLACK,
 
   -- Cursor
-  cursor_bg = KAKU.PURPLE,
-  cursor_fg = KAKU.BLACK,
-  cursor_border = KAKU.PURPLE,
+  cursor_bg = TANKU.PURPLE,
+  cursor_fg = TANKU.BLACK,
+  cursor_border = TANKU.PURPLE,
 
   -- Selection
-  selection_bg = KAKU.PURPLE_FADING,
-  selection_fg = KAKU.WHITE,
+  selection_bg = TANKU.PURPLE_FADING,
+  selection_fg = TANKU.WHITE,
 
   -- Normal colors (ANSI 0-7)
   ansi = {
-    KAKU.ANSI_BLACK, -- black
-    KAKU.RED,     -- red
-    KAKU.GREEN,   -- green
-    KAKU.ORANGE,  -- yellow
-    KAKU.BLUE,    -- blue
-    KAKU.PURPLE,  -- magenta
-    KAKU.GREEN,   -- cyan
-    KAKU.WHITE,   -- white
+    TANKU.ANSI_BLACK, -- black
+    TANKU.RED,     -- red
+    TANKU.GREEN,   -- green
+    TANKU.ORANGE,  -- yellow
+    TANKU.BLUE,    -- blue
+    TANKU.PURPLE,  -- magenta
+    TANKU.GREEN,   -- cyan
+    TANKU.WHITE,   -- white
   },
 
   -- Bright colors (ANSI 8-15)
   brights = {
-    KAKU.GRAY,    -- bright black
-    KAKU.RED,     -- bright red
-    KAKU.GREEN,   -- bright green
-    KAKU.ORANGE,  -- bright yellow
-    KAKU.BRIGHT_BLUE, -- bright blue
-    KAKU.PURPLE,  -- bright magenta
-    KAKU.GREEN,   -- bright cyan
-    KAKU.WHITE,   -- bright white
+    TANKU.GRAY,    -- bright black
+    TANKU.RED,     -- bright red
+    TANKU.GREEN,   -- bright green
+    TANKU.ORANGE,  -- bright yellow
+    TANKU.BRIGHT_BLUE, -- bright blue
+    TANKU.PURPLE,  -- bright magenta
+    TANKU.GREEN,   -- bright cyan
+    TANKU.WHITE,   -- bright white
   },
 
-  split = KAKU.SURFACE_ACTIVE,
+  split = TANKU.SURFACE_ACTIVE,
 
   -- Tab bar colors
   tab_bar = {
-    background = KAKU.BLACK,
-    inactive_tab_edge = KAKU.BLACK,
+    background = TANKU.BLACK,
+    inactive_tab_edge = TANKU.BLACK,
 
     active_tab = {
-      bg_color = KAKU.SURFACE_ACTIVE,
-      fg_color = KAKU.WHITE,
+      bg_color = TANKU.SURFACE_ACTIVE,
+      fg_color = TANKU.WHITE,
       intensity = 'Bold',
       underline = 'None',
       italic = false,
@@ -4756,50 +4756,50 @@ config.color_schemes['Kaku Dark'] = {
     },
 
     inactive_tab = {
-      bg_color = KAKU.BLACK,
-      fg_color = KAKU.GRAY,
+      bg_color = TANKU.BLACK,
+      fg_color = TANKU.GRAY,
       intensity = 'Normal',
     },
 
     inactive_tab_hover = {
-      bg_color = KAKU.SURFACE,
-      fg_color = KAKU.WHITE,
+      bg_color = TANKU.SURFACE,
+      fg_color = TANKU.WHITE,
       italic = false,
     },
 
     new_tab = {
-      bg_color = KAKU.BLACK,
-      fg_color = KAKU.GRAY,
+      bg_color = TANKU.BLACK,
+      fg_color = TANKU.GRAY,
     },
 
     new_tab_hover = {
-      bg_color = KAKU.SURFACE,
-      fg_color = KAKU.WHITE,
+      bg_color = TANKU.SURFACE,
+      fg_color = TANKU.WHITE,
     },
   },
 
   -- Override Claude Code quote background for better contrast
   color_overrides = {
-    [KAKU.ANSI_BLACK] = KAKU.BLACK,  -- ANSI black background
+    [TANKU.ANSI_BLACK] = TANKU.BLACK,  -- ANSI black background
     ['#6d6d6d'] = '#3A3942',  -- ANSI 8 (bright black)
     ['#6E6E6E'] = '#3A3942',  -- Claude Code true color
     ['#8EC3FF'] = '#3A3942',  -- Claude Code blue header background
-    -- ANSI 7/15 resolve to KAKU.WHITE, which is also `foreground`, so any
+    -- ANSI 7/15 resolve to TANKU.WHITE, which is also `foreground`, so any
     -- app painting default-colored text on a white background renders at
     -- zero contrast. Claude Code's `dark-ansi` theme does exactly that for
     -- the hovered user-message block. Keep the slot lighter than the
     -- `#3A3942` used for ANSI 8 so hover still reads as a state change.
-    [KAKU.WHITE] = '#4A4954',  -- ANSI 7/15 (white) background
+    [TANKU.WHITE] = '#4A4954',  -- ANSI 7/15 (white) background
   },
 
   -- Hermes and some Rich/prompt_toolkit surfaces emit black truecolor text
   -- on dark terminals. Keep those foregrounds readable in Kaku Dark.
   foreground_color_overrides = {
-    ['#000000'] = KAKU.WHITE,
-    ['#110f18'] = KAKU.WHITE,
-    ['#15141b'] = KAKU.WHITE,
-    ['#1a1a1a'] = KAKU.WHITE,
-    ['#1c1c1c'] = KAKU.WHITE,
+    ['#000000'] = TANKU.WHITE,
+    ['#110f18'] = TANKU.WHITE,
+    ['#15141b'] = TANKU.WHITE,
+    ['#1a1a1a'] = TANKU.WHITE,
+    ['#1c1c1c'] = TANKU.WHITE,
   },
 }
 
@@ -4818,18 +4818,18 @@ config.color_schemes['Pure Black'] = (function()
     return out
   end
   local scheme = copy(config.color_schemes['Kaku Dark'])
-  scheme.background = KAKU.PURE_BLACK
-  scheme.cursor_fg = KAKU.PURE_BLACK
-  scheme.split = KAKU.PURE_SURFACE_ACTIVE
-  scheme.color_overrides[KAKU.ANSI_BLACK] = KAKU.PURE_BLACK
+  scheme.background = TANKU.PURE_BLACK
+  scheme.cursor_fg = TANKU.PURE_BLACK
+  scheme.split = TANKU.PURE_SURFACE_ACTIVE
+  scheme.color_overrides[TANKU.ANSI_BLACK] = TANKU.PURE_BLACK
   local tab_bar = scheme.tab_bar
-  tab_bar.background = KAKU.PURE_BLACK
-  tab_bar.inactive_tab_edge = KAKU.PURE_BLACK
-  tab_bar.active_tab.bg_color = KAKU.PURE_SURFACE_ACTIVE
-  tab_bar.inactive_tab.bg_color = KAKU.PURE_BLACK
-  tab_bar.inactive_tab_hover.bg_color = KAKU.PURE_SURFACE
-  tab_bar.new_tab.bg_color = KAKU.PURE_BLACK
-  tab_bar.new_tab_hover.bg_color = KAKU.PURE_SURFACE
+  tab_bar.background = TANKU.PURE_BLACK
+  tab_bar.inactive_tab_edge = TANKU.PURE_BLACK
+  tab_bar.active_tab.bg_color = TANKU.PURE_SURFACE_ACTIVE
+  tab_bar.inactive_tab.bg_color = TANKU.PURE_BLACK
+  tab_bar.inactive_tab_hover.bg_color = TANKU.PURE_SURFACE
+  tab_bar.new_tab.bg_color = TANKU.PURE_BLACK
+  tab_bar.new_tab_hover.bg_color = TANKU.PURE_SURFACE
   return scheme
 end)()
 
@@ -4941,32 +4941,32 @@ config.color_schemes['Pure White'] = (function()
     return out
   end
   local scheme = copy(config.color_schemes['Kaku Light'])
-  scheme.background = KAKU.PURE_WHITE
-  scheme.cursor_fg = KAKU.PURE_WHITE
-  scheme.selection_bg = KAKU.PURE_WHITE_SURFACE_ACTIVE
-  scheme.scrollbar_thumb = KAKU.PURE_WHITE_SCROLLBAR
-  scheme.split = KAKU.PURE_WHITE_SPLIT
-  scheme.color_overrides['#575653'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#585754'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#225FA6'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#1C6C66'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#536907'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#8E6B02'] = KAKU.PURE_WHITE_SURFACE
-  scheme.color_overrides['#403E3C'] = KAKU.PURE_WHITE_SURFACE_ACTIVE
+  scheme.background = TANKU.PURE_WHITE
+  scheme.cursor_fg = TANKU.PURE_WHITE
+  scheme.selection_bg = TANKU.PURE_WHITE_SURFACE_ACTIVE
+  scheme.scrollbar_thumb = TANKU.PURE_WHITE_SCROLLBAR
+  scheme.split = TANKU.PURE_WHITE_SPLIT
+  scheme.color_overrides['#575653'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#585754'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#225FA6'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#1C6C66'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#536907'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#8E6B02'] = TANKU.PURE_WHITE_SURFACE
+  scheme.color_overrides['#403E3C'] = TANKU.PURE_WHITE_SURFACE_ACTIVE
   local tab_bar = scheme.tab_bar
-  tab_bar.background = KAKU.PURE_WHITE
-  tab_bar.inactive_tab_edge = KAKU.PURE_WHITE
-  tab_bar.active_tab.bg_color = KAKU.PURE_WHITE_SURFACE_ACTIVE
-  tab_bar.inactive_tab.bg_color = KAKU.PURE_WHITE
-  tab_bar.inactive_tab_hover.bg_color = KAKU.PURE_WHITE_SURFACE
-  tab_bar.new_tab.bg_color = KAKU.PURE_WHITE
-  tab_bar.new_tab_hover.bg_color = KAKU.PURE_WHITE_SURFACE
+  tab_bar.background = TANKU.PURE_WHITE
+  tab_bar.inactive_tab_edge = TANKU.PURE_WHITE
+  tab_bar.active_tab.bg_color = TANKU.PURE_WHITE_SURFACE_ACTIVE
+  tab_bar.inactive_tab.bg_color = TANKU.PURE_WHITE
+  tab_bar.inactive_tab_hover.bg_color = TANKU.PURE_WHITE_SURFACE
+  tab_bar.new_tab.bg_color = TANKU.PURE_WHITE
+  tab_bar.new_tab_hover.bg_color = TANKU.PURE_WHITE_SURFACE
   return scheme
 end)()
 
 -- Legacy alias for compatibility
-config.color_schemes['Kaku Theme'] = config.color_schemes['Kaku Dark']
-config.color_scheme = resolve_kaku_color_scheme(config.color_scheme)
+config.color_schemes['Tanku Theme'] = config.color_schemes['Kaku Dark']
+config.color_scheme = resolve_tanku_color_scheme(config.color_scheme)
 
 config.set_environment_variables = config.set_environment_variables or {}
 -- Match child-process theme hints to the user's intended theme, even when the
@@ -4975,7 +4975,7 @@ config.set_environment_variables['COLORFGBG'] = initial_is_light_theme and '0;15
 
 -- ===== Window Frame (theme-aware) =====
 get_window_frame_colors = function(scheme)
-  scheme = resolve_kaku_color_scheme(scheme)
+  scheme = resolve_tanku_color_scheme(scheme)
   if scheme == 'Kaku Light' then
     return {
       active_titlebar_bg = '#FFFCF0',
@@ -4995,28 +4995,28 @@ get_window_frame_colors = function(scheme)
     }
   elseif scheme == 'Pure White' then
     return {
-      active_titlebar_bg = KAKU.PURE_WHITE,
-      inactive_titlebar_bg = KAKU.PURE_WHITE_INACTIVE_BG,
+      active_titlebar_bg = TANKU.PURE_WHITE,
+      inactive_titlebar_bg = TANKU.PURE_WHITE_INACTIVE_BG,
       active_titlebar_fg = '#100F0F',
       inactive_titlebar_fg = '#575653',
-      active_titlebar_border_bottom = KAKU.PURE_WHITE_BORDER,
-      inactive_titlebar_border_bottom = KAKU.PURE_WHITE_INACTIVE_BORDER,
+      active_titlebar_border_bottom = TANKU.PURE_WHITE_BORDER,
+      inactive_titlebar_border_bottom = TANKU.PURE_WHITE_INACTIVE_BORDER,
       border_left_width = 1,
       border_right_width = 1,
       border_top_height = 1,
       border_bottom_height = 1,
-      border_left_color = KAKU.PURE_WHITE_BORDER,
-      border_right_color = KAKU.PURE_WHITE_BORDER,
-      border_top_color = KAKU.PURE_WHITE,
-      border_bottom_color = KAKU.PURE_WHITE_BORDER,
+      border_left_color = TANKU.PURE_WHITE_BORDER,
+      border_right_color = TANKU.PURE_WHITE_BORDER,
+      border_top_color = TANKU.PURE_WHITE,
+      border_bottom_color = TANKU.PURE_WHITE_BORDER,
     }
   else
-    local ground = scheme == 'Pure Black' and KAKU.PURE_BLACK or KAKU.BLACK
+    local ground = scheme == 'Pure Black' and TANKU.PURE_BLACK or TANKU.BLACK
     return {
       active_titlebar_bg = ground,
       inactive_titlebar_bg = ground,
-      active_titlebar_fg = KAKU.WHITE,
-      inactive_titlebar_fg = KAKU.GRAY,
+      active_titlebar_fg = TANKU.WHITE,
+      inactive_titlebar_fg = TANKU.GRAY,
       active_titlebar_border_bottom = ground,
       inactive_titlebar_border_bottom = ground,
       border_left_width = 0,
@@ -5033,7 +5033,7 @@ end
 
 do
   if not user_has_custom_window_frame then
-    -- Use the user's intended scheme (scanned from their kaku.lua) rather than
+    -- Use the user's intended scheme (scanned from their tanku.lua) rather than
     -- config.color_scheme, which has already been resolved against the system
     -- appearance and may not reflect a later override. Without this, on cold
     -- start a Dark-theme user on a Light system gets `#FFFCF0` titlebar/border
@@ -5184,49 +5184,49 @@ config.keys = (function() return {
     action = wezterm.action.SpawnTab('CurrentPaneDomain'),
   },
 
-  -- Cmd+Shift+A: open Kaku AI settings in their own window
+  -- Cmd+Shift+A: open Tanku AI settings in their own window
   {
     key = 'A',
     mods = 'CMD|SHIFT',
-    action = wezterm.action.EmitEvent('run-kaku-ai-config'),
+    action = wezterm.action.EmitEvent('run-tanku-ai-config'),
   },
 
-  -- Cmd+Shift+E: apply latest Kaku Assistant suggestion for the active pane
+  -- Cmd+Shift+E: apply latest Tanku Assistant suggestion for the active pane
   {
     key = 'E',
     mods = 'CMD|SHIFT',
-    action = wezterm.action.EmitEvent('kaku-ai-apply-last-fix'),
+    action = wezterm.action.EmitEvent('tanku-ai-apply-last-fix'),
   },
 
   -- Cmd+L: open AI chat overlay.
   -- Default chosen to avoid the macOS system "select previous input source"
   -- shortcut on Cmd+Shift+Space. To override, add your own binding in
-  -- ~/.config/kaku/kaku.lua with action = wezterm.action.EmitEvent('kaku-ai-chat').
+  -- ~/.config/tanku/tanku.lua with action = wezterm.action.EmitEvent('tanku-ai-chat').
   {
     key = 'l',
     mods = 'CMD',
-    action = wezterm.action.EmitEvent('kaku-ai-chat'),
+    action = wezterm.action.EmitEvent('tanku-ai-chat'),
   },
 
   -- Cmd+Shift+G: launch lazygit in current pane
   {
     key = 'G',
     mods = 'CMD|SHIFT',
-    action = wezterm.action.EmitEvent('kaku-launch-lazygit'),
+    action = wezterm.action.EmitEvent('tanku-launch-lazygit'),
   },
 
   -- Cmd+Shift+Y: launch local yazi in a new tab
   {
     key = 'Y',
     mods = 'CMD|SHIFT',
-    action = wezterm.action.EmitEvent('kaku-launch-yazi'),
+    action = wezterm.action.EmitEvent('tanku-launch-yazi'),
   },
 
   -- Cmd+Shift+R: open the current SSH domain in a local yazi tab via sshfs
   {
     key = 'R',
     mods = 'CMD|SHIFT',
-    action = wezterm.action.EmitEvent('kaku-open-remote-files'),
+    action = wezterm.action.EmitEvent('tanku-open-remote-files'),
   },
 
   -- Window Controls
@@ -5533,12 +5533,12 @@ wezterm.on('gui-startup', function()
 
   local current_version = read_current_config_version()
 
-  local state_file = kaku_config_dir .. "/state.json"
+  local state_file = tanku_config_dir .. "/state.json"
   local is_first_run = false
   local needs_update = false
 
   local function ensure_state_dir()
-    os.execute(string.format("mkdir -p %q", kaku_config_dir))
+    os.execute(string.format("mkdir -p %q", tanku_config_dir))
   end
 
   local function write_state(version, state)
@@ -5586,11 +5586,11 @@ wezterm.on('gui-startup', function()
   local state_file_exists = false
   local loaded_legacy_state = false
   local sf = io.open(state_file, "r")
-  if not sf and kaku_config_dir ~= kaku_state_dir then
-    -- Pre-XDG releases stored state at ~/.config/kaku regardless of
+  if not sf and tanku_config_dir ~= tanku_state_dir then
+    -- Pre-XDG releases stored state at ~/.config/tanku regardless of
     -- XDG_CONFIG_HOME. Fall back so existing users are not re-onboarded;
     -- the next write_state migrates the data to the XDG location.
-    sf = io.open(kaku_state_dir .. "/state.json", "r")
+    sf = io.open(tanku_state_dir .. "/state.json", "r")
     loaded_legacy_state = sf ~= nil
   end
   if sf then

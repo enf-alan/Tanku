@@ -34,7 +34,7 @@ pub struct Wait {
     timeout: Option<humantime::Duration>,
 }
 
-/// The parsed `--for` list, rejecting a state Kaku never reports.
+/// The parsed `--for` list, rejecting a state Tanku never reports.
 pub(crate) fn parse_states(list: &str) -> anyhow::Result<Vec<String>> {
     let states: Vec<String> = list
         .split(',')
@@ -67,12 +67,12 @@ pub(crate) fn pane_state(
     }
 }
 
-/// How many reads of the pane list in a row may fail (Kaku busy, a socket
+/// How many reads of the pane list in a row may fail (Tanku busy, a socket
 /// hiccup) before `wait` and `events` give up.
 pub(crate) const MAX_LIST_FAILURES: u32 = 4;
 
 /// The exit status of a wait that ran out of time, so a script can tell it
-/// from a failure to reach Kaku (1).
+/// from a failure to reach Tanku (1).
 const TIMEOUT_EXIT_CODE: i32 = 2;
 
 /// Decides when a wait ends. With `next`, a state only counts once the

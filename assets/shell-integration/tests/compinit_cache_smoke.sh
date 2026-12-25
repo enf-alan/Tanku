@@ -6,12 +6,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-# kaku.zsh rebuilds the completion dump only when it is older than a day and
+# tanku.zsh rebuilds the completion dump only when it is older than a day and
 # loads it with `compinit -C` otherwise. The age test is a `(#q...)` glob
 # qualifier, which zsh only honors with EXTENDED_GLOB; without it the test was
 # always true and every shell paid for a full compinit.
 
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/kaku-compinit-cache.XXXXXX")"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tanku-compinit-cache.XXXXXX")"
 cleanup() {
   rm -rf "$tmp_dir"
 }
@@ -28,10 +28,10 @@ setup_status=0
 setup_out="$(
   HOME="$test_home" \
   ZDOTDIR="$test_home" \
-  KAKU_INIT_INTERNAL=1 \
-  KAKU_SKIP_TOOL_BOOTSTRAP=1 \
-  KAKU_SKIP_TERMINFO_BOOTSTRAP=1 \
-  KAKU_VENDOR_DIR="$vendor_dir" \
+  TANKU_INIT_INTERNAL=1 \
+  TANKU_SKIP_TOOL_BOOTSTRAP=1 \
+  TANKU_SKIP_TERMINFO_BOOTSTRAP=1 \
+  TANKU_VENDOR_DIR="$vendor_dir" \
   bash "$REPO_ROOT/assets/shell-integration/setup_zsh.sh" --update-only 2>&1
 )" || setup_status=$?
 if [[ "$setup_status" -ne 0 ]]; then
@@ -40,13 +40,13 @@ if [[ "$setup_status" -ne 0 ]]; then
   exit 1
 fi
 
-# Print the arguments kaku.zsh passes to compinit, and whether it leaked
+# Print the arguments tanku.zsh passes to compinit, and whether it leaked
 # EXTENDED_GLOB into the user's shell.
 compinit_call() {
   TERM=xterm-256color HOME="$test_home" ZDOTDIR="$test_home" zsh -f -c '
-compinit() { print -r -- "__KAKU_COMPINIT__:[$*]" }
-source "$HOME/.config/kaku/zsh/kaku.zsh"
-[[ -o extendedglob ]] && print -r -- "__KAKU_EXTGLOB__:on" || print -r -- "__KAKU_EXTGLOB__:off"
+compinit() { print -r -- "__TANKU_COMPINIT__:[$*]" }
+source "$HOME/.config/tanku/zsh/tanku.zsh"
+[[ -o extendedglob ]] && print -r -- "__TANKU_EXTGLOB__:on" || print -r -- "__TANKU_EXTGLOB__:off"
 ' 2>&1
 }
 
@@ -67,18 +67,18 @@ dump="$test_home/.zcompdump"
 # A fresh dump is loaded from cache.
 touch "$dump"
 out="$(compinit_call)"
-expect "fresh dump" "$out" "__KAKU_COMPINIT__:[-C]"
-expect "fresh dump" "$out" "__KAKU_EXTGLOB__:off"
+expect "fresh dump" "$out" "__TANKU_COMPINIT__:[-C]"
+expect "fresh dump" "$out" "__TANKU_EXTGLOB__:off"
 
 # A dump older than a day is rebuilt.
 touch -t 202001010000 "$dump"
 out="$(compinit_call)"
-expect "stale dump" "$out" "__KAKU_COMPINIT__:[]"
+expect "stale dump" "$out" "__TANKU_COMPINIT__:[]"
 
 # No dump yet: compinit -C writes one, the same as the original intent.
 rm -f "$dump"
 out="$(compinit_call)"
-expect "missing dump" "$out" "__KAKU_COMPINIT__:[-C]"
+expect "missing dump" "$out" "__TANKU_COMPINIT__:[-C]"
 
 # Exercise the real compinit: an unchanged dump does not get rewritten by
 # a full check. After that check, the following shell must use the cache.
@@ -86,33 +86,33 @@ real_compinit_call() {
   TERM=xterm-256color HOME="$test_home" ZDOTDIR="$test_home" zsh -f -c '
 autoload -Uz compinit
 autoload +X compinit
-functions[_kaku_test_compinit]=$functions[compinit]
+functions[_tanku_test_compinit]=$functions[compinit]
 compinit() {
-  print -r -- "__KAKU_COMPINIT__:[$*]"
-  _kaku_test_compinit "$@"
+  print -r -- "__TANKU_COMPINIT__:[$*]"
+  _tanku_test_compinit "$@"
 }
-source "$HOME/.config/kaku/zsh/kaku.zsh"
-[[ -o extendedglob ]] && print -r -- "__KAKU_EXTGLOB__:on" || print -r -- "__KAKU_EXTGLOB__:off"
+source "$HOME/.config/tanku/zsh/tanku.zsh"
+[[ -o extendedglob ]] && print -r -- "__TANKU_EXTGLOB__:on" || print -r -- "__TANKU_EXTGLOB__:off"
 ' 2>&1
 }
 
 out="$(real_compinit_call)"
-expect "real missing dump" "$out" "__KAKU_COMPINIT__:[-C]"
+expect "real missing dump" "$out" "__TANKU_COMPINIT__:[-C]"
 [[ -s "$dump" ]] || { echo "compinit_cache: real compinit did not create a dump" >&2; exit 1; }
 touch -t 202001010000 "$dump"
 out="$(real_compinit_call)"
-expect "real stale dump" "$out" "__KAKU_COMPINIT__:[]"
-expect "real stale dump" "$out" "__KAKU_EXTGLOB__:off"
+expect "real stale dump" "$out" "__TANKU_COMPINIT__:[]"
+expect "real stale dump" "$out" "__TANKU_EXTGLOB__:off"
 out="$(real_compinit_call)"
-expect "next shell after full check" "$out" "__KAKU_COMPINIT__:[-C]"
+expect "next shell after full check" "$out" "__TANKU_COMPINIT__:[-C]"
 
 # A rejected full check must remain stale so the next shell retries it.
 touch -t 202001010000 "$dump"
 out="$(TERM=xterm-256color HOME="$test_home" ZDOTDIR="$test_home" zsh -f -c '
 compinit() { return 1 }
-source "$HOME/.config/kaku/zsh/kaku.zsh"
-_kaku_zcompdump_stale && print -r -- "__KAKU_DUMP__:stale"
+source "$HOME/.config/tanku/zsh/tanku.zsh"
+_tanku_zcompdump_stale && print -r -- "__TANKU_DUMP__:stale"
 ' 2>&1)"
-expect "failed full check" "$out" "__KAKU_DUMP__:stale"
+expect "failed full check" "$out" "__TANKU_DUMP__:stale"
 
 echo "compinit_cache smoke test passed"

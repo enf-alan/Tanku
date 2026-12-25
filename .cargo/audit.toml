@@ -1,14 +1,14 @@
 [advisories]
 # quick-xml >=0.41 fixes these XML DoS advisories, but the current dependency
-# chain is pinned by starship-battery -> plist ~1.7.0. Kaku's plist parsing
+# chain is pinned by starship-battery -> plist ~1.7.0. Tanku's plist parsing
 # surface is local/system plist data rather than remote unauthenticated XML.
 # Remove these ignores once starship-battery can resolve to plist using
 # quick-xml >=0.41.
 #
 # libsqlite3-sys 0.30 (RUSTSEC-2026-0459) is flagged for the SQLite source it
-# bundles, but Kaku's rusqlite has no `bundled` feature and links the macOS
+# bundles, but Tanku's rusqlite has no `bundled` feature and links the macOS
 # system SQLite, so that copy is never compiled in; the advisory says a
-# system-linked build carries only the system library's exposure. Kaku opens
+# system-linked build carries only the system library's exposure. Tanku opens
 # only local databases of AI tools the user installed. Remove this when
 # rusqlite moves to 0.41 or later.
 ignore = [

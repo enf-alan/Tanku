@@ -208,7 +208,7 @@ fn normalize_bell_notification_source(value: &str) -> Option<String> {
         .trim_start_matches("Bell from ")
         .trim();
     if first_line.is_empty()
-        || first_line.eq_ignore_ascii_case("kaku")
+        || first_line.eq_ignore_ascii_case("tanku")
         || first_line.eq_ignore_ascii_case("wezterm")
         || first_line.eq_ignore_ascii_case("bell")
     {
@@ -394,8 +394,8 @@ fn should_show_toast(
     }
 }
 
-/// Whether Kaku is the active app, as opposed to one of its windows having
-/// focus while another Kaku window is in front.
+/// Whether Tanku is the active app, as opposed to one of its windows having
+/// focus while another Tanku window is in front.
 pub(crate) fn app_is_active() -> bool {
     #[allow(unexpected_cfgs)]
     unsafe {
@@ -407,13 +407,13 @@ pub(crate) fn app_is_active() -> bool {
     }
 }
 
-/// Panes whose bell already bounced the Dock icon since Kaku was last
+/// Panes whose bell already bounced the Dock icon since Tanku was last
 /// active. Shared by all windows: the Dock icon belongs to the app, and a
-/// pane in one window must bounce again whichever window brings Kaku back.
+/// pane in one window must bounce again whichever window brings Tanku back.
 static DOCK_BOUNCED_PANES: std::sync::Mutex<Option<HashSet<PaneId>>> = std::sync::Mutex::new(None);
 
-/// Whether a bell in `pane_id` bounces the Dock icon: only while Kaku is in
-/// the background, and once per pane until Kaku is active again.
+/// Whether a bell in `pane_id` bounces the Dock icon: only while Tanku is in
+/// the background, and once per pane until Tanku is active again.
 fn dock_bounce_for_bell(app_active: bool, pane_id: PaneId, bounced: &mut HashSet<PaneId>) -> bool {
     !app_active && bounced.insert(pane_id)
 }
@@ -451,31 +451,31 @@ fn bell_notification_message(
 }
 
 /// Lookup table for simple lazygit/yazi toast messages dispatched via EmitEvent.
-fn lookup_kaku_toast(event_name: &str) -> Option<&'static str> {
-    const KAKU_TOAST_MAP: &[(&str, &str)] = &[
-        ("kaku-toast-try-lazygit", "Try Lazygit: Cmd+Shift+G"),
-        ("kaku-toast-lazygit-no-pane", "Lazygit: No active pane"),
+fn lookup_tanku_toast(event_name: &str) -> Option<&'static str> {
+    const TANKU_TOAST_MAP: &[(&str, &str)] = &[
+        ("tanku-toast-try-lazygit", "Try Lazygit: Cmd+Shift+G"),
+        ("tanku-toast-lazygit-no-pane", "Lazygit: No active pane"),
         (
-            "kaku-toast-lazygit-no-cwd",
+            "tanku-toast-lazygit-no-cwd",
             "Lazygit: Cannot detect current directory",
         ),
         (
-            "kaku-toast-lazygit-not-git",
+            "tanku-toast-lazygit-not-git",
             "Lazygit: Not a git repository",
         ),
         (
-            "kaku-toast-lazygit-missing",
-            "Lazygit not found. Run kaku init",
+            "tanku-toast-lazygit-missing",
+            "Lazygit not found. Run tanku init",
         ),
         (
-            "kaku-toast-lazygit-dispatch-failed",
+            "tanku-toast-lazygit-dispatch-failed",
             "Lazygit: Dispatch failed",
         ),
-        ("kaku-toast-yazi-no-pane", "Yazi: No active pane"),
-        ("kaku-toast-yazi-missing", "Yazi not found. Run kaku init"),
-        ("kaku-toast-yazi-dispatch-failed", "Yazi: Dispatch failed"),
+        ("tanku-toast-yazi-no-pane", "Yazi: No active pane"),
+        ("tanku-toast-yazi-missing", "Yazi not found. Run tanku init"),
+        ("tanku-toast-yazi-dispatch-failed", "Yazi: Dispatch failed"),
     ];
-    KAKU_TOAST_MAP
+    TANKU_TOAST_MAP
         .iter()
         .find(|(k, _)| *k == event_name)
         .map(|(_, v)| *v)
@@ -485,20 +485,20 @@ fn lookup_kaku_toast(event_name: &str) -> Option<&'static str> {
 fn lookup_ai_toast(event_name: &str) -> Option<&'static str> {
     const AI_TOAST_MAP: &[(&str, &str)] = &[
         (
-            "kaku-toast-ai-ready",
-            "Kaku Assistant suggestion ready. Press Cmd+Shift+E",
+            "tanku-toast-ai-ready",
+            "Tanku Assistant suggestion ready. Press Cmd+Shift+E",
         ),
-        ("kaku-toast-ai-unavailable", "Kaku Assistant unavailable"),
+        ("tanku-toast-ai-unavailable", "Tanku Assistant unavailable"),
         (
-            "kaku-toast-ai-missing-key",
-            "Run kaku ai to set up Kaku Assistant.",
+            "tanku-toast-ai-missing-key",
+            "Run tanku ai to set up Tanku Assistant.",
         ),
-        ("kaku-toast-ai-no-pane", "No active pane"),
-        ("kaku-toast-ai-no-suggestion", "No executable suggestion"),
-        ("kaku-toast-ai-send-failed", "Failed to apply suggestion"),
-        ("kaku-toast-ai-info", "Kaku Assistant update"),
+        ("tanku-toast-ai-no-pane", "No active pane"),
+        ("tanku-toast-ai-no-suggestion", "No executable suggestion"),
+        ("tanku-toast-ai-send-failed", "Failed to apply suggestion"),
+        ("tanku-toast-ai-info", "Tanku Assistant update"),
         (
-            "kaku-toast-ai-dangerous",
+            "tanku-toast-ai-dangerous",
             "Dangerous command loaded. Review it before running",
         ),
     ];
@@ -1298,16 +1298,16 @@ impl TermWindow {
     }
 
     fn should_reload_config_for_user_var(name: &str, _window_contains_pane: bool) -> bool {
-        // We used to require `window_contains_pane && name == "KAKU_CONFIG_CHANGED"`
+        // We used to require `window_contains_pane && name == "TANKU_CONFIG_CHANGED"`
         // to avoid duplicate reloads when multiple windows are open. However, when
-        // a user exits `kaku config` very quickly (e.g. by hitting ESC), the pane
+        // a user exits `tanku config` very quickly (e.g. by hitting ESC), the pane
         // might already be removed from Mux before the OSC 1337 is processed by
         // `emit_user_var_event`, meaning `window_contains_pane` evaluates to false.
         // This caused the config reload to be dropped. By returning true globally
-        // for `KAKU_CONFIG_CHANGED`, we ensure the reload happens. The `config::reload()`
+        // for `TANKU_CONFIG_CHANGED`, we ensure the reload happens. The `config::reload()`
         // function has its own debouncing mechanism (reload_epoch) to prevent
         // duplicate reloads across windows.
-        name == "KAKU_CONFIG_CHANGED"
+        name == "TANKU_CONFIG_CHANGED"
     }
 
     fn load_os_parameters(&mut self) {
@@ -1384,7 +1384,7 @@ impl TermWindow {
             crate::session_restore::forget_logically_closed(self.mux_window_id);
             front_end().record_window_focus(self.mux_window_id);
             // Focus alone leaves a browser-sized tab alone: switching
-            // between the browser and Kaku resized it each time, and Claude
+            // between the browser and Tanku resized it each time, and Claude
             // Code redrew for every size, leaving copies of its output.
             // Typing or clicking here still takes the tab back.
         }
@@ -1408,7 +1408,7 @@ impl TermWindow {
 
         if focused && wezterm_toast_notification::take_blocked_notice() {
             self.show_toast_for(
-                "Notifications are off for Kaku. Turn them on in Kaku > Notification Settings"
+                "Notifications are off for Tanku. Turn them on in Tanku > Notification Settings"
                     .to_string(),
                 8000,
             );
@@ -1514,7 +1514,7 @@ impl TermWindow {
         match RenderState::new(ctx, &self.fonts, &self.render_metrics, ATLAS_SIZE) {
             Ok(render_state) => {
                 log::debug!(
-                    "OpenGL initialized! {} Kaku version: {}",
+                    "OpenGL initialized! {} Tanku version: {}",
                     render_info,
                     config::wezterm_version(),
                 );
@@ -2037,7 +2037,7 @@ impl TermWindow {
         crate::startup_trace::mark("  Window::new_window start");
         let window = Window::new_window(
             &get_window_class(),
-            "kaku",
+            "tanku",
             geometry,
             Some(&config),
             Rc::clone(&fontconfig),
@@ -2755,9 +2755,9 @@ impl TermWindow {
                                 .map(|pane| {
                                     let user_vars = pane.copy_user_vars();
                                     (
-                                        user_vars.get("kaku_last_cmd").and_then(|value| {
+                                        user_vars.get("tanku_last_cmd").and_then(|value| {
                                             kaku_gui_lib::inline_ai_control::decode_control_value(
-                                                "kaku_last_cmd",
+                                                "tanku_last_cmd",
                                                 value,
                                             )
                                             .map(str::to_string)
@@ -2769,7 +2769,7 @@ impl TermWindow {
                                 })
                                 .unwrap_or((None, None, String::new(), None));
                         ToastNotification {
-                            title: "Kaku".to_string(),
+                            title: "Tanku".to_string(),
                             message: bell_notification_message(
                                 last_command.as_deref(),
                                 reported_program.as_deref(),
@@ -2826,7 +2826,7 @@ impl TermWindow {
                         );
                     } else {
                         ToastNotification {
-                            title: title.unwrap_or_else(|| "Kaku".to_string()),
+                            title: title.unwrap_or_else(|| "Tanku".to_string()),
                             message: body,
                             url: None,
                             timeout: Some(Duration::from_secs(5)),
@@ -3895,20 +3895,20 @@ impl TermWindow {
         let value = match kaku_gui_lib::inline_ai_control::decode_control_value(&name, &value) {
             Some(value) => value.to_string(),
             None => {
-                log::warn!("Ignored unauthenticated Kaku control user var {name}");
+                log::warn!("Ignored unauthenticated Tanku control user var {name}");
                 return;
             }
         };
 
-        // `k` CLI running inside a Kaku pane signals us to open the AI chat overlay.
-        if name == "kaku_open_ai_chat" {
+        // `k` CLI running inside a Tanku pane signals us to open the AI chat overlay.
+        if name == "tanku_open_ai_chat" {
             if let Some(win) = self.window.clone() {
                 win.notify(TermWindowNotif::Apply(Box::new(move |term_window| {
                     let mux = Mux::get();
                     if let Some(pane) = mux.get_pane(pane_id) {
                         let _ = term_window.perform_key_assignment(
                             &pane,
-                            &KeyAssignment::EmitEvent("kaku-ai-chat".to_string()),
+                            &KeyAssignment::EmitEvent("tanku-ai-chat".to_string()),
                         );
                     }
                 })));
@@ -5248,7 +5248,7 @@ impl TermWindow {
             ShowTabNavigator => self.show_tab_navigator(),
             RenameCurrentTab => self.begin_active_tab_rename()?,
             ShowDebugOverlay => {
-                crate::frontend::run_kaku_doctor_in_new_tab();
+                crate::frontend::run_tanku_doctor_in_new_tab();
             }
             ShowLauncher => self.show_launcher(),
             ShowLauncherArgs(args) => {
@@ -5325,45 +5325,45 @@ impl TermWindow {
                         log::error!("failed to start inline AI job {job_id}: {err:#}");
                     }
                     return Ok(PerformAssignmentResult::Handled);
-                } else if name == "kaku-ai-chat" {
+                } else if name == "tanku-ai-chat" {
                     ai_chat::toggle_overlay(self, pane);
-                } else if name == "update-kaku" || name == "run-kaku-update" {
+                } else if name == "update-tanku" || name == "run-tanku-update" {
                     crate::frontend::check_for_updates_from_menu();
                 } else if name == "restart-to-update" {
                     crate::frontend::confirm_and_apply_update();
-                } else if name == "run-kaku-cli" {
-                    crate::frontend::open_kaku_cli_menu();
-                } else if name == "run-kaku-ai-config" {
-                    crate::frontend::open_kaku_ai_config();
-                } else if let Some(msg) = lookup_kaku_toast(name) {
+                } else if name == "run-tanku-cli" {
+                    crate::frontend::open_tanku_cli_menu();
+                } else if name == "run-tanku-ai-config" {
+                    crate::frontend::open_tanku_ai_config();
+                } else if let Some(msg) = lookup_tanku_toast(name) {
                     self.show_toast(msg.to_string());
-                } else if name == "kaku-toast-ai-analyzing" {
-                    let message = "Kaku Assistant analyzing command";
+                } else if name == "tanku-toast-ai-analyzing" {
+                    let message = "Tanku Assistant analyzing command";
                     self.show_ai_progress_toast(message.to_string(), ai_toast_lifetime_ms(message));
-                } else if name == "kaku-toast-ai-generating" {
-                    let message = "Kaku generating command";
+                } else if name == "tanku-toast-ai-generating" {
+                    let message = "Tanku generating command";
                     self.show_ai_progress_toast(message.to_string(), ai_toast_lifetime_ms(message));
-                } else if name == "kaku-toast-ai-clear-progress" {
+                } else if name == "tanku-toast-ai-clear-progress" {
                     self.clear_ai_progress_toast();
-                } else if name == "kaku-toast-ai-applied" {
+                } else if name == "tanku-toast-ai-applied" {
                     // No notification on successful apply; command output is enough.
                 } else if let Some(msg) = lookup_ai_toast(name) {
                     self.show_ai_result_notice(msg.to_string(), ai_toast_lifetime_ms(msg));
-                } else if let Some(payload) = name.strip_prefix("kaku-toast-ai-") {
+                } else if let Some(payload) = name.strip_prefix("tanku-toast-ai-") {
                     if let Some(message) = decode_hex_event_payload(payload) {
                         let lifetime = ai_toast_lifetime_ms(&message);
                         self.show_ai_result_notice(message, lifetime);
                     }
-                } else if name == "open-kaku-config" {
-                    crate::frontend::open_kaku_config();
+                } else if name == "open-tanku-config" {
+                    crate::frontend::open_tanku_config();
                 } else if name == crate::frontend::SET_DEFAULT_TERMINAL_EVENT {
                     match Connection::get() {
                         Some(conn) => match conn.set_default_terminal() {
                             Ok(()) => {
-                                self.show_toast("Kaku is now the default terminal".to_string());
+                                self.show_toast("Tanku is now the default terminal".to_string());
                             }
                             Err(err) => {
-                                log::error!("Failed to set Kaku as default terminal: {err:#}");
+                                log::error!("Failed to set Tanku as default terminal: {err:#}");
                                 self.show_toast("Failed to set default terminal".to_string());
                             }
                         },
@@ -7309,7 +7309,7 @@ mod tests {
 
     #[test]
     fn bundled_hooks_preserve_hotkey_layers_and_follow_the_effective_theme() -> anyhow::Result<()> {
-        let source = include_str!("../../../assets/macos/Kaku.app/Contents/Resources/kaku.lua");
+        let source = include_str!("../../../assets/macos/Tanku.app/Contents/Resources/tanku.lua");
         let update = source
             .split("local function update_window_config(")
             .nth(1)
@@ -7337,7 +7337,7 @@ local window_has_managed_window_frame_override = {{}}
 local user_has_custom_font, user_has_custom_font_rules, user_has_custom_window_frame = false, false, false
 local monotonic_now = function() return 1 end
 local resize_state_by_window = {{}}
-local resolve_kaku_color_scheme = function(scheme) return scheme end
+local resolve_tanku_color_scheme = function(scheme) return scheme end
 local sync_claude_code_theme = function() error('drawer must not rewrite shared CLI theme') end
 local build_font_config = function(light)
   assert(light, 'managed fonts must follow the effective drawer theme')
@@ -7820,7 +7820,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
         ] {
             assert!(
                 show(h, background),
-                "{:?} shows while Kaku is in the background",
+                "{:?} shows while Tanku is in the background",
                 h
             );
             assert!(
@@ -7855,7 +7855,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
             bell_notification_message(
                 Some("cargo test -p kaku-gui"),
                 Some("zsh"),
-                "kaku",
+                "tanku",
                 Some("/bin/zsh")
             ),
             "Task complete: cargo test"
@@ -7865,7 +7865,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_uses_reported_program_before_default_title() {
         assert_eq!(
-            bell_notification_message(None, Some("npm run build"), "kaku", None),
+            bell_notification_message(None, Some("npm run build"), "tanku", None),
             "Task complete: npm run build"
         );
     }
@@ -7873,7 +7873,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_falls_back_to_process_basename() {
         assert_eq!(
-            bell_notification_message(None, None, "kaku", Some("/opt/homebrew/bin/git")),
+            bell_notification_message(None, None, "tanku", Some("/opt/homebrew/bin/git")),
             "Task complete: git"
         );
     }
@@ -7881,7 +7881,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_uses_background_fallback_for_uninformative_values() {
         assert_eq!(
-            bell_notification_message(Some("   "), Some("wezterm"), "kaku", None),
+            bell_notification_message(Some("   "), Some("wezterm"), "tanku", None),
             "Background task complete"
         );
     }
@@ -7889,7 +7889,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_summarizes_shell_wrapped_command() {
         assert_eq!(
-            bell_notification_message(Some("zsh -lc cargo check -p kaku-gui"), None, "kaku", None),
+            bell_notification_message(Some("zsh -lc cargo check -p kaku-gui"), None, "tanku", None),
             "Task complete: cargo check"
         );
     }
@@ -7905,7 +7905,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_handles_sudo_with_user_flag() {
         assert_eq!(
-            bell_notification_message(Some("sudo -u root cargo build"), None, "kaku", None),
+            bell_notification_message(Some("sudo -u root cargo build"), None, "tanku", None),
             "Task complete: cargo build"
         );
     }
@@ -7914,15 +7914,15 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     fn a_pane_marked_unread_in_the_foreground_still_bounces_later() {
         let mut bounced = HashSet::new();
         let (seven, eight) = (PaneId::new(7), PaneId::new(8));
-        // A bell in an inactive split, or in a window behind another Kaku
-        // window, while Kaku is the active app.
+        // A bell in an inactive split, or in a window behind another Tanku
+        // window, while Tanku is the active app.
         assert!(!dock_bounce_for_bell(true, seven, &mut bounced));
         // The user switches to another app; the same pane rings again.
         assert!(dock_bounce_for_bell(false, seven, &mut bounced));
         // Further bells from it stay quiet, another pane still bounces.
         assert!(!dock_bounce_for_bell(false, seven, &mut bounced));
         assert!(dock_bounce_for_bell(false, eight, &mut bounced));
-        // Any Kaku window taking focus starts over.
+        // Any Tanku window taking focus starts over.
         bounced.clear();
         assert!(dock_bounce_for_bell(false, seven, &mut bounced));
     }
@@ -7930,7 +7930,7 @@ assert(overrides.window_padding.top == 0 and overrides.hide_tab_bar_if_only_one_
     #[test]
     fn bell_notification_message_handles_docker_compose_up() {
         assert_eq!(
-            bell_notification_message(Some("docker compose up -d"), None, "kaku", None),
+            bell_notification_message(Some("docker compose up -d"), None, "tanku", None),
             "Task complete: docker compose up"
         );
     }

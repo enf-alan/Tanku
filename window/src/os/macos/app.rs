@@ -31,7 +31,7 @@ use url::Url;
 use super::connection::QuitOrigin;
 use super::keycodes::{layout_printable_vkeys, phys_to_vkey};
 
-const CLS_NAME: &str = "KakuAppDelegate";
+const CLS_NAME: &str = "TankuAppDelegate";
 
 type OSStatus = i32;
 type EventHotKeyRef = *mut c_void;
@@ -58,7 +58,7 @@ const NO_ERR: OSStatus = 0;
 const K_EVENT_CLASS_KEYBOARD: u32 = 0x6b657962;
 const K_EVENT_HOT_KEY_PRESSED: u32 = 6;
 
-const HOTKEY_SIGNATURE: u32 = u32::from_be_bytes(*b"KAKU");
+const HOTKEY_SIGNATURE: u32 = u32::from_be_bytes(*b"TANKU");
 const HOTKEY_ID: u32 = 1;
 
 const SHIFT_KEY: u32 = 1 << 9;
@@ -546,7 +546,7 @@ fn toggle_hotkey_window() {
         // Keep toggling the same terminal even after the panel loses key/main.
         // Store only its ID; closing it must not keep the terminal alive.
         let mut target_window = target_window.borrow_mut();
-        // Nonactivating panels can be key while Kaku is not the active app.
+        // Nonactivating panels can be key while Tanku is not the active app.
         if target_window.global_hotkey_should_hide() {
             target_window.hide_global_hotkey_window();
         } else {
@@ -594,14 +594,14 @@ pub(crate) fn sync_global_hotkey_registration() {
     state.hotkey_ref = Some(hotkey_ref as usize);
 }
 
-fn reap_kaku_autofill_helpers() {
-    // Best-effort cleanup for macOS helper leaks where AutoFill (Kaku)
+fn reap_tanku_autofill_helpers() {
+    // Best-effort cleanup for macOS helper leaks where AutoFill (Tanku)
     // can accumulate across app restarts.
     const SCRIPT: &str = r#"
 for pid in $(pgrep -f 'SafariPlatformSupport.Helper|CredentialProviderExtensionHelper' 2>/dev/null); do
   name=$(lsappinfo info -only name -pid "$pid" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\([^"]*\)".*/\1/p')
   case "$name" in
-    *"(Kaku)"*) kill "$pid" 2>/dev/null || true ;;
+    *"(Tanku)"*) kill "$pid" 2>/dev/null || true ;;
   esac
 done
 "#;
@@ -609,10 +609,10 @@ done
     match Command::new("/bin/sh").arg("-c").arg(SCRIPT).status() {
         Ok(status) if status.success() => {}
         Ok(status) => {
-            log::debug!("reap_kaku_autofill_helpers exited with status {}", status);
+            log::debug!("reap_tanku_autofill_helpers exited with status {}", status);
         }
         Err(err) => {
-            log::warn!("reap_kaku_autofill_helpers failed: {err:#}");
+            log::warn!("reap_tanku_autofill_helpers failed: {err:#}");
         }
     }
 }
@@ -623,7 +623,7 @@ const K_AE_QUIT_REASON: u32 = 0x7768_793f;
 /// Quit reasons for log out, restart and shut down (kAEReallyLogOut,
 /// kAERestart, kAEShutDown and the dialog-confirmed variants). The user
 /// already confirmed these in the system, and cancelling the terminate here
-/// aborts the whole restart, so they skip Kaku's own close confirmation.
+/// aborts the whole restart, so they skip Tanku's own close confirmation.
 fn is_system_session_end_reason(code: u32) -> bool {
     matches!(
         &code.to_be_bytes(),
@@ -681,8 +681,8 @@ extern "C" fn application_should_terminate(
             WindowCloseConfirmation::AlwaysPrompt => {
                 let alert: id = msg_send![class!(NSAlert), alloc];
                 let alert: id = msg_send![alert, init];
-                let message_text = nsstring("Terminate Kaku?");
-                let info_text = nsstring("Detach and close all panes and terminate Kaku?");
+                let message_text = nsstring("Terminate Tanku?");
+                let info_text = nsstring("Detach and close all panes and terminate Tanku?");
                 let cancel = nsstring("Cancel");
                 let ok = nsstring("Ok");
 
@@ -719,7 +719,7 @@ extern "C" fn application_should_terminate_after_last_window_closed(
     NO
 }
 
-/// Find the frontmost Kaku window and dispatch QuitApplication to it so the
+/// Find the frontmost Tanku window and dispatch QuitApplication to it so the
 /// GUI layer can run its mux-aware SmartPrompt logic (and show the confirm
 /// overlay if a stateful pane is still running). Returns `true` when a
 /// window accepted the dispatch; `false` when there is no window to route
@@ -763,7 +763,7 @@ fn terminate_now(origin: QuitOrigin, detail: Option<&str>) -> u64 {
     // stops. This is the reliable save path for Cmd+Q; window_will_close
     // may not fire for every window before the process exits.
     super::window::on_app_terminating();
-    reap_kaku_autofill_helpers();
+    reap_tanku_autofill_helpers();
     uninstall_registered_hotkey(&mut GLOBAL_HOTKEY_STATE.lock().unwrap());
     request_app_termination(origin, detail);
     NSApplicationTerminateReply::NSTerminateNow as u64
@@ -775,7 +775,7 @@ extern "C" fn application_will_finish_launching(
     _notif: *mut Object,
 ) {
     log::debug!("application_will_finish_launching");
-    std::thread::spawn(reap_kaku_autofill_helpers);
+    std::thread::spawn(reap_tanku_autofill_helpers);
 }
 
 extern "C" fn application_did_finish_launching(this: &mut Object, _sel: Sel, _notif: *mut Object) {
@@ -1156,7 +1156,7 @@ mod tests {
             .split("extern \"C\" fn application_open_untitled_file(")
             .nth(1)
             .unwrap()
-            .split("extern \"C\" fn kaku_perform_key_assignment")
+            .split("extern \"C\" fn tanku_perform_key_assignment")
             .next()
             .unwrap();
         assert!(reopen.contains("!window.borrow().is_dedicated_hotkey()"));
@@ -1184,7 +1184,7 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .expect("system time before unix epoch")
             .as_nanos();
-        std::env::temp_dir().join(format!("kaku-app-tests-{}-{nanos}", name))
+        std::env::temp_dir().join(format!("tanku-app-tests-{}-{nanos}", name))
     }
 
     #[test]
@@ -1248,7 +1248,7 @@ mod tests {
 
     #[test]
     fn parse_url_action_supports_open_tab_by_tty() {
-        let url = Url::parse("kaku://open-tab?tty=/dev/ttys012").expect("valid url");
+        let url = Url::parse("tanku://open-tab?tty=/dev/ttys012").expect("valid url");
         assert_eq!(
             parse_url_action(&url),
             Some(UrlAction::OpenTabByTty("/dev/ttys012".to_string()))
@@ -1257,7 +1257,7 @@ mod tests {
 
     #[test]
     fn parse_url_action_supports_activate_pane_path_form() {
-        let url = Url::parse("kaku://activate-pane/42").expect("valid url");
+        let url = Url::parse("tanku://activate-pane/42").expect("valid url");
         assert_eq!(
             parse_url_action(&url),
             Some(UrlAction::ActivatePaneById(42))
@@ -1266,14 +1266,14 @@ mod tests {
 
     #[test]
     fn parse_url_action_supports_activate_tab_query_form() {
-        let url = Url::parse("kaku://activate-tab?tab_id=7").expect("valid url");
+        let url = Url::parse("tanku://activate-tab?tab_id=7").expect("valid url");
         assert_eq!(parse_url_action(&url), Some(UrlAction::ActivateTabById(7)));
     }
 
     #[test]
     fn parse_url_action_rejects_missing_or_invalid_ids() {
-        let missing = Url::parse("kaku://activate-pane").expect("valid url");
-        let invalid = Url::parse("kaku://activate-tab/not-a-number").expect("valid url");
+        let missing = Url::parse("tanku://activate-pane").expect("valid url");
+        let invalid = Url::parse("tanku://activate-tab/not-a-number").expect("valid url");
         assert_eq!(parse_url_action(&missing), None);
         assert_eq!(parse_url_action(&invalid), None);
     }
@@ -1349,11 +1349,11 @@ extern "C" fn application_open_untitled_file(
     NO
 }
 
-extern "C" fn kaku_perform_key_assignment(_self: &mut Object, _sel: Sel, menu_item: *mut Object) {
+extern "C" fn tanku_perform_key_assignment(_self: &mut Object, _sel: Sel, menu_item: *mut Object) {
     let menu_item = crate::os::macos::menu::MenuItem::with_menu_item(menu_item);
-    // Safe because kakuPerformKeyAssignment: is only used with KeyAssignment
+    // Safe because tankuPerformKeyAssignment: is only used with KeyAssignment
     let action = menu_item.get_represented_item();
-    log::debug!("kaku_perform_key_assignment {action:?}",);
+    log::debug!("tanku_perform_key_assignment {action:?}",);
     match action {
         Some(RepresentedItem::KeyAssignment(action)) => {
             if let Some(conn) = Connection::get() {
@@ -1367,7 +1367,7 @@ extern "C" fn kaku_perform_key_assignment(_self: &mut Object, _sel: Sel, menu_it
 extern "C" fn show_settings_window(_self: &mut Object, _sel: Sel, _sender: *mut Object) {
     if let Some(conn) = Connection::get() {
         conn.dispatch_app_event(ApplicationEvent::PerformKeyAssignment(
-            KeyAssignment::EmitEvent("open-kaku-config".to_string()),
+            KeyAssignment::EmitEvent("open-tanku-config".to_string()),
         ));
     }
 }
@@ -1627,7 +1627,7 @@ fn parse_id_from_url(url: &Url, path_segment: Option<&str>, query_key: &str) -> 
 }
 
 fn parse_url_action(url: &Url) -> Option<UrlAction> {
-    if url.scheme() != "kaku" {
+    if url.scheme() != "tanku" {
         return None;
     }
 
@@ -1718,7 +1718,7 @@ extern "C" fn application_open_urls(
     }
 }
 
-extern "C" fn open_in_kaku_service(
+extern "C" fn open_in_tanku_service(
     _self: &mut Object,
     _sel: Sel,
     pasteboard: *mut Object,
@@ -1726,16 +1726,16 @@ extern "C" fn open_in_kaku_service(
     _error: *mut Object,
 ) {
     let Some(path) = first_service_path(pasteboard) else {
-        log::warn!("openInKakuService: Finder provided no usable paths");
+        log::warn!("openInTankuService: Finder provided no usable paths");
         return;
     };
     let path = normalize_finder_service_path(path);
 
-    log::debug!("openInKakuService {path}");
+    log::debug!("openInTankuService {path}");
     dispatch_or_queue_service_open(path, true);
 }
 
-extern "C" fn open_in_kaku_window_service(
+extern "C" fn open_in_tanku_window_service(
     _self: &mut Object,
     _sel: Sel,
     pasteboard: *mut Object,
@@ -1743,12 +1743,12 @@ extern "C" fn open_in_kaku_window_service(
     _error: *mut Object,
 ) {
     let Some(path) = first_service_path(pasteboard) else {
-        log::warn!("openInKakuWindowService: Finder provided no usable paths");
+        log::warn!("openInTankuWindowService: Finder provided no usable paths");
         return;
     };
     let path = normalize_finder_service_path(path);
 
-    log::debug!("openInKakuWindowService {path}");
+    log::debug!("openInTankuWindowService {path}");
     dispatch_or_queue_service_open(path, false);
 }
 
@@ -1759,7 +1759,7 @@ extern "C" fn application_dock_menu(
 ) -> *mut Object {
     let dock_menu = Menu::new_with_title("");
     let new_window_item =
-        MenuItem::new_with("New Window", Some(sel!(kakuPerformKeyAssignment:)), "");
+        MenuItem::new_with("New Window", Some(sel!(tankuPerformKeyAssignment:)), "");
     new_window_item
         .set_represented_item(RepresentedItem::KeyAssignment(KeyAssignment::SpawnWindow));
     dock_menu.add_item(&new_window_item);
@@ -1810,8 +1810,8 @@ fn get_class() -> &'static Class {
                     as extern "C" fn(&mut Object, Sel, *mut Object) -> *mut Object,
             );
             cls.add_method(
-                sel!(kakuPerformKeyAssignment:),
-                kaku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
+                sel!(tankuPerformKeyAssignment:),
+                tanku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
             );
             // macOS may route "Settings..." through one of these standard selectors
             // instead of our custom menu-item selector.
@@ -1829,13 +1829,13 @@ fn get_class() -> &'static Class {
                     as extern "C" fn(&mut Object, Sel, *mut Object) -> BOOL,
             );
             cls.add_method(
-                sel!(openInKakuService:userData:error:),
-                open_in_kaku_service
+                sel!(openInTankuService:userData:error:),
+                open_in_tanku_service
                     as extern "C" fn(&mut Object, Sel, *mut Object, *mut Object, *mut Object),
             );
             cls.add_method(
-                sel!(openInKakuWindowService:userData:error:),
-                open_in_kaku_window_service
+                sel!(openInTankuWindowService:userData:error:),
+                open_in_tanku_window_service
                     as extern "C" fn(&mut Object, Sel, *mut Object, *mut Object, *mut Object),
             );
             cls.add_method(

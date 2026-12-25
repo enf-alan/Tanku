@@ -10,16 +10,16 @@
 # points but measures at most once a day.
 #
 # Usage: scripts/prune_target.sh [target-dir]
-#   KAKU_TARGET_CAP_GB  size that triggers a clean (default 40)
+#   TANKU_TARGET_CAP_GB  size that triggers a clean (default 40)
 
 set -euo pipefail
 
 dir="${1:-${CARGO_TARGET_DIR:-target}}"
-cap_gb="${KAKU_TARGET_CAP_GB:-40}"
+cap_gb="${TANKU_TARGET_CAP_GB:-40}"
 
 [[ -d "$dir" ]] || exit 0
 
-stamp="$dir/.kaku-size-checked"
+stamp="$dir/.tanku-size-checked"
 if [[ -f "$stamp" ]] && [[ -z "$(find "$stamp" -mmin +1440 2>/dev/null)" ]]; then
 	exit 0
 fi

@@ -109,7 +109,7 @@ fn has_format_tab_title_callback(lua: &mlua::Lua) -> mlua::Result<bool> {
 /// The title a fresh terminal reports before any program sets one through
 /// OSC 0/2 (`term/src/terminalstate/mod.rs`). It is a placeholder, not a title
 /// an application chose, so `tab_title_use_pane_title` must fall through it.
-pub(crate) const DEFAULT_PANE_TITLE: &str = "kaku";
+pub(crate) const DEFAULT_PANE_TITLE: &str = "tanku";
 
 /// The pane title an application set through OSC 0/2, when the user opted into
 /// showing it with `tab_title_use_pane_title`.
@@ -870,7 +870,7 @@ const CLOSE_BUTTON_CELLS: usize = 2;
 /// Cells a top bar leaves free at its start for the native traffic lights.
 const NATIVE_TITLE_BUTTONS_CELLS: usize = 10;
 
-/// Cells the hide, maximize and close buttons that Kaku draws in the tab
+/// Cells the hide, maximize and close buttons that Tanku draws in the tab
 /// bar take, at their wider hover form.
 fn drawn_title_buttons_cells(config: &ConfigHandle) -> usize {
     let len = |plain: &str, hover: &str| {
@@ -1118,7 +1118,7 @@ impl TabBarState {
         } else {
             0
         };
-        // Title buttons Kaku draws itself sit on the same row at either end.
+        // Title buttons Tanku draws itself sit on the same row at either end.
         let drawn_buttons_cells = if use_integrated_title_buttons
             && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative
         {
@@ -1909,12 +1909,12 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
     #[test]
     fn context_process_title_keeps_cwd_primary_without_spaces() {
         assert_eq!(
-            context_process_title(Some("kaku"), Some("codex")).as_deref(),
-            Some("kaku\u{00b7}codex")
+            context_process_title(Some("tanku"), Some("codex")).as_deref(),
+            Some("tanku\u{00b7}codex")
         );
         assert_eq!(
-            context_process_title(Some("kaku"), None).as_deref(),
-            Some("kaku")
+            context_process_title(Some("tanku"), None).as_deref(),
+            Some("tanku")
         );
         assert_eq!(
             context_process_title(None, Some("codex")).as_deref(),
@@ -1929,8 +1929,8 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
     #[test]
     fn multi_pane_separator_is_distinct_from_context_process_separator() {
         assert_eq!(
-            ["www/kaku\u{00b7}codex", "www/kaku"].join(MULTI_PANE_TITLE_SEPARATOR),
-            "www/kaku\u{00b7}codex\u{2219}www/kaku"
+            ["www/tanku\u{00b7}codex", "www/tanku"].join(MULTI_PANE_TITLE_SEPARATOR),
+            "www/tanku\u{00b7}codex\u{2219}www/tanku"
         );
         assert_ne!(CONTEXT_PROCESS_SEPARATOR, MULTI_PANE_TITLE_SEPARATOR.trim());
     }

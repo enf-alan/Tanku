@@ -131,7 +131,7 @@ fn compact_response_values(
 pub(crate) fn micro_compact(messages: &mut [ApiMessage], round: usize, outputs_dir: Option<&Path>) {
     let mut response_item_indexes = Vec::new();
     for (idx, msg) in messages.iter_mut().enumerate() {
-        if msg.0.get("kaku_responses_output_item").is_some() {
+        if msg.0.get("tanku_responses_output_item").is_some() {
             response_item_indexes.push(idx);
             continue;
         }
@@ -158,11 +158,11 @@ pub(crate) fn micro_compact(messages: &mut [ApiMessage], round: usize, outputs_d
     if !response_item_indexes.is_empty() {
         let mut values = response_item_indexes
             .iter()
-            .filter_map(|idx| messages[*idx].0.get("kaku_responses_output_item").cloned())
+            .filter_map(|idx| messages[*idx].0.get("tanku_responses_output_item").cloned())
             .collect::<Vec<_>>();
         compact_response_values(&mut values, round, outputs_dir);
         for (idx, value) in response_item_indexes.into_iter().zip(values) {
-            messages[idx].0["kaku_responses_output_item"] = value;
+            messages[idx].0["tanku_responses_output_item"] = value;
         }
     }
 }
@@ -218,7 +218,7 @@ mod tests {
 
         micro_compact(&mut messages, 0, None);
 
-        let compacted = messages[1].0["kaku_responses_output_item"]["output"]
+        let compacted = messages[1].0["tanku_responses_output_item"]["output"]
             .as_str()
             .unwrap();
         assert!(compacted.len() <= TOOL_CONTENT_BYTE_CAP);

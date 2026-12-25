@@ -28,7 +28,7 @@ LAYERS = ("write-time", "unit", "guard", "ci", "review", "build-validation",
           "release-preflight", "hand-test", "field")
 COLUMNS = ["ID", "Reported", "Symptom", "Introduced", "Fixed", "Layer", "Caught by"]
 SHA = re.compile(r"^[0-9a-f]{7,40}$")
-# Vendored upstream crates are not Kaku's catchers.
+# Vendored upstream crates are not Tanku's catchers.
 SKIP_PREFIXES = ("deps/",)
 RUST_TEST_ATTR = re.compile(r"^\s*#\[(?:[A-Za-z_][A-Za-z0-9_]*::)*test\b")
 RUST_ATTR = re.compile(r"^\s*#\[")

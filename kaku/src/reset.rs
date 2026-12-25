@@ -29,25 +29,25 @@ mod imp {
         detect_shell_kind, find_shell_executable, persisted_managed_shell, ManagedShell,
     };
 
-    const KAKU_SOURCE_PATTERN: &str = "kaku/zsh/kaku.zsh";
-    const KAKU_PATH_MARKER: &str = "# Kaku PATH Integration";
-    const KAKU_TMUX_SOURCE_PATTERN: &str = "kaku/tmux/kaku.tmux.conf";
-    const KAKU_LEGACY_INLINE_MARKER: &str = "# Kaku Shell Integration";
-    const KAKU_LEGACY_INLINE_VAR: &str = "KAKU_ZSH_DIR";
-    const KAKU_LEGACY_SYNTAX_HINT: &str = "zsh-syntax-highlighting/zsh-syntax-highlighting.zsh";
+    const TANKU_SOURCE_PATTERN: &str = "tanku/zsh/tanku.zsh";
+    const TANKU_PATH_MARKER: &str = "# Tanku PATH Integration";
+    const TANKU_TMUX_SOURCE_PATTERN: &str = "tanku/tmux/tanku.tmux.conf";
+    const TANKU_LEGACY_INLINE_MARKER: &str = "# Tanku Shell Integration";
+    const TANKU_LEGACY_INLINE_VAR: &str = "TANKU_ZSH_DIR";
+    const TANKU_LEGACY_SYNTAX_HINT: &str = "zsh-syntax-highlighting/zsh-syntax-highlighting.zsh";
     // SYNC: this list must stay in sync with the heredoc in
-    // assets/shell-integration/setup_zsh.sh legacy_inline_block_has_only_kaku_managed_lines().
+    // assets/shell-integration/setup_zsh.sh legacy_inline_block_has_only_tanku_managed_lines().
     // When adding or removing lines, update both places.
-    const KAKU_LEGACY_INLINE_KNOWN_LINES: &[&str] = &[
-        "# Kaku Zsh Integration - DO NOT EDIT MANUALLY",
-        "# This file is managed by Kaku.app. Any changes may be overwritten.",
-        r#"export KAKU_ZSH_DIR="$HOME/.config/kaku/zsh""#,
+    const TANKU_LEGACY_INLINE_KNOWN_LINES: &[&str] = &[
+        "# Tanku Zsh Integration - DO NOT EDIT MANUALLY",
+        "# This file is managed by Tanku.app. Any changes may be overwritten.",
+        r#"export TANKU_ZSH_DIR="$HOME/.config/tanku/zsh""#,
         "# Add bundled binaries to PATH",
-        r#"export PATH="$KAKU_ZSH_DIR/bin:$PATH""#,
+        r#"export PATH="$TANKU_ZSH_DIR/bin:$PATH""#,
         "# Initialize Starship (Cross-shell prompt)",
         "# Check file existence to avoid \"no such file\" errors in some zsh configurations",
-        r#"if [[ -x "$KAKU_ZSH_DIR/bin/starship" ]]; then"#,
-        r#"    eval "$("$KAKU_ZSH_DIR/bin/starship" init zsh)""#,
+        r#"if [[ -x "$TANKU_ZSH_DIR/bin/starship" ]]; then"#,
+        r#"    eval "$("$TANKU_ZSH_DIR/bin/starship" init zsh)""#,
         "elif command -v starship &> /dev/null; then",
         "    # Fallback to system starship if available",
         r#"    eval "$(starship init zsh)""#,
@@ -109,8 +109,8 @@ mod imp {
         "alias glgp='git log --stat -p'",
         "# Load Plugins (Performance Optimized)",
         "# Load zsh-completions into fpath before compinit",
-        r#"if [[ -d "$KAKU_ZSH_DIR/plugins/zsh-completions/src" ]]; then"#,
-        r#"    fpath=("$KAKU_ZSH_DIR/plugins/zsh-completions/src" $fpath)"#,
+        r#"if [[ -d "$TANKU_ZSH_DIR/plugins/zsh-completions/src" ]]; then"#,
+        r#"    fpath=("$TANKU_ZSH_DIR/plugins/zsh-completions/src" $fpath)"#,
         "# Optimized compinit: Use cache and only rebuild when needed (~30ms saved)",
         "autoload -Uz compinit",
         r#"if [[ -n "${ZDOTDIR:-$HOME}/.zcompdump"(#qN.mh+24) ]]; then"#,
@@ -120,58 +120,58 @@ mod imp {
         "    # Load from cache (much faster)",
         "    compinit -C",
         "# Load zsh-z (smart directory jumping) - Fast, no delay needed",
-        r#"if [[ -f "$KAKU_ZSH_DIR/plugins/zsh-z/zsh-z.plugin.zsh" ]]; then"#,
-        "    # Default to smart case matching so `z kaku` prefers `Kaku` over lowercase",
+        r#"if [[ -f "$TANKU_ZSH_DIR/plugins/zsh-z/zsh-z.plugin.zsh" ]]; then"#,
+        "    # Default to smart case matching so `z tanku` prefers `Tanku` over lowercase",
         "    # path entries. Users can still override this in their own shell config.",
         r#"    : "${ZSHZ_CASE:=smart}""#,
         "    export ZSHZ_CASE",
-        r#"    source "$KAKU_ZSH_DIR/plugins/zsh-z/zsh-z.plugin.zsh""#,
-        "# Kaku defers autosuggestions to the external provider detected during kaku init.",
-        r#"typeset -g _kaku_autosuggest_cli_provider="""#,
-        r#"typeset -g _kaku_autosuggest_cli_provider="kiro-cli""#,
-        r#"typeset -g _kaku_autosuggest_cli_provider="q""#,
-        "typeset -g _kaku_external_autosuggest_provider=0",
-        "if _kaku_has_autosuggest_system; then",
-        "    _kaku_external_autosuggest_provider=1",
-        r#"if [[ -n "${_kaku_autosuggest_cli_provider:-}" ]]; then"#,
+        r#"    source "$TANKU_ZSH_DIR/plugins/zsh-z/zsh-z.plugin.zsh""#,
+        "# Tanku defers autosuggestions to the external provider detected during tanku init.",
+        r#"typeset -g _tanku_autosuggest_cli_provider="""#,
+        r#"typeset -g _tanku_autosuggest_cli_provider="kiro-cli""#,
+        r#"typeset -g _tanku_autosuggest_cli_provider="q""#,
+        "typeset -g _tanku_external_autosuggest_provider=0",
+        "if _tanku_has_autosuggest_system; then",
+        "    _tanku_external_autosuggest_provider=1",
+        r#"if [[ -n "${_tanku_autosuggest_cli_provider:-}" ]]; then"#,
         "# Load zsh-autosuggestions only if:",
         "# 1. User config has not loaded it yet (_zsh_autosuggest_start not defined)",
         "# 2. No other autosuggest system is active (to avoid widget wrapping conflicts)",
-        r#"if ! (( ${+functions[_zsh_autosuggest_start]} )) && [[ "${_kaku_external_autosuggest_provider:-0}" != "1" ]] && [[ -f "$KAKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then"#,
-        "# When Kaku defers autosuggestions to an external provider, keep Tab",
+        r#"if ! (( ${+functions[_zsh_autosuggest_start]} )) && [[ "${_tanku_external_autosuggest_provider:-0}" != "1" ]] && [[ -f "$TANKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then"#,
+        "# When Tanku defers autosuggestions to an external provider, keep Tab",
         "# as completion-only to avoid widget recursion.",
         "# Load zoxide (smart directory jumping) if not already provided by user config.",
         r#"if command -v zoxide &>/dev/null && ! (( ${+functions[__zoxide_z]} )); then"#,
         r#"    eval "$(zoxide init zsh)""#,
         "# Load zsh-autosuggestions - Async, minimal impact",
-        r#"if [[ -f "$KAKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then"#,
-        r#"    source "$KAKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh""#,
-        "    # Smart Tab: suggestion-first when KAKU_TAB_ACCEPT_SUGGEST_FIRST=1,",
+        r#"if [[ -f "$TANKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then"#,
+        r#"    source "$TANKU_ZSH_DIR/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh""#,
+        "    # Smart Tab: suggestion-first when TANKU_TAB_ACCEPT_SUGGEST_FIRST=1,",
         "    # otherwise completion-first.",
         "    # Keep this widget out of autosuggestions rebinding, otherwise POSTDISPLAY is",
         "    # cleared before our condition check and Tab always falls back to completion.",
         "    typeset -ga ZSH_AUTOSUGGEST_IGNORE_WIDGETS",
-        "    ZSH_AUTOSUGGEST_IGNORE_WIDGETS+=(kaku_tab_accept_or_complete)",
-        "    kaku_tab_accept_or_complete() {",
-        r#"        if [[ "${KAKU_TAB_ACCEPT_SUGGEST_FIRST:-0}" == "1" ]] && [[ -n "$POSTDISPLAY" ]]; then"#,
+        "    ZSH_AUTOSUGGEST_IGNORE_WIDGETS+=(tanku_tab_accept_or_complete)",
+        "    tanku_tab_accept_or_complete() {",
+        r#"        if [[ "${TANKU_TAB_ACCEPT_SUGGEST_FIRST:-0}" == "1" ]] && [[ -n "$POSTDISPLAY" ]]; then"#,
         "            zle autosuggest-accept",
         "        else",
         "            zle expand-or-complete",
         "        fi",
         "    }",
-        "    zle -N kaku_tab_accept_or_complete",
-        r#"    bindkey -M emacs '^I' kaku_tab_accept_or_complete"#,
-        r#"    bindkey -M main '^I' kaku_tab_accept_or_complete"#,
-        r#"    bindkey -M viins '^I' kaku_tab_accept_or_complete"#,
+        "    zle -N tanku_tab_accept_or_complete",
+        r#"    bindkey -M emacs '^I' tanku_tab_accept_or_complete"#,
+        r#"    bindkey -M main '^I' tanku_tab_accept_or_complete"#,
+        r#"    bindkey -M viins '^I' tanku_tab_accept_or_complete"#,
         "# Defer zsh-syntax-highlighting to first prompt (~40ms saved at startup)",
         "# This plugin must be loaded LAST, and we delay it for faster shell startup",
-        r#"source "$KAKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh""#,
-        r#"if [[ -f "$KAKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then"#,
+        r#"source "$TANKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh""#,
+        r#"if [[ -f "$TANKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then"#,
         "    # Simplified highlighters for better performance (removed brackets, pattern, cursor)",
         "    export ZSH_HIGHLIGHT_HIGHLIGHTERS=(main)",
         "    # Defer loading until first prompt display",
         "    zsh_syntax_highlighting_defer() {",
-        r#"        source "$KAKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh""#,
+        r#"        source "$TANKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh""#,
         "        # Remove this hook after first run",
         r#"        precmd_functions=("${precmd_functions[@]:#zsh_syntax_highlighting_defer}")"#,
         "    }",
@@ -179,15 +179,15 @@ mod imp {
         "    precmd_functions+=(zsh_syntax_highlighting_defer)",
         "# Defer fast-syntax-highlighting to first prompt (~40ms saved at startup)",
         "# This plugin must be loaded LAST, and we delay it for faster shell startup.",
-        r#"if ! (( ${+functions[_zsh_highlight]} )) && [[ -f "$KAKU_ZSH_DIR/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh" ]]; then"#,
+        r#"if ! (( ${+functions[_zsh_highlight]} )) && [[ -f "$TANKU_ZSH_DIR/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh" ]]; then"#,
         "    fast_syntax_highlighting_defer() {",
-        r#"        source "$KAKU_ZSH_DIR/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh""#,
+        r#"        source "$TANKU_ZSH_DIR/plugins/fast-syntax-highlighting/fast-syntax-highlighting.plugin.zsh""#,
         r#"        precmd_functions=("${precmd_functions[@]:#fast_syntax_highlighting_defer}")"#,
         "    }",
         "    precmd_functions+=(fast_syntax_highlighting_defer)",
     ];
 
-    const KAKU_GIT_DEFAULTS: &[(&str, &str)] = &[
+    const TANKU_GIT_DEFAULTS: &[(&str, &str)] = &[
         ("core.pager", "delta"),
         ("interactive.diffFilter", "delta --color-only"),
         ("delta.navigate", "true"),
@@ -231,7 +231,7 @@ mod imp {
                 }
             }
 
-            println!("\nKaku reset completed.");
+            println!("\nTanku reset completed.");
         }
     }
 
@@ -247,11 +247,11 @@ mod imp {
         let mut report = ResetReport::default();
 
         remove_zsh_integration(&mut report)?;
-        remove_kaku_shell_dir(&mut report)?;
+        remove_tanku_shell_dir(&mut report)?;
         remove_fish_integration(&mut report)?;
         remove_tmux_integration(&mut report)?;
         remove_file_if_exists(
-            home_kaku_dir().join("tmux").join("kaku.tmux.conf"),
+            home_tanku_dir().join("tmux").join("tanku.tmux.conf"),
             "removed managed tmux integration script",
             &mut report,
         )?;
@@ -259,52 +259,52 @@ mod imp {
         cleanup_theme_block(&mut report)?;
         remove_file_if_exists(
             config_home().join("state.json"),
-            "removed persisted Kaku state",
+            "removed persisted Tanku state",
             &mut report,
         )?;
         remove_file_if_exists(
-            config_home().join(".kaku_config_version"),
-            "removed legacy Kaku config version marker",
+            config_home().join(".tanku_config_version"),
+            "removed legacy Tanku config version marker",
             &mut report,
         )?;
         remove_file_if_exists(
-            config_home().join(".kaku_window_geometry"),
-            "removed legacy Kaku window geometry marker",
+            config_home().join(".tanku_window_geometry"),
+            "removed legacy Tanku window geometry marker",
             &mut report,
         )?;
         // With XDG_CONFIG_HOME set, GUI processes launched outside the shell
         // may have written state to the default location as well; clean both.
-        if home_kaku_dir() != config_home() {
+        if home_tanku_dir() != config_home() {
             for (name, label) in [
                 (
                     "state.json",
-                    "removed persisted Kaku state (default location)",
+                    "removed persisted Tanku state (default location)",
                 ),
                 (
-                    ".kaku_config_version",
-                    "removed legacy Kaku config version marker (default location)",
+                    ".tanku_config_version",
+                    "removed legacy Tanku config version marker (default location)",
                 ),
                 (
-                    ".kaku_window_geometry",
-                    "removed legacy Kaku window geometry marker (default location)",
+                    ".tanku_window_geometry",
+                    "removed legacy Tanku window geometry marker (default location)",
                 ),
             ] {
-                remove_file_if_exists(home_kaku_dir().join(name), label, &mut report)?;
+                remove_file_if_exists(home_tanku_dir().join(name), label, &mut report)?;
             }
         }
         remove_file_if_exists(
-            home_kaku_dir().join("lazygit_state.json"),
+            home_tanku_dir().join("lazygit_state.json"),
             "removed Lazygit hint state",
             &mut report,
         )?;
         remove_dir_if_exists(
             config_home().join("backups"),
-            "removed Kaku backup directory",
+            "removed Tanku backup directory",
             &mut report,
         )?;
         remove_dir_if_exists(
             config_home().join("soul"),
-            "removed Kaku soul directory",
+            "removed Tanku soul directory",
             &mut report,
         )?;
         remove_file_if_exists(
@@ -317,7 +317,7 @@ mod imp {
             "removed AI chat onboarding flag",
             &mut report,
         )?;
-        remove_empty_kaku_config_dir(&mut report)?;
+        remove_empty_tanku_config_dir(&mut report)?;
 
         report.print();
 
@@ -326,16 +326,16 @@ mod imp {
         let is_fish = selected_shell == ManagedShell::Fish;
 
         let tools_dir = if is_fish {
-            "~/.config/kaku/fish/"
+            "~/.config/tanku/fish/"
         } else {
-            "~/.config/kaku/zsh/"
+            "~/.config/tanku/zsh/"
         };
         let restart_cmd = if is_fish {
             "exec fish -l"
         } else {
             "exec zsh -l"
         };
-        let restore_cmd = format!("kaku init --shell {}", selected_shell.name());
+        let restore_cmd = format!("tanku init --shell {}", selected_shell.name());
 
         println!("\nShell restart required.");
         println!("Tools preserved in {}\n", tools_dir);
@@ -383,7 +383,7 @@ mod imp {
         }
 
         println!(
-            "This will remove Kaku shell and tmux integration and reset Kaku-managed git defaults."
+            "This will remove Tanku shell and tmux integration and reset Tanku-managed git defaults."
         );
         println!(
             "It also deletes AI memory and backups in {}:",
@@ -415,18 +415,18 @@ mod imp {
         config::CONFIG_DIRS
             .first()
             .cloned()
-            .unwrap_or_else(|| home_dir().join(".config").join("kaku"))
+            .unwrap_or_else(|| home_dir().join(".config").join("tanku"))
     }
 
     // Shell assets and the legacy Lazygit hint state are intentionally anchored
-    // at `$HOME/.config/kaku`. Keep this separate from `config_home()`, which
-    // follows XDG_CONFIG_HOME for application state and kaku.lua.
-    fn home_kaku_dir() -> PathBuf {
-        home_kaku_dir_for(&home_dir())
+    // at `$HOME/.config/tanku`. Keep this separate from `config_home()`, which
+    // follows XDG_CONFIG_HOME for application state and tanku.lua.
+    fn home_tanku_dir() -> PathBuf {
+        home_tanku_dir_for(&home_dir())
     }
 
-    fn home_kaku_dir_for(home: &Path) -> PathBuf {
-        home.join(".config").join("kaku")
+    fn home_tanku_dir_for(home: &Path) -> PathBuf {
+        home.join(".config").join("tanku")
     }
 
     fn zshrc_path() -> PathBuf {
@@ -446,8 +446,8 @@ mod imp {
             .any(|token| token == "source-file")
     }
 
-    fn is_active_kaku_tmux_source_line(trimmed_line: &str) -> bool {
-        if trimmed_line.starts_with('#') || !trimmed_line.contains(KAKU_TMUX_SOURCE_PATTERN) {
+    fn is_active_tanku_tmux_source_line(trimmed_line: &str) -> bool {
+        if trimmed_line.starts_with('#') || !trimmed_line.contains(TANKU_TMUX_SOURCE_PATTERN) {
             return false;
         }
         contains_tmux_source_command(trimmed_line)
@@ -464,7 +464,7 @@ mod imp {
             std::fs::read_to_string(&zshrc).with_context(|| format!("read {}", zshrc.display()))?;
         let filtered: Vec<&str> = original
             .lines()
-            .filter(|line| !line.contains(KAKU_SOURCE_PATTERN) && !line.contains(KAKU_PATH_MARKER))
+            .filter(|line| !line.contains(TANKU_SOURCE_PATTERN) && !line.contains(TANKU_PATH_MARKER))
             .collect();
         let removed_managed_lines = filtered.len() != original.lines().count();
 
@@ -476,7 +476,7 @@ mod imp {
         let (updated, removed_legacy_block) = strip_legacy_inline_block(&updated);
         if !removed_managed_lines && !removed_legacy_block {
             report.skipped(format!(
-                "no Kaku shell integration found in {}",
+                "no Tanku shell integration found in {}",
                 zshrc.display()
             ));
             return Ok(());
@@ -485,31 +485,31 @@ mod imp {
         std::fs::write(&zshrc, updated).with_context(|| format!("write {}", zshrc.display()))?;
         if removed_managed_lines && removed_legacy_block {
             report.changed(format!(
-                "removed Kaku-managed .zshrc lines and legacy inline block from {}",
+                "removed Tanku-managed .zshrc lines and legacy inline block from {}",
                 zshrc.display()
             ));
         } else if removed_managed_lines {
             report.changed(format!(
-                "removed Kaku-managed .zshrc lines from {}",
+                "removed Tanku-managed .zshrc lines from {}",
                 zshrc.display()
             ));
         } else {
             report.changed(format!(
-                "removed legacy inline Kaku block from {}",
+                "removed legacy inline Tanku block from {}",
                 zshrc.display()
             ));
         }
         Ok(())
     }
 
-    fn remove_kaku_shell_dir(report: &mut ResetReport) -> anyhow::Result<()> {
-        let kaku_init = home_kaku_dir().join("zsh").join("kaku.zsh");
-        if kaku_init.exists() {
-            std::fs::remove_file(&kaku_init)
-                .with_context(|| format!("remove {}", kaku_init.display()))?;
-            report.changed(format!("removed {}", kaku_init.display()));
+    fn remove_tanku_shell_dir(report: &mut ResetReport) -> anyhow::Result<()> {
+        let tanku_init = home_tanku_dir().join("zsh").join("tanku.zsh");
+        if tanku_init.exists() {
+            std::fs::remove_file(&tanku_init)
+                .with_context(|| format!("remove {}", tanku_init.display()))?;
+            report.changed(format!("removed {}", tanku_init.display()));
         } else {
-            report.skipped(format!("{} not found", kaku_init.display()));
+            report.skipped(format!("{} not found", tanku_init.display()));
         }
         Ok(())
     }
@@ -520,22 +520,22 @@ mod imp {
             .join(".config")
             .join("fish")
             .join("conf.d")
-            .join("kaku.fish");
+            .join("tanku.fish");
         remove_file_if_exists(
             conf_d_file,
-            "removed ~/.config/fish/conf.d/kaku.fish",
+            "removed ~/.config/fish/conf.d/tanku.fish",
             report,
         )?;
 
         // Remove managed fish init file
-        let fish_init = home_kaku_dir().join("fish").join("kaku.fish");
-        remove_file_if_exists(fish_init, "removed ~/.config/kaku/fish/kaku.fish", report)?;
+        let fish_init = home_tanku_dir().join("fish").join("tanku.fish");
+        remove_file_if_exists(fish_init, "removed ~/.config/tanku/fish/tanku.fish", report)?;
 
         // Remove fish wrapper bin
-        let fish_wrapper = home_kaku_dir().join("fish").join("bin").join("kaku");
+        let fish_wrapper = home_tanku_dir().join("fish").join("bin").join("tanku");
         remove_file_if_exists(
             fish_wrapper,
-            "removed ~/.config/kaku/fish/bin/kaku wrapper",
+            "removed ~/.config/tanku/fish/bin/tanku wrapper",
             report,
         )?;
 
@@ -553,12 +553,12 @@ mod imp {
             .with_context(|| format!("read {}", tmuxrc.display()))?;
         let filtered: Vec<&str> = original
             .lines()
-            .filter(|line| !is_active_kaku_tmux_source_line(line.trim_start()))
+            .filter(|line| !is_active_tanku_tmux_source_line(line.trim_start()))
             .collect();
 
         if filtered.len() == original.lines().count() {
             report.skipped(format!(
-                "no Kaku tmux integration found in {}",
+                "no Tanku tmux integration found in {}",
                 tmuxrc.display()
             ));
             return Ok(());
@@ -570,7 +570,7 @@ mod imp {
         }
         std::fs::write(&tmuxrc, updated).with_context(|| format!("write {}", tmuxrc.display()))?;
         report.changed(format!(
-            "removed Kaku-managed tmux source line from {}",
+            "removed Tanku-managed tmux source line from {}",
             tmuxrc.display()
         ));
         Ok(())
@@ -583,14 +583,14 @@ mod imp {
         }
 
         let mut removed = Vec::new();
-        for (key, expected) in KAKU_GIT_DEFAULTS {
+        for (key, expected) in TANKU_GIT_DEFAULTS {
             if unset_git_key_if_matches(key, expected)? {
                 removed.push(*key);
             }
         }
 
         if removed.is_empty() {
-            report.skipped("no Kaku-managed git defaults to remove");
+            report.skipped("no Tanku-managed git defaults to remove");
         } else {
             report.changed(format!("removed git defaults: {}", removed.join(", ")));
         }
@@ -645,7 +645,7 @@ mod imp {
     }
 
     fn cleanup_theme_block(report: &mut ResetReport) -> anyhow::Result<()> {
-        let config_path = config_home().join("kaku.lua");
+        let config_path = config_home().join("tanku.lua");
         if !config_path.exists() {
             report.skipped(format!("{} not found", config_path.display()));
             return Ok(());
@@ -655,18 +655,18 @@ mod imp {
             .with_context(|| format!("read {}", config_path.display()))?;
 
         let (after_managed, changed_managed) =
-            strip_theme_block(&original, "-- ===== Kaku Theme Defaults (managed) =====");
+            strip_theme_block(&original, "-- ===== Tanku Theme Defaults (managed) =====");
         let (after_legacy, changed_legacy) =
-            strip_theme_block(&after_managed, "-- ===== Kaku Theme =====");
+            strip_theme_block(&after_managed, "-- ===== Tanku Theme =====");
 
         if !changed_managed && !changed_legacy {
-            report.skipped("no managed Kaku theme block found in ~/.config/kaku/kaku.lua");
+            report.skipped("no managed Tanku theme block found in ~/.config/tanku/tanku.lua");
             return Ok(());
         }
 
         std::fs::write(&config_path, after_legacy)
             .with_context(|| format!("write {}", config_path.display()))?;
-        report.changed("removed managed Kaku theme block from ~/.config/kaku/kaku.lua");
+        report.changed("removed managed Tanku theme block from ~/.config/tanku/tanku.lua");
         Ok(())
     }
 
@@ -705,9 +705,9 @@ mod imp {
         (merged, true)
     }
 
-    /// Strips the old inline Kaku shell integration block that was written directly
-    /// into .zshrc in early Kaku versions (before the source-based kaku.zsh approach).
-    /// The block starts with `# Kaku Shell Integration`, contains `KAKU_ZSH_DIR`, and
+    /// Strips the old inline Tanku shell integration block that was written directly
+    /// into .zshrc in early Tanku versions (before the source-based tanku.zsh approach).
+    /// The block starts with `# Tanku Shell Integration`, contains `TANKU_ZSH_DIR`, and
     /// ends with a `fi` that follows the zsh-syntax-highlighting line.
     fn strip_legacy_inline_block(content: &str) -> (String, bool) {
         let lines: Vec<&str> = content.lines().collect();
@@ -721,18 +721,18 @@ mod imp {
 
         while i < lines.len() {
             let current = lines[i].trim();
-            if current == KAKU_LEGACY_INLINE_MARKER {
+            if current == TANKU_LEGACY_INLINE_MARKER {
                 let mut j = i + 1;
-                let mut saw_kaku_var = false;
+                let mut saw_tanku_var = false;
                 let mut saw_syntax_line = false;
                 let mut end = None;
 
                 while j < lines.len() {
                     let line = lines[j];
-                    if line.contains(KAKU_LEGACY_INLINE_VAR) {
-                        saw_kaku_var = true;
+                    if line.contains(TANKU_LEGACY_INLINE_VAR) {
+                        saw_tanku_var = true;
                     }
-                    if line.contains(KAKU_LEGACY_SYNTAX_HINT) {
+                    if line.contains(TANKU_LEGACY_SYNTAX_HINT) {
                         saw_syntax_line = true;
                     }
                     if saw_syntax_line && line.trim() == "fi" {
@@ -745,7 +745,7 @@ mod imp {
                     j += 1;
                 }
 
-                if saw_kaku_var {
+                if saw_tanku_var {
                     if let Some(end_idx) = end {
                         let block_lines = &lines[i + 1..=end_idx];
                         if block_lines
@@ -782,7 +782,7 @@ mod imp {
 
     fn is_known_legacy_inline_line(line: &str) -> bool {
         let trimmed = line.trim();
-        trimmed.is_empty() || KAKU_LEGACY_INLINE_KNOWN_LINES.contains(&trimmed)
+        trimmed.is_empty() || TANKU_LEGACY_INLINE_KNOWN_LINES.contains(&trimmed)
     }
 
     fn remove_file_if_exists(
@@ -815,7 +815,7 @@ mod imp {
         Ok(())
     }
 
-    fn remove_empty_kaku_config_dir(report: &mut ResetReport) -> anyhow::Result<()> {
+    fn remove_empty_tanku_config_dir(report: &mut ResetReport) -> anyhow::Result<()> {
         let dir = config_home();
         if !dir.exists() {
             return Ok(());
@@ -838,44 +838,44 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use super::{
-            home_kaku_dir_for, is_active_kaku_tmux_source_line, strip_legacy_inline_block,
-            KAKU_TMUX_SOURCE_PATTERN,
+            home_tanku_dir_for, is_active_tanku_tmux_source_line, strip_legacy_inline_block,
+            TANKU_TMUX_SOURCE_PATTERN,
         };
         use std::path::Path;
 
         #[test]
-        fn home_anchored_kaku_files_stay_under_home_dot_config() {
+        fn home_anchored_tanku_files_stay_under_home_dot_config() {
             assert_eq!(
-                home_kaku_dir_for(Path::new("/Users/tester")),
-                Path::new("/Users/tester/.config/kaku")
+                home_tanku_dir_for(Path::new("/Users/tester")),
+                Path::new("/Users/tester/.config/tanku")
             );
         }
 
         #[test]
         fn active_tmux_source_line_is_detected() {
             let line =
-                r#"source-file "$HOME/.config/kaku/tmux/kaku.tmux.conf" # Kaku tmux Integration"#;
-            assert!(is_active_kaku_tmux_source_line(line));
+                r#"source-file "$HOME/.config/tanku/tmux/tanku.tmux.conf" # Tanku tmux Integration"#;
+            assert!(is_active_tanku_tmux_source_line(line));
         }
 
         #[test]
         fn commented_tmux_source_line_is_ignored() {
-            let line = r#"# source-file "$HOME/.config/kaku/tmux/kaku.tmux.conf""#;
-            assert!(!is_active_kaku_tmux_source_line(line));
+            let line = r#"# source-file "$HOME/.config/tanku/tmux/tanku.tmux.conf""#;
+            assert!(!is_active_tanku_tmux_source_line(line));
         }
 
         #[test]
         fn plain_text_reference_is_ignored() {
-            let line = format!("note: {}", KAKU_TMUX_SOURCE_PATTERN);
-            assert!(!is_active_kaku_tmux_source_line(&line));
+            let line = format!("note: {}", TANKU_TMUX_SOURCE_PATTERN);
+            assert!(!is_active_tanku_tmux_source_line(&line));
         }
 
         #[test]
         fn strip_legacy_inline_block_removes_known_minimal_block() {
             let input = r#"export PATH="$HOME/bin:$PATH"
-# Kaku Shell Integration
-export KAKU_ZSH_DIR="$HOME/.config/kaku/zsh"
-source "$KAKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+# Tanku Shell Integration
+export TANKU_ZSH_DIR="$HOME/.config/tanku/zsh"
+source "$TANKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
 export FOO=bar
 "#;
@@ -893,11 +893,11 @@ export FOO=bar
         #[test]
         fn strip_legacy_inline_block_preserves_unknown_user_lines() {
             let input = r#"export PATH="$HOME/bin:$PATH"
-# Kaku Shell Integration
-export KAKU_ZSH_DIR="$HOME/.config/kaku/zsh"
+# Tanku Shell Integration
+export TANKU_ZSH_DIR="$HOME/.config/tanku/zsh"
 export PATH="$HOME/.claude/bin:$PATH"
 source "$HOME/.claude/shell/zshrc"
-source "$KAKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+source "$TANKU_ZSH_DIR/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
 export FOO=bar
 "#;

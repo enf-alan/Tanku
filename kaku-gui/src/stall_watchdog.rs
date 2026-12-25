@@ -1,4 +1,4 @@
-//! Records GUI thread stalls so `kaku doctor` can bundle the evidence.
+//! Records GUI thread stalls so `tanku doctor` can bundle the evidence.
 //!
 //! A background thread posts a no-op onto the GUI thread every tick. When it
 //! stays unanswered past `STALL_THRESHOLD` the GUI thread is blocked, so the
@@ -21,7 +21,7 @@ const THROTTLE_SLACK: Duration = Duration::from_millis(750);
 const SAMPLE_SECONDS: &str = "2";
 const MIN_CAPTURE_INTERVAL: Duration = Duration::from_secs(10 * 60);
 const MAX_CAPTURES: usize = 3;
-pub const CAPTURE_PREFIX: &str = "kaku-hang-";
+pub const CAPTURE_PREFIX: &str = "tanku-hang-";
 
 pub fn start() {
     let spawned = std::thread::Builder::new()

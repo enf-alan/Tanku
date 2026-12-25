@@ -521,18 +521,18 @@ mod markdown_tests {
             "gh pr view 456",
             "gh pr diff 456",
             "gh pr checks 456",
-            "gh repo view tw93/Kaku",
+            "gh repo view enf-alan/Tanku",
             "gh release list",
             "gh release view v0.10.0",
             "gh workflow list",
             "gh run list",
-            "gh search issues kaku",
-            "gh search prs --repo tw93/Kaku",
+            "gh search issues tanku",
+            "gh search prs --repo enf-alan/Tanku",
             "gh auth status",
             "gh status",
-            "gh api repos/tw93/Kaku",
-            "gh api -X GET repos/tw93/Kaku",
-            "gh api --method=GET repos/tw93/Kaku",
+            "gh api repos/enf-alan/Tanku",
+            "gh api -X GET repos/enf-alan/Tanku",
+            "gh api --method=GET repos/enf-alan/Tanku",
             // other common dev commands (read-only)
             "cargo build",
             "cargo test",
@@ -574,11 +574,11 @@ mod markdown_tests {
             "host example.com",
             "ping -c 1 example.com",
             // curl: GET is default; no write flags
-            "curl https://api.github.com/repos/tw93/Kaku",
-            "curl -s https://api.github.com/repos/tw93/Kaku",
+            "curl https://api.github.com/repos/enf-alan/Tanku",
+            "curl -s https://api.github.com/repos/enf-alan/Tanku",
             "curl -sL https://api.github.com/repos/tw93/Kaku/issues",
-            "curl -X GET https://api.github.com/repos/tw93/Kaku",
-            "curl --request=GET https://api.github.com/repos/tw93/Kaku",
+            "curl -X GET https://api.github.com/repos/enf-alan/Tanku",
+            "curl --request=GET https://api.github.com/repos/enf-alan/Tanku",
             "curl -I https://example.com",
             "curl -X HEAD https://example.com",
             // git extended read-only subcommands
@@ -642,10 +642,10 @@ mod markdown_tests {
             // `cd` is a harmless no-op in a one-shot shell_exec, but the common
             // `cd dir && <read-only cmd>` pattern must pass without prompting.
             "cd /tmp",
-            "cd ~/www/Kaku",
-            "cd ~/www/Kaku && grep -irA 5 -B 5 correction kaku-gui/src",
+            "cd ~/www/Tanku",
+            "cd ~/www/Tanku && grep -irA 5 -B 5 correction kaku-gui/src",
             "cd /tmp && ls -la",
-            "cd ~/www/Kaku && pwd && ls",
+            "cd ~/www/Tanku && pwd && ls",
             // `&&`, `||`, `;` chaining of read-only segments is safe
             "pwd && ls",
             "ls || echo nope",
@@ -653,10 +653,10 @@ mod markdown_tests {
             "pwd && ls && whoami",
             "cat Cargo.toml | grep name && pwd",
             // Safe redirections: stderr silenced and fd duplication.
-            "ls -la ~/www/kaku 2>/dev/null",
+            "ls -la ~/www/tanku 2>/dev/null",
             "ls 2> /dev/null",
             "cat foo 2>&1 | grep bar",
-            "ls -la ~/www/kaku 2>/dev/null || echo \"Not found\"",
+            "ls -la ~/www/tanku 2>/dev/null || echo \"Not found\"",
         ] {
             assert!(
                 approval_summary("shell_exec", &serde_json::json!({ "command": command }))

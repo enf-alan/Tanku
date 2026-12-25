@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Release script for Kaku
+# Release script for Tanku
 # Usage: ./scripts/release.sh
 #
 # Prerequisites:
 #   - Clean git working tree on main branch
 #   - gh CLI authenticated (for creating releases)
-#   - Apple Developer ID certificate in login Keychain (or set KAKU_SIGNING_IDENTITY)
+#   - Apple Developer ID certificate in login Keychain (or set TANKU_SIGNING_IDENTITY)
 #   - Notarization credentials via rcodesign API key or notarytool Keychain profile
 #
 # Environment variables:
-#   KAKU_SIGNING_IDENTITY    - Signing identity (auto-detected from Keychain if not set)
-#   KAKU_ASC_API_KEY_PATH    - rcodesign App Store Connect API key JSON path
-#   KAKU_NOTARYTOOL_PROFILE  - notarytool Keychain profile name
+#   TANKU_SIGNING_IDENTITY    - Signing identity (auto-detected from Keychain if not set)
+#   TANKU_ASC_API_KEY_PATH    - rcodesign App Store Connect API key JSON path
+#   TANKU_NOTARYTOOL_PROFILE  - notarytool Keychain profile name
 #   HOMEBREW_TAP_TOKEN       - Optional: GitHub token for Homebrew tap (defaults to gh auth token)
 #   REQUIRE_HOMEBREW_TAP_UPDATE - Set to 0 to allow release to continue when tap update fails (default: 1)
 #   RUN_CLIPPY               - Set to 1 to also run clippy (default: 0)
 #   SKIP_TESTS               - Set to 1 to skip tests (default: 0)
 #
 # Resume flags (skip earlier stages after a mid-release failure):
-#   --notarize-only  Skip build; notarize existing dist/Kaku.app, upload, tap.
-#   --upload-only    Skip build + notarize; upload existing dist/Kaku.dmg + tap.
+#   --notarize-only  Skip build; notarize existing dist/Tanku.app, upload, tap.
+#   --upload-only    Skip build + notarize; upload existing dist/Tanku.dmg + tap.
 #   --tap-only       Only re-dispatch the Homebrew tap update.
 #
 # Dry-run flag (validates pre-flight, then exits without building or publishing):
@@ -36,7 +36,7 @@ cd "$REPO_ROOT"
 # shellcheck source=lib/preflight.sh
 source "$REPO_ROOT/scripts/lib/preflight.sh"
 
-APP_NAME="Kaku"
+APP_NAME="Tanku"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/dist}"
 PROFILE="${PROFILE:-release-opt}"
 BUILD_ARCH="${BUILD_ARCH:-universal}"
@@ -84,15 +84,15 @@ time_stage() {
 # Verify version consistency across crates
 check_version_consistency() {
     log_info "Checking version consistency..."
-    local kaku_version kaku_gui_version
-    kaku_version=$(grep '^version =' "$REPO_ROOT/kaku/Cargo.toml" | head -n1 | cut -d'"' -f2)
+    local tanku_version kaku_gui_version
+    tanku_version=$(grep '^version =' "$REPO_ROOT/kaku/Cargo.toml" | head -n1 | cut -d'"' -f2)
     kaku_gui_version=$(grep '^version =' "$REPO_ROOT/kaku-gui/Cargo.toml" | head -n1 | cut -d'"' -f2)
 
-    if [[ "$kaku_version" != "$kaku_gui_version" ]]; then
-        die "Version mismatch: kaku=$kaku_version, kaku-gui=$kaku_gui_version"
+    if [[ "$tanku_version" != "$kaku_gui_version" ]]; then
+        die "Version mismatch: tanku=$tanku_version, kaku-gui=$kaku_gui_version"
     fi
 
-    log_info "Version: $kaku_version"
+    log_info "Version: $tanku_version"
 }
 
 # Check release notes match version
@@ -230,11 +230,11 @@ check_gh_auth() {
 
 # Detect Developer ID from Keychain if not set
 detect_signing_identity() {
-    if [[ -n "${KAKU_SIGNING_IDENTITY:-}" ]]; then
-        if ! is_developer_id_application_identity "$KAKU_SIGNING_IDENTITY"; then
-            die "KAKU_SIGNING_IDENTITY must be a Developer ID Application certificate, got: $KAKU_SIGNING_IDENTITY"
+    if [[ -n "${TANKU_SIGNING_IDENTITY:-}" ]]; then
+        if ! is_developer_id_application_identity "$TANKU_SIGNING_IDENTITY"; then
+            die "TANKU_SIGNING_IDENTITY must be a Developer ID Application certificate, got: $TANKU_SIGNING_IDENTITY"
         fi
-        log_info "Using signing identity from environment: $KAKU_SIGNING_IDENTITY"
+        log_info "Using signing identity from environment: $TANKU_SIGNING_IDENTITY"
         return 0
     fi
 
@@ -249,15 +249,15 @@ detect_signing_identity() {
 
     if [[ "$count" -eq 0 ]]; then
         die "No Developer ID Application certificate found in Keychain.\n" \
-            "Install your certificate or set KAKU_SIGNING_IDENTITY environment variable."
+            "Install your certificate or set TANKU_SIGNING_IDENTITY environment variable."
     fi
 
-    KAKU_SIGNING_IDENTITY=$(echo "$identities" | grep "^Developer ID Application" | head -n1)
-    export KAKU_SIGNING_IDENTITY
+    TANKU_SIGNING_IDENTITY=$(echo "$identities" | grep "^Developer ID Application" | head -n1)
+    export TANKU_SIGNING_IDENTITY
     if [[ "$count" -gt 1 ]]; then
         log_warn "Multiple Developer ID Application certificates found, auto-selecting the first match"
     fi
-    log_info "Auto-detected signing identity: $KAKU_SIGNING_IDENTITY"
+    log_info "Auto-detected signing identity: $TANKU_SIGNING_IDENTITY"
 }
 
 validate_release_profile() {
@@ -278,18 +278,18 @@ check_notarization_creds() {
     local have_creds=0
     local asc_api_key_path notarytool_profile
 
-    asc_api_key_path="${KAKU_ASC_API_KEY_PATH:-}"
+    asc_api_key_path="${TANKU_ASC_API_KEY_PATH:-}"
     if [[ -z "$asc_api_key_path" ]]; then
-        asc_api_key_path=$(security find-generic-password -s "kaku-asc-api-key-path" -w 2>/dev/null || true)
+        asc_api_key_path=$(security find-generic-password -s "tanku-asc-api-key-path" -w 2>/dev/null || true)
     fi
     if [[ -n "$asc_api_key_path" && -f "$asc_api_key_path" ]] && command -v rcodesign >/dev/null 2>&1; then
         have_creds=1
         log_info "Found App Store Connect API key for rcodesign notarization"
     fi
 
-    notarytool_profile="${KAKU_NOTARYTOOL_PROFILE:-}"
+    notarytool_profile="${TANKU_NOTARYTOOL_PROFILE:-}"
     if [[ -z "$notarytool_profile" ]]; then
-        notarytool_profile=$(security find-generic-password -s "kaku-notarytool-profile" -w 2>/dev/null || true)
+        notarytool_profile=$(security find-generic-password -s "tanku-notarytool-profile" -w 2>/dev/null || true)
     fi
     if [[ -n "$notarytool_profile" ]]; then
         have_creds=1
@@ -299,11 +299,11 @@ check_notarization_creds() {
     if [[ "$have_creds" -eq 0 ]]; then
         log_warn "Notarization credentials not found"
         log_warn "Notarization may fail. To set up credentials:"
-        log_warn "  security add-generic-password -s 'kaku-asc-api-key-path' -a 'kaku' -w '/path/to/asc_api_key.json'"
+        log_warn "  security add-generic-password -s 'tanku-asc-api-key-path' -a 'tanku' -w '/path/to/asc_api_key.json'"
         log_warn ""
         log_warn "Or store a notarytool Keychain profile:"
-        log_warn "  xcrun notarytool store-credentials kaku-notarytool --apple-id <apple-id> --team-id <team-id>"
-        log_warn "  security add-generic-password -s 'kaku-notarytool-profile' -a 'kaku' -w 'kaku-notarytool'"
+        log_warn "  xcrun notarytool store-credentials tanku-notarytool --apple-id <apple-id> --team-id <team-id>"
+        log_warn "  security add-generic-password -s 'tanku-notarytool-profile' -a 'tanku' -w 'tanku-notarytool'"
         if [[ ! -t 0 ]]; then
             die "Notarization credentials are missing and stdin is not interactive."
         fi
@@ -351,8 +351,8 @@ build_release() {
     # Releases ship the default features only; a CARGO_FEATURES left in the
     # shell must not change them, since build.sh passes it straight to cargo.
     unset CARGO_FEATURES
-    export KAKU_SIGNING_IDENTITY
-    export KAKU_REQUIRE_SIGNED_RELEASE=1
+    export TANKU_SIGNING_IDENTITY
+    export TANKU_REQUIRE_SIGNED_RELEASE=1
     export PROFILE
     export BUILD_ARCH
     export OUT_DIR
@@ -415,7 +415,7 @@ create_github_release() {
     # Build a cleaned notes file: strip the first heading line and remove blank
     # lines between numbered list items so GitHub doesn't render extra spacing.
     local notes_tmp
-    notes_tmp=$(mktemp /tmp/kaku-release-notes.XXXXXX.md)
+    notes_tmp=$(mktemp /tmp/tanku-release-notes.XXXXXX.md)
     # shellcheck disable=SC2064
     trap "rm -f $notes_tmp" RETURN
 
@@ -460,25 +460,25 @@ create_github_release() {
             "${release_edit_args[@]}"
         gh release upload "$tag" \
             -R "$GITHUB_REPO" \
-            "$OUT_DIR/Kaku.dmg" \
-            "$OUT_DIR/kaku_for_update.zip" \
-            "$OUT_DIR/kaku_for_update.zip.sha256" \
+            "$OUT_DIR/Tanku.dmg" \
+            "$OUT_DIR/tanku_for_update.zip" \
+            "$OUT_DIR/tanku_for_update.zip.sha256" \
             --clobber
     else
         if [[ "$notes_arg" == "--notes-file" ]]; then
             gh release create "$tag" \
                 -R "$GITHUB_REPO" \
-                "$OUT_DIR/Kaku.dmg" \
-                "$OUT_DIR/kaku_for_update.zip" \
-                "$OUT_DIR/kaku_for_update.zip.sha256" \
+                "$OUT_DIR/Tanku.dmg" \
+                "$OUT_DIR/tanku_for_update.zip" \
+                "$OUT_DIR/tanku_for_update.zip.sha256" \
                 --title "$release_title" \
                 "$notes_arg" "$notes_tmp"
         else
             gh release create "$tag" \
                 -R "$GITHUB_REPO" \
-                "$OUT_DIR/Kaku.dmg" \
-                "$OUT_DIR/kaku_for_update.zip" \
-                "$OUT_DIR/kaku_for_update.zip.sha256" \
+                "$OUT_DIR/Tanku.dmg" \
+                "$OUT_DIR/tanku_for_update.zip" \
+                "$OUT_DIR/tanku_for_update.zip.sha256" \
                 --title "$release_title" \
                 --generate-notes
         fi
@@ -516,7 +516,7 @@ update_homebrew_tap() {
         return 0
     fi
 
-    dmg_sha256=$(shasum -a 256 "$OUT_DIR/Kaku.dmg" | awk '{print $1}')
+    dmg_sha256=$(shasum -a 256 "$OUT_DIR/Tanku.dmg" | awk '{print $1}')
 
     log_info "Dispatching Homebrew tap update..."
 
@@ -527,7 +527,7 @@ update_homebrew_tap() {
         -H "Accept: application/vnd.github+json" \
         -H "X-GitHub-Api-Version: 2022-11-28" \
         "/repos/${HOMEBREW_TAP_REPO}/dispatches" \
-        -f "event_type=kaku_release_published" \
+        -f "event_type=tanku_release_published" \
         -f "client_payload[version]=$version" \
         -f "client_payload[sha256]=$dmg_sha256" 2>&1
     ); then
@@ -548,7 +548,7 @@ update_homebrew_tap() {
         --workflow bump.yml \
         --limit 1 \
         --json url,status,displayTitle,event \
-        --jq '.[] | select(.displayTitle=="kaku_release_published" and .event=="repository_dispatch") | .url' 2>/dev/null || true)
+        --jq '.[] | select(.displayTitle=="tanku_release_published" and .event=="repository_dispatch") | .url' 2>/dev/null || true)
     if [[ -n "$latest_run_url" ]]; then
         log_info "Latest Homebrew tap run: $latest_run_url"
     fi
@@ -629,7 +629,7 @@ main() {
     if [[ "$DRY_RUN" == "1" ]]; then
         log_warn "[DRY-RUN] All pre-flight checks passed."
         log_warn "[DRY-RUN] Would build → notarize → tag V${version} → upload → tap dispatch"
-        log_warn "[DRY-RUN] Expected artifacts: $OUT_DIR/Kaku.dmg, $OUT_DIR/kaku_for_update.zip, $OUT_DIR/kaku_for_update.zip.sha256"
+        log_warn "[DRY-RUN] Expected artifacts: $OUT_DIR/Tanku.dmg, $OUT_DIR/tanku_for_update.zip, $OUT_DIR/tanku_for_update.zip.sha256"
         log_warn "[DRY-RUN] GitHub repo: $GITHUB_REPO"
         log_warn "[DRY-RUN] Homebrew tap: $HOMEBREW_TAP_REPO"
         log_warn "[DRY-RUN] Unset DRY_RUN (or drop --dry-run) to run for real."
@@ -641,8 +641,8 @@ main() {
         time_stage "build" build_release
     else
         log_warn "Skipping build (resume flag)"
-        if [[ ! -f "$OUT_DIR/Kaku.dmg" ]]; then
-            die "Resume requires prior build; $OUT_DIR/Kaku.dmg not found."
+        if [[ ! -f "$OUT_DIR/Tanku.dmg" ]]; then
+            die "Resume requires prior build; $OUT_DIR/Tanku.dmg not found."
         fi
         detect_signing_identity
     fi
@@ -665,9 +665,9 @@ main() {
 
     log_info "Release $version complete!"
     log_info "Artifacts:"
-    log_info "  - $OUT_DIR/Kaku.dmg"
-    log_info "  - $OUT_DIR/kaku_for_update.zip"
-    log_info "  - $OUT_DIR/kaku_for_update.zip.sha256"
+    log_info "  - $OUT_DIR/Tanku.dmg"
+    log_info "  - $OUT_DIR/tanku_for_update.zip"
+    log_info "  - $OUT_DIR/tanku_for_update.zip.sha256"
     log_info ""
     log_info "GitHub Release: https://github.com/${GITHUB_REPO}/releases/tag/V${version}"
 }

@@ -6,9 +6,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 source "$SCRIPT_DIR/common.sh"
 
-# Run inside Kaku, these point at the real config, whose theme then decides
+# Run inside Tanku, these point at the real config, whose theme then decides
 # the flavor instead of the test fixtures.
-unset KAKU_CONFIG_FILE KAKU_CONFIG_DIR XDG_CONFIG_HOME
+unset TANKU_CONFIG_FILE TANKU_CONFIG_DIR XDG_CONFIG_HOME
 
 # Both installers generate their own wrapper; run the same behavior suite for each.
 if [[ "$#" -eq 0 ]]; then
@@ -49,7 +49,7 @@ assert_file_not_contains() {
 	fi
 }
 
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/kaku-yazi-theme.XXXXXX")"
+tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/tanku-yazi-theme.XXXXXX")"
 cleanup() {
 	rm -rf "$tmp_dir"
 }
@@ -61,10 +61,10 @@ run_setup() {
 	local home_dir="$1"
 	HOME="$home_dir" \
 	ZDOTDIR="$home_dir" \
-	KAKU_INIT_INTERNAL=1 \
-	KAKU_SKIP_TOOL_BOOTSTRAP=1 \
-	KAKU_SKIP_TERMINFO_BOOTSTRAP=1 \
-	KAKU_VENDOR_DIR="$tmp_dir/vendor" \
+	TANKU_INIT_INTERNAL=1 \
+	TANKU_SKIP_TOOL_BOOTSTRAP=1 \
+	TANKU_SKIP_TERMINFO_BOOTSTRAP=1 \
+	TANKU_VENDOR_DIR="$tmp_dir/vendor" \
 	bash "$REPO_ROOT/assets/shell-integration/setup_${shell_variant}.sh" --update-only >/dev/null
 }
 
@@ -90,7 +90,7 @@ run_setup "$home_new"
 theme_new="$home_new/.config/yazi/theme.toml"
 dark_new="$home_new/.config/yazi/flavors/kaku-dark.yazi/flavor.toml"
 light_new="$home_new/.config/yazi/flavors/kaku-light.yazi/flavor.toml"
-wrapper_new="$home_new/.config/kaku/${shell_variant}/bin/yazi"
+wrapper_new="$home_new/.config/tanku/${shell_variant}/bin/yazi"
 
 [[ -f "$theme_new" ]]
 [[ -f "$dark_new" ]]
@@ -144,7 +144,7 @@ assert_file_not_contains 'border_style = { fg = "#555555" }' "$theme_legacy"
 home_static="$tmp_dir/home-static"
 mkdir -p "$home_static/.config/yazi"
 cat <<'EOF' >"$home_static/.config/yazi/theme.toml"
-# Kaku-aligned theme for Yazi 26.x
+# Tanku-aligned theme for Yazi 26.x
 
 [app]
 overall = { bg = "#15141b" }
@@ -166,14 +166,14 @@ run_setup "$home_static"
 
 theme_static="$home_static/.config/yazi/theme.toml"
 assert_file_contains '[flavor]' "$theme_static"
-assert_file_not_contains '# Kaku-aligned theme for Yazi 26.x' "$theme_static"
+assert_file_not_contains '# Tanku-aligned theme for Yazi 26.x' "$theme_static"
 assert_file_not_contains 'overall = { bg = "#15141b" }' "$theme_static"
 assert_file_contains "dark = \"$expected_flavor\"" "$theme_static"
 assert_file_contains "light = \"$expected_flavor\"" "$theme_static"
 
 home_auto="$tmp_dir/home-auto"
-mkdir -p "$home_auto/.config/kaku"
-cat <<'EOF' >"$home_auto/.config/kaku/kaku.lua"
+mkdir -p "$home_auto/.config/tanku"
+cat <<'EOF' >"$home_auto/.config/tanku/tanku.lua"
 local wezterm = require 'wezterm'
 local config = wezterm.config_builder()
 config.color_scheme = 'Auto'
@@ -188,8 +188,8 @@ assert_file_contains "dark = \"$auto_flavor\"" "$theme_auto"
 assert_file_contains "light = \"$auto_flavor\"" "$theme_auto"
 
 home_light="$tmp_dir/home-light"
-mkdir -p "$home_light/.config/kaku"
-cat <<'EOF' >"$home_light/.config/kaku/kaku.lua"
+mkdir -p "$home_light/.config/tanku"
+cat <<'EOF' >"$home_light/.config/tanku/tanku.lua"
 local wezterm = require 'wezterm'
 local config = wezterm.config_builder()
 config.color_scheme = 'Kaku Light'
@@ -205,11 +205,11 @@ echo "real-yazi $*"
 EOF
 chmod +x "$tmp_dir/realbin/yazi"
 
-wrapper_light="$home_light/.config/kaku/${shell_variant}/bin/yazi"
+wrapper_light="$home_light/.config/tanku/${shell_variant}/bin/yazi"
 theme_light="$home_light/.config/yazi/theme.toml"
 output="$(
   HOME="$home_light" \
-  PATH="$home_light/.config/kaku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
+  PATH="$home_light/.config/tanku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
   "$wrapper_light" --version
 )"
 [[ "$output" == "real-yazi --version" ]]
@@ -217,8 +217,8 @@ assert_file_contains 'dark = "kaku-light"' "$theme_light"
 assert_file_contains 'light = "kaku-light"' "$theme_light"
 
 home_white="$tmp_dir/home-white"
-mkdir -p "$home_white/.config/kaku"
-cat <<'EOF' >"$home_white/.config/kaku/kaku.lua"
+mkdir -p "$home_white/.config/tanku"
+cat <<'EOF' >"$home_white/.config/tanku/tanku.lua"
 local wezterm = require 'wezterm'
 local config = wezterm.config_builder()
 config.color_scheme = 'Pure White'
@@ -227,11 +227,11 @@ EOF
 
 run_setup "$home_white"
 
-wrapper_white="$home_white/.config/kaku/${shell_variant}/bin/yazi"
+wrapper_white="$home_white/.config/tanku/${shell_variant}/bin/yazi"
 theme_white="$home_white/.config/yazi/theme.toml"
 output="$(
   HOME="$home_white" \
-  PATH="$home_white/.config/kaku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
+  PATH="$home_white/.config/tanku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
   "$wrapper_white" --version
 )"
 [[ "$output" == "real-yazi --version" ]]
@@ -246,7 +246,7 @@ assert_file_not_contains '$schema' "$theme_new"
 assert_file_contains '#:schema https://yazi-rs.github.io/schemas/keymap.json' "$keymap_new"
 assert_file_not_contains '$schema' "$keymap_new"
 
-# Setup migrates $schema keys written by older Kaku versions, quoted or bare,
+# Setup migrates $schema keys written by older Tanku versions, quoted or bare,
 # and keeps the user's own content.
 home_schema="$tmp_dir/home-schema"
 mkdir -p "$home_schema/.config/yazi"
@@ -284,7 +284,7 @@ prepend_keymap = []
 EOF
 output="$(
   HOME="$home_light" \
-  PATH="$home_light/.config/kaku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
+  PATH="$home_light/.config/tanku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
   "$wrapper_light" --version
 )"
 [[ "$output" == "real-yazi --version" ]]
@@ -293,8 +293,8 @@ assert_file_not_contains '$schema' "$home_light/.config/yazi/keymap.toml"
 
 # the wrapper's theme sync keeps a symlinked theme.toml a symlink
 home_linked="$tmp_dir/home-linked"
-mkdir -p "$home_linked/.config/kaku" "$tmp_dir/linked-dotfiles"
-cp "$home_light/.config/kaku/kaku.lua" "$home_linked/.config/kaku/kaku.lua"
+mkdir -p "$home_linked/.config/tanku" "$tmp_dir/linked-dotfiles"
+cp "$home_light/.config/tanku/tanku.lua" "$home_linked/.config/tanku/tanku.lua"
 run_setup "$home_linked"
 theme_linked="$home_linked/.config/yazi/theme.toml"
 theme_linked_target="$tmp_dir/linked-dotfiles/theme.toml"
@@ -302,19 +302,19 @@ cat <<'EOF' >"$theme_linked_target"
 [mgr]
 border_symbol = "x"
 
-# ===== Kaku Yazi Flavor (managed) =====
+# ===== Tanku Yazi Flavor (managed) =====
 [flavor]
 dark = "old-flavor"
 light = "old-flavor"
-# ===== End Kaku Yazi Flavor (managed) =====
+# ===== End Tanku Yazi Flavor (managed) =====
 EOF
 chmod 0644 "$theme_linked_target"
 rm -f "$theme_linked"
 ln -s "$theme_linked_target" "$theme_linked"
 output="$(
   HOME="$home_linked" \
-  PATH="$home_linked/.config/kaku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
-  "$home_linked/.config/kaku/${shell_variant}/bin/yazi" --version
+  PATH="$home_linked/.config/tanku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
+  "$home_linked/.config/tanku/${shell_variant}/bin/yazi" --version
 )"
 [[ "$output" == "real-yazi --version" ]] || fail "wrapper did not launch yazi with a linked theme.toml"
 [[ -L "$theme_linked" ]] || fail "wrapper replaced the theme.toml symlink with a regular file"
@@ -324,8 +324,8 @@ assert_file_contains 'border_symbol = "x"' "$theme_linked_target"
 
 # the wrapper's theme sync replaces a regular theme.toml by rename: new inode
 home_regular="$tmp_dir/home-regular"
-mkdir -p "$home_regular/.config/kaku"
-cp "$home_light/.config/kaku/kaku.lua" "$home_regular/.config/kaku/kaku.lua"
+mkdir -p "$home_regular/.config/tanku"
+cp "$home_light/.config/tanku/tanku.lua" "$home_regular/.config/tanku/tanku.lua"
 run_setup "$home_regular"
 theme_regular="$home_regular/.config/yazi/theme.toml"
 rm -f "$theme_regular"
@@ -333,17 +333,17 @@ cat <<'EOF' >"$theme_regular"
 [mgr]
 border_symbol = "x"
 
-# ===== Kaku Yazi Flavor (managed) =====
+# ===== Tanku Yazi Flavor (managed) =====
 [flavor]
 dark = "old-flavor"
 light = "old-flavor"
-# ===== End Kaku Yazi Flavor (managed) =====
+# ===== End Tanku Yazi Flavor (managed) =====
 EOF
 theme_regular_inode="$(stat -f %i "$theme_regular")"
 output="$(
   HOME="$home_regular" \
-  PATH="$home_regular/.config/kaku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
-  "$home_regular/.config/kaku/${shell_variant}/bin/yazi" --version
+  PATH="$home_regular/.config/tanku/${shell_variant}/bin:$tmp_dir/realbin:$PATH" \
+  "$home_regular/.config/tanku/${shell_variant}/bin/yazi" --version
 )"
 [[ "$output" == "real-yazi --version" ]] || fail "wrapper did not launch yazi with a regular theme.toml"
 [[ ! -L "$theme_regular" && -f "$theme_regular" ]] || fail "wrapper left theme.toml something other than a regular file"

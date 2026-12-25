@@ -109,8 +109,8 @@ pub struct LineToEleShapeCacheKey {
     pub window_is_transparent: bool,
 }
 
-pub(crate) fn forces_opaque_kaku_tui_background(pane: &Arc<dyn Pane>) -> bool {
-    kaku_tui_background_for_process(
+pub(crate) fn forces_opaque_tanku_tui_background(pane: &Arc<dyn Pane>) -> bool {
+    tanku_tui_background_for_process(
         pane.get_foreground_process_name(mux::pane::CachePolicy::AllowStale)
             .as_deref(),
         || {
@@ -123,7 +123,7 @@ pub(crate) fn forces_opaque_kaku_tui_background(pane: &Arc<dyn Pane>) -> bool {
                 .executable
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned());
-            if executable.as_deref() != Some("kaku") {
+            if executable.as_deref() != Some("tanku") {
                 return false;
             }
 
@@ -136,20 +136,20 @@ pub(crate) fn forces_opaque_kaku_tui_background(pane: &Arc<dyn Pane>) -> bool {
     )
 }
 
-fn kaku_tui_background_for_process(
+fn tanku_tui_background_for_process(
     process_name: Option<&str>,
     check_process_args: impl FnOnce() -> bool,
 ) -> bool {
     // The cached leader path avoids a system-wide process scan on ordinary paints.
-    let is_kaku = process_name
+    let is_tanku = process_name
         .and_then(|path| std::path::Path::new(path).file_name())
-        .is_some_and(|name| name == "kaku");
-    is_kaku && check_process_args()
+        .is_some_and(|name| name == "tanku");
+    is_tanku && check_process_args()
 }
 
 #[cfg(test)]
-mod kaku_tui_process_tests {
-    use super::kaku_tui_background_for_process;
+mod tanku_tui_process_tests {
+    use super::tanku_tui_background_for_process;
 
     #[test]
     fn other_foreground_processes_never_fetch_process_tree() {
@@ -162,9 +162,9 @@ mod kaku_tui_process_tests {
             Some("/opt/bin/codex"),
             Some("/opt/bin/opencode"),
             Some("/opt/bin/kaku-gui"),
-            Some("/opt/bin/not-kaku"),
+            Some("/opt/bin/not-tanku"),
         ] {
-            assert!(!kaku_tui_background_for_process(name, || panic!(
+            assert!(!tanku_tui_background_for_process(name, || panic!(
                 "unexpected process tree lookup for {:?}",
                 name
             )));
@@ -172,26 +172,26 @@ mod kaku_tui_process_tests {
     }
 
     #[test]
-    fn kaku_still_requires_process_argument_confirmation() {
-        for name in ["kaku", "/Applications/Kaku.app/Contents/MacOS/kaku"] {
-            assert!(kaku_tui_background_for_process(Some(name), || true));
-            assert!(!kaku_tui_background_for_process(Some(name), || false));
+    fn tanku_still_requires_process_argument_confirmation() {
+        for name in ["tanku", "/Applications/Tanku.app/Contents/MacOS/tanku"] {
+            assert!(tanku_tui_background_for_process(Some(name), || true));
+            assert!(!tanku_tui_background_for_process(Some(name), || false));
         }
     }
 
     #[test]
-    fn entering_and_leaving_kaku_does_not_latch_opaque_background() {
+    fn entering_and_leaving_tanku_does_not_latch_opaque_background() {
         let lookups = std::cell::Cell::new(0);
         for (name, args_match, expected) in [
             ("/bin/zsh", false, false),
-            ("/opt/bin/kaku", true, true),
+            ("/opt/bin/tanku", true, true),
             // The leader path can be stale after exit; argv must still confirm.
-            ("/opt/bin/kaku", false, false),
+            ("/opt/bin/tanku", false, false),
             ("/bin/zsh", false, false),
-            ("/opt/bin/kaku", true, true),
+            ("/opt/bin/tanku", true, true),
         ] {
             assert_eq!(
-                kaku_tui_background_for_process(Some(name), || {
+                tanku_tui_background_for_process(Some(name), || {
                     lookups.set(lookups.get() + 1);
                     args_match
                 }),
@@ -202,8 +202,8 @@ mod kaku_tui_process_tests {
     }
 }
 
-pub(crate) fn forces_opaque_kaku_tui_window_background(panes: &[PositionedPane]) -> bool {
-    panes.len() == 1 && forces_opaque_kaku_tui_background(&panes[0].pane)
+pub(crate) fn forces_opaque_tanku_tui_window_background(panes: &[PositionedPane]) -> bool {
+    panes.len() == 1 && forces_opaque_tanku_tui_background(&panes[0].pane)
 }
 
 pub struct LineToElementShapeItem {

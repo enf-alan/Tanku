@@ -79,7 +79,7 @@ const MOVE_PERSIST_DELAY_SECS: f64 = 0.35;
 #[cfg(test)]
 const HOTKEY_SLIDE_DURATION: Duration = Duration::from_millis(200);
 // cocoa 0.25 does not expose these newer AppKit collection-behavior bits.
-// Keep the raw values local so Kaku can opt into native macOS window tiling
+// Keep the raw values local so Tanku can opt into native macOS window tiling
 // without broadening the dependency surface.
 const NS_WINDOW_COLLECTION_BEHAVIOR_FULLSCREEN_ALLOWS_TILING_BITS: NSUInteger = 1 << 11;
 const NS_WINDOW_COLLECTION_BEHAVIOR_FULLSCREEN_DISALLOWS_TILING_BITS: NSUInteger = 1 << 12;
@@ -960,7 +960,7 @@ struct PersistedWindowPosition {
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct PersistedState {
     // Never serialize an absent version as `null`. A missing version marks an
-    // incomplete initialization that bundled kaku.lua will retry while
+    // incomplete initialization that bundled tanku.lua will retry while
     // preserving the window fields written here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     config_version: Option<u64>,
@@ -984,7 +984,7 @@ fn config_dir_file(name: &str) -> PathBuf {
     config::CONFIG_DIRS
         .first()
         .cloned()
-        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("kaku"))
+        .unwrap_or_else(|| config::HOME_DIR.join(".config").join("tanku"))
         .join(name)
 }
 
@@ -993,7 +993,7 @@ fn state_file() -> PathBuf {
 }
 
 fn legacy_window_geometry_file() -> PathBuf {
-    config_dir_file(".kaku_window_geometry")
+    config_dir_file(".tanku_window_geometry")
 }
 
 fn window_position(window: *mut Object) -> Option<ScreenPoint> {
@@ -1940,7 +1940,7 @@ impl Window {
             window.setReleasedWhenClosed_(NO);
             // Opt out of AppKit's Windows menu: on macOS 26 a closed window can
             // leave a dangling NSWindowRepresentingMenuItem, and a later
-            // setTitle: PAC-faults in _rebuildWindowsMenu. Kaku has its own
+            // setTitle: PAC-faults in _rebuildWindowsMenu. Tanku has its own
             // tab/window switching, so we don't need the system menu.
             let _: () = msg_send![*window, setExcludedFromWindowsMenu: YES];
             window.setBackgroundColor_(cocoa::appkit::NSColor::clearColor(nil));
@@ -2157,7 +2157,7 @@ impl WindowOps for Window {
     fn show_context_menu(&self, menu: crate::os::macos::menu::Menu, point: ScreenPoint) {
         if self.ns_window().is_some() {
             unsafe {
-                // ScreenPoint uses Kaku's global top-left coordinate space,
+                // ScreenPoint uses Tanku's global top-left coordinate space,
                 // which is normalized against the primary display in
                 // cartesian_to_screen_point. Invert that same transform;
                 // using the secondary display frame here introduces an
@@ -3296,7 +3296,7 @@ impl WindowInner {
         }
     }
 
-    /// A nonactivating panel can take keyboard focus without activating Kaku
+    /// A nonactivating panel can take keyboard focus without activating Tanku
     /// or leaving the foreground app's fullscreen Space. Keep the same NSView
     /// (and Metal surface) when installing the terminal's native panel host.
     /// The height the drawer opens at: the user's last drag, else the config.
@@ -4600,8 +4600,8 @@ fn dead_key_composing_text(
     Ok(Some(composing.text))
 }
 
-const VIEW_CLS_NAME: &str = "KakuWindowView";
-const WINDOW_CLS_NAME: &str = "KakuWindow";
+const VIEW_CLS_NAME: &str = "TankuWindowView";
+const WINDOW_CLS_NAME: &str = "TankuWindow";
 const TITLEBAR_VIEW_NAME: &str = "NSTitlebarContainerView";
 
 #[derive(Debug, Clone, Copy)]
@@ -4881,7 +4881,7 @@ fn should_intercept_special_shortcut(chars: &str, modifiers: Modifiers, virtual_
         // Preserve macOS built-in Cmd+` and Cmd+Shift+` window cycling.
         && virtual_key != kVK_ANSI_Grave;
     // Intercept Cmd+Shift+Space so the system "select previous input source"
-    // shortcut cannot consume it before Kaku's own kaku-ai-chat binding fires.
+    // shortcut cannot consume it before Tanku's own tanku-ai-chat binding fires.
     let command_shift_space =
         modifiers == (Modifiers::SUPER | Modifiers::SHIFT) && virtual_key == kVK_Space;
 
@@ -5357,7 +5357,7 @@ mod tests {
     fn ordinary_input_host_fixture() -> StrongPtr {
         static CLASS: std::sync::OnceLock<&'static Class> = std::sync::OnceLock::new();
         let cls = CLASS.get_or_init(|| {
-            let mut cls = ClassDecl::new("KakuOrdinaryInputFixture", class!(NSObject)).unwrap();
+            let mut cls = ClassDecl::new("TankuOrdinaryInputFixture", class!(NSObject)).unwrap();
             cls.add_ivar::<NSUInteger>("focusStep");
             cls.add_ivar::<NSUInteger>("responderStep");
             cls.add_ivar::<id>("responder");
@@ -5640,7 +5640,7 @@ mod tests {
     fn native_screen_fixture(link: id, top: CGFloat, scale: CGFloat) -> StrongPtr {
         static CLASS: std::sync::OnceLock<&'static Class> = std::sync::OnceLock::new();
         let cls = CLASS.get_or_init(|| {
-            let mut cls = ClassDecl::new("KakuOsParameterFixture", class!(NSObject)).unwrap();
+            let mut cls = ClassDecl::new("TankuOsParameterFixture", class!(NSObject)).unwrap();
             cls.add_ivar::<id>("fixtureLink");
             cls.add_ivar::<CGFloat>("fixtureTop");
             cls.add_ivar::<CGFloat>("fixtureScale");
@@ -7775,7 +7775,7 @@ fn get_window_class() -> &'static Class {
 }
 
 fn get_hotkey_window_class() -> &'static Class {
-    register_window_class("KakuHotkeyPanel", class!(NSPanel), true)
+    register_window_class("TankuHotkeyPanel", class!(NSPanel), true)
 }
 
 fn register_window_class(name: &str, base: &'static Class, panel: bool) -> &'static Class {
@@ -7959,7 +7959,7 @@ impl WindowView {
             let _: () = msg_send![
                 class!(NSObject),
                 cancelPreviousPerformRequestsWithTarget: view
-                selector: sel!(kakuPersistWindowStateAfterMove:)
+                selector: sel!(tankuPersistWindowStateAfterMove:)
                 object: nil
             ];
             let _: () = msg_send![
@@ -8555,7 +8555,7 @@ impl WindowView {
 
     /// Tell accessibility clients to read the focused element again. Input
     /// tools cache it and only refresh on this notification, which AppKit
-    /// does not send when Kaku switches the pane behind the same view.
+    /// does not send when Tanku switches the pane behind the same view.
     fn post_focused_element_changed(view: id) {
         log::trace!("ax: post AXFocusedUIElementChanged");
         unsafe {
@@ -8566,15 +8566,15 @@ impl WindowView {
         }
     }
 
-    extern "C" fn kaku_perform_key_assignment(
+    extern "C" fn tanku_perform_key_assignment(
         this: &mut Object,
         _sel: Sel,
         menu_item: *mut Object,
     ) {
         let menu_item = MenuItem::with_menu_item(menu_item);
-        // Safe because kakuPerformKeyAssignment: is only used with RepresentedItem
+        // Safe because tankuPerformKeyAssignment: is only used with RepresentedItem
         let action = menu_item.get_represented_item();
-        log::debug!("kaku_perform_key_assignment {action:?}",);
+        log::debug!("tanku_perform_key_assignment {action:?}",);
         match action {
             Some(RepresentedItem::KeyAssignment(action)) => {
                 if let Some(this) = Self::get_this(this) {
@@ -8622,7 +8622,7 @@ impl WindowView {
                 // Extract the raw window pointer while holding the borrow, then drop the
                 // borrow *before* calling into AppKit. persist_window_size_and_position
                 // and remember_last_closed_window_position both call Cocoa APIs that can
-                // spin the event loop and re-enter kaku_perform_key_assignment, which
+                // spin the event loop and re-enter tanku_perform_key_assignment, which
                 // would fail with a double-borrow panic if we held the borrow here.
                 let raw_window = this.inner.borrow().window.as_ref().map(|w| w.load());
                 if let Some(window) = raw_window {
@@ -8661,12 +8661,12 @@ impl WindowView {
             let _: () = msg_send![
                 class!(NSObject),
                 cancelPreviousPerformRequestsWithTarget: this as *mut Object
-                selector: sel!(kakuPersistWindowStateAfterMove:)
+                selector: sel!(tankuPersistWindowStateAfterMove:)
                 object: nil
             ];
             let _: () = msg_send![
                 this,
-                performSelector: sel!(kakuPersistWindowStateAfterMove:)
+                performSelector: sel!(tankuPersistWindowStateAfterMove:)
                 withObject: nil
                 afterDelay: MOVE_PERSIST_DELAY_SECS
             ];
@@ -10290,8 +10290,8 @@ impl WindowView {
             );
 
             cls.add_method(
-                sel!(kakuPerformKeyAssignment:),
-                Self::kaku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
+                sel!(tankuPerformKeyAssignment:),
+                Self::tanku_perform_key_assignment as extern "C" fn(&mut Object, Sel, *mut Object),
             );
 
             cls.add_method(
@@ -10406,7 +10406,7 @@ impl WindowView {
                 Self::did_change_screen as extern "C" fn(&mut Object, Sel, id),
             );
             cls.add_method(
-                sel!(kakuPersistWindowStateAfterMove:),
+                sel!(tankuPersistWindowStateAfterMove:),
                 Self::persist_window_state_after_move as extern "C" fn(&mut Object, Sel, id),
             );
 
