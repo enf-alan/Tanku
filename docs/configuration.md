@@ -252,6 +252,17 @@ config.show_tab_index_in_tab_bar = true            -- number tabs: "1:dirname", 
 config.tab_bar_fill_width = false                  -- stop stretching tabs across the bar
 ```
 
+```lua
+config.tab_bar_position = 'Left'                   -- 'Bottom' (default), 'Top', 'Left' or 'Right'
+config.tab_bar_rows = 2                            -- top or bottom: up to 1, 2 or 3 rows
+config.tab_bar_side_width = 30                     -- left or right: width in cells, 12 to half the window
+config.tab_bar_side_lines = 2                      -- left or right: each tab is 1, 2 or 3 lines high
+```
+
+The same choices are in View > Tab Bar, the right-click menu of the tab bar, the command palette and Settings; drag the inner edge of a side bar to change its width. A choice made there is stored in `tab_bar.json` next to `tanku.lua`, wins over these four keys and applies to every window. "Reset" in the same menu deletes the file. Without `tab_bar_position`, `tab_bar_at_bottom` decides between top and bottom. A side bar always uses the retro style.
+
+Double-click a tab to rename it. Enter, clicking away or switching to another app saves; Esc discards. An empty name restores the automatic title.
+
 `tab_bar_fill_width` (on by default) stretches the tabs of the default (retro) tab bar so they and the new-tab button fill the bar edge to edge, like browser tabs, with any number of tabs. It ignores `tab_max_width` and leaves no room for a right status. The fancy tab bar (`use_fancy_tab_bar = true`) is unaffected.
 
 `show_tab_index_in_tab_bar` (Settings: Tab Numbers) prefixes each tab with its position, so `Cmd + 1` through `Cmd + 8` select the tabs numbered 1 to 8. `Cmd + 9` always selects the last tab, whatever its number.
