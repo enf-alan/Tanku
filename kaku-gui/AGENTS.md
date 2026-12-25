@@ -4,7 +4,7 @@
 
 ## Scope
 
-Responsible for:
+It owns:
 - terminal window rendering
 - input and mouse handling
 - tab/pane UI behavior

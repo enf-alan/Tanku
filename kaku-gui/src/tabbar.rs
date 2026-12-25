@@ -1692,7 +1692,7 @@ pub(crate) mod test {
 local wezterm = require 'wezterm'
 wezterm.on('format-tab-title', function() return ' Lua title ' end)
 return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
-          show_tab_index_in_tab_bar = true,
+          tab_bar_fill_width = false, show_tab_index_in_tab_bar = true,
           automatically_reload_config = false, tab_title_use_pane_title = {} }}
 "#,
                     enabled
@@ -2216,7 +2216,8 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
         let config_file = tempfile::NamedTempFile::new()?;
         std::fs::write(
             config_file.path(),
-            "return { use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false }",
+            "return { use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false, \
+             tab_bar_fill_width = false }",
         )?;
         config::set_config_file_override(config_file.path());
         config::reload();

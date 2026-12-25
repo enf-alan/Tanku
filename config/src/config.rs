@@ -608,8 +608,8 @@ pub struct Config {
 
     /// When true, the retro tab bar stretches tabs so they share the
     /// whole bar width equally, ignoring `tab_max_width`. The fancy tab
-    /// bar is unaffected. Defaults to false.
-    #[dynamic(default)]
+    /// bar is unaffected. Defaults to true.
+    #[dynamic(default = "default_true")]
     pub tab_bar_fill_width: bool,
 
     /// If true, hide the tab bar if the window only has a single tab.
