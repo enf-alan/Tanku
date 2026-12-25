@@ -47,6 +47,7 @@ pub use update::verify_app_signature;
 
 #[derive(Debug, Parser)]
 #[command(
+    name = "tanku",
     about = "Tanku Terminal Emulator\nhttp://github.com/enf-alan/Tanku",
     version = wezterm_version()
 )]
