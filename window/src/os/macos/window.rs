@@ -2902,6 +2902,8 @@ impl WindowInner {
                 }
             }
         }
+        let fullscreen = self.is_fullscreen();
+        update_window_border(*self.window, &self.config, fullscreen);
     }
 
     fn update_titlebar_background(&self) {
@@ -3961,6 +3963,91 @@ fn native_macos_fullscreen_collection_behavior(
     }
 
     behavior
+}
+
+const WINDOW_BORDER_LAYER: &str = "TankuWindowBorder";
+const WINDOW_BORDER_MAX_WIDTH: f64 = 10.0;
+
+/// The border's width in points, or `None` for no border. Full screen has no
+/// neighbors to stand out from and the hotkey drawer sits against the screen.
+fn window_border_width(configured: f64, fullscreen: bool, hotkey_panel: bool) -> Option<f64> {
+    if fullscreen || hotkey_panel || !configured.is_finite() || configured <= 0.0 {
+        return None;
+    }
+    Some(configured.min(WINDOW_BORDER_MAX_WIDTH))
+}
+
+/// Draws the line around the window that `window_border_width` asks for. It is
+/// a layer of the frame view, over the content and the titlebar, so it follows
+/// the rounded corners and takes no room from the terminal.
+fn update_window_border(window: id, config: &ConfigHandle, fullscreen: bool) {
+    let width = window_border_width(
+        config.window_border_width,
+        fullscreen,
+        is_hotkey_panel(window),
+    );
+    unsafe {
+        let content_view: id = msg_send![window, contentView];
+        if content_view.is_null() {
+            return;
+        }
+        let frame_view: id = msg_send![content_view, superview];
+        if frame_view.is_null() {
+            return;
+        }
+        let frame_layer: id = msg_send![frame_view, layer];
+        if frame_layer.is_null() {
+            return;
+        }
+
+        let name = nsstring(WINDOW_BORDER_LAYER);
+        let mut border: id = nil;
+        let sublayers: id = msg_send![frame_layer, sublayers];
+        if !sublayers.is_null() {
+            for i in 0..sublayers.count() {
+                let layer = sublayers.objectAtIndex(i);
+                let layer_name: id = msg_send![layer, name];
+                if !layer_name.is_null() {
+                    let same: BOOL = msg_send![layer_name, isEqualToString: *name];
+                    if same == YES {
+                        border = layer;
+                        break;
+                    }
+                }
+            }
+        }
+        if border.is_null() && width.is_none() {
+            return;
+        }
+
+        // Without this a resize would animate the line after the window edge.
+        let () = msg_send![class!(CATransaction), begin];
+        let () = msg_send![class!(CATransaction), setDisableActions: YES];
+        if border.is_null() {
+            border = msg_send![class!(CALayer), layer];
+            let () = msg_send![border, setName: *name];
+            let () = msg_send![border, setZPosition: 1000.0 as CGFloat];
+            let () = msg_send![frame_layer, addSublayer: border];
+        }
+        let () = msg_send![border, setHidden: if width.is_some() { NO } else { YES }];
+        if let Some(width) = width {
+            let bounds: NSRect = msg_send![frame_layer, bounds];
+            // The compositor rounds the window, also with
+            // MACOS_FORCE_SQUARE_CORNERS. The frame view knows by how much.
+            let has_radius: BOOL = msg_send![frame_view, respondsToSelector: sel!(_cornerRadius)];
+            let radius: CGFloat = if has_radius == YES {
+                msg_send![frame_view, _cornerRadius]
+            } else {
+                10.0
+            };
+            let color = objc2_core_graphics::CGColor::new_srgb(0.55, 0.55, 0.58, 0.6);
+            let () = msg_send![border, setFrame: bounds];
+            let () = msg_send![border, setCornerRadius: radius];
+            let () = msg_send![border, setBorderWidth: width as CGFloat];
+            let () = msg_send![border, setBorderColor: color];
+        }
+        let () = msg_send![class!(CATransaction), commit];
+    }
 }
 
 fn apply_decorations_to_window(
@@ -7133,6 +7220,26 @@ mod tests {
     }
 
     #[test]
+    fn window_border_width_is_off_in_fullscreen_and_clamped() {
+        assert_eq!(window_border_width(2.0, false, false), Some(2.0));
+        assert_eq!(window_border_width(0.5, false, false), Some(0.5));
+        assert_eq!(window_border_width(500.0, false, false), Some(10.0));
+        for off in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(window_border_width(off, false, false), None);
+        }
+        assert_eq!(window_border_width(2.0, true, false), None);
+        assert_eq!(window_border_width(2.0, false, true), None);
+        // The line has to follow every resize, config reload and full screen change.
+        let source = include_str!("window.rs");
+        for method in [
+            "fn update_window_shadow(&mut self)",
+            "extern \"C\" fn did_resize(",
+        ] {
+            assert!(production_method(source, method).contains("update_window_border("));
+        }
+    }
+
+    #[test]
     fn hotkey_panel_clears_layer_rounding_on_creation_and_config_reload() {
         let source = include_str!("window.rs");
         let update = production_method(source, "fn update_window_shadow(&mut self)");
@@ -9761,6 +9868,10 @@ impl WindowView {
                             style_mask.contains(NSWindowStyleMask::NSFullScreenWindowMask)
                         })
                 };
+
+            if let Some(window) = inner.window.as_ref().map(|w| w.load()) {
+                update_window_border(*window, &inner.config, is_full_screen);
+            }
 
             let live_resizing = inner.live_resizing;
             let screen_changed = std::mem::take(&mut inner.screen_changed);

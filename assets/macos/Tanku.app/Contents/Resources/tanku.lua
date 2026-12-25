@@ -4660,6 +4660,8 @@ config.initial_rows = 22
 -- Keep native macOS window shadow by default.
 config.window_decorations = "INTEGRATED_BUTTONS|RESIZE"
 -- Window frame colors will be set after color_scheme is determined
+-- A grey line around the window, so overlapping windows stay apart. 0 turns it off.
+config.window_border_width = 2
 
 config.window_background_opacity = 1.0
 config.text_background_opacity = 1.0

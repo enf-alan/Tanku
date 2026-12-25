@@ -736,6 +736,11 @@ pub struct Config {
     #[dynamic(default)]
     pub macos_window_background_blur: i64,
 
+    /// The width in points of the grey line around the window, 0 to turn it
+    /// off. It keeps the edges of overlapping dark windows visible.
+    #[dynamic(default = "default_window_border_width")]
+    pub window_border_width: f64,
+
     /// Only works on KDE Wayland
     #[dynamic(default)]
     pub kde_window_background_blur: bool,
@@ -4084,6 +4089,10 @@ fn default_enq_answerback() -> String {
 
 fn default_tab_max_width() -> usize {
     16
+}
+
+fn default_window_border_width() -> f64 {
+    2.0
 }
 
 fn default_tab_bar_side_width() -> usize {

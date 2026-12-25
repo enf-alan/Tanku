@@ -138,6 +138,14 @@ config.window_background_opacity = 0.92
 config.macos_window_background_blur = 20  -- optional blur (0–100)
 ```
 
+**Window border**
+
+```lua
+config.window_border_width = 2  -- default, in points; 0 turns it off
+```
+
+A grey line around each window, so you can tell overlapping windows apart. It is hidden in full screen and takes no room from the terminal. You can also change it in Settings > Window Border.
+
 **Traffic lights (macOS)**
 
 By default, Tanku embeds the macOS traffic light buttons into the tab bar area using `INTEGRATED_BUTTONS|RESIZE`. To hide the traffic lights while keeping resize edges and tab-bar dragging:

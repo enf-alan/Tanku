@@ -858,6 +858,7 @@ config.color_scheme = 'Kaku Dark'
 -- 4) Window transparency and blur
 -- config.window_background_opacity = 0.95            -- opacity, 0.0 to 1.0
 -- config.macos_window_background_blur = 20           -- blur radius, integer 0 to 100
+-- config.window_border_width = 1                     -- line around the window, 0 turns it off (default 2)
 --
 -- 5) Selection and quit behavior
 -- config.copy_on_select = false                      -- default true

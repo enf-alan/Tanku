@@ -557,6 +557,15 @@ impl App {
             },
             ConfigField {
                 section: "Window",
+                key: "Window Border",
+                lua_key: "window_border_width",
+                value: String::new(),
+                default: "2".into(),
+                options: choices(&["Off", "1", "2", "3", "4"]),
+                skip_write: false,
+            },
+            ConfigField {
+                section: "Window",
                 key: "Background Opacity",
                 lua_key: "window_background_opacity",
                 value: String::new(),
@@ -1089,6 +1098,11 @@ impl App {
                     Some(raw.to_string())
                 }
             }
+            "window_border_width" => match raw.parse::<f64>() {
+                Ok(width) if width <= 0.0 => Some("Off".into()),
+                Ok(width) => Some(width.to_string()),
+                Err(_) => None,
+            },
             "font_size"
             | "line_height"
             | "window_background_opacity"
@@ -1620,6 +1634,13 @@ impl App {
             | "line_height"
             | "window_background_opacity"
             | "macos_window_background_blur" => field.value.clone(),
+            "window_border_width" => {
+                if field.value == "Off" {
+                    "0".into()
+                } else {
+                    field.value.clone()
+                }
+            }
             "copy_on_select"
             | "enable_scroll_bar"
             | "show_new_tab_button_in_tab_bar"
@@ -2522,6 +2543,28 @@ return config
             App::normalize_value("macos_window_background_blur", "20"),
             Some("20".into())
         );
+    }
+
+    #[test]
+    fn window_border_round_trips_between_lua_and_settings() {
+        let mut app = test_app();
+        let idx = app
+            .fields
+            .iter()
+            .position(|f| f.lua_key == "window_border_width")
+            .expect("window_border_width field to exist");
+        for (lua, shown, written) in [
+            ("0", "Off", "0"),
+            ("2", "2", "2"),
+            ("2.0", "2", "2"),
+            ("1.5", "1.5", "1.5"),
+        ] {
+            let value = App::normalize_value("window_border_width", lua);
+            assert_eq!(value.as_deref(), Some(shown));
+            app.fields[idx].value = shown.into();
+            assert_eq!(app.to_lua_value(&app.fields[idx]), written);
+        }
+        assert_eq!(App::normalize_value("window_border_width", "wide"), None);
     }
 
     #[test]
