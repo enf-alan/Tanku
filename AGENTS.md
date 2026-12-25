@@ -1,10 +1,10 @@
 # Tanku Agent Guide
 
-Tanku is a macOS-native terminal emulator derived from WezTerm and shaped around AI-assisted terminal workflows. This guide is the shared operating context for agents working in this repository.
+Tanku is a macOS terminal derived from Kaku and WezTerm. This guide is the shared operating context for agents working in this repository.
 
 ## Repository Map
 
-- `tanku/` - CLI entry points, command flows, and user-facing configuration commands.
+- `kaku/` - CLI entry points, command flows, and user-facing configuration commands.
 - `kaku-gui/` - GUI, rendering, window lifecycle, input, mouse handling, AI chat, and the `k` helper binary.
 - `mux/` - tabs, panes, domains, and client/server state.
 - `term/` - terminal emulation and screen buffer behavior.
@@ -54,7 +54,7 @@ make app
 - **Tanku stays free, including Tanku Assistant and remote access (maintainer 2026-10-18).** Tanku Assistant runs on the user's own API key or Codex login, so it has no cost to meter. The relay (`crates/kaku-relay`, one Fly machine) is paid for by the maintainer as a thank-you to the community, and `docs/faq.md` says so. Do not propose paid tiers, usage-based billing, accounts or usage metering for the relay; when it nears the concurrency limit in `fly.toml`, load test and move to a larger machine instead.
 - **Do not pre-bake provider abstractions in `kaku/src/ai_config/`.** Tanku Assistant parsing, field presentation, and persistence live in `kaku/src/ai_config/tui/providers/assistant.rs`; the TUI retains its event loop and shared data types. Future extraction should move one concrete provider at a time into that existing directory. Do not add an unused trait, a `ProviderKind` enum, or stub modules. Save Copilot for last because its OAuth flow is the abstraction stress test. `scripts/check_source_bans.py` fails on an `enum ProviderKind` under `kaku/src/ai_config/`.
 - CLI Codex readiness and GUI connection parsing both consume `tests/fixtures/codex-connection.json`. Add boundary cases there when either policy changes, and run both crates' tests.
-- Official Homebrew token is `tanku` (`brew install --cask tanku`). `tw93/tap/kakuku` remains the personal tap for people who installed before the official cask. Do not tell users the Homebrew `tanku` token is a different app.
+- Tanku is a fork of Kaku (`upstream`, tw93/Kaku). Crates, `kaku-gui`, `TERM=kaku`, theme names and the relay protocol keep the Kaku name; merge upstream as `scripts/rebrand.py` says. It does not update itself (`config::SELF_UPDATE`).
 - Incidents and risk (2026-10-26): a fix for a defect that reached a tagged release adds its `docs/incidents.md` row in the same commit, naming the fix and introducing commits, the earliest layer that should have caught it and the test, smoke script or workflow step that catches it now; `scripts/check_incidents.py` (in `make check` and the Scripts and Release Checks job, with `scripts/test_review_gates.py`) fails a row whose commit, layer or catcher does not hold. A defect nothing catches yet gets a test that fails on the old code before its row lands. The verification a change needs follows its paths, not its author: `scripts/risk_tier.py` (printed by `make check`; pass your own files in a shared worktree) names the extra gates for release scripts and version files, the in-app updater, workflows, config versioning and the installers that edit user dotfiles.
 
 - Do not modify files outside this repository without showing the intended change and getting explicit confirmation.
@@ -80,7 +80,7 @@ For AI-facing behavior, inspect in this order:
 3. Overlay UI under `kaku-gui/src/overlay/ai_chat/`.
 4. Shared helpers in `crates/kaku-ai-utils/`.
 
-For AI transport bugs around custom `base_url`, the two proxy paths (system proxy for external hosts, direct for loopback, private and `NO_PROXY` endpoints), the smoke that proves them and the SOCKS caveat are in `kaku-gui/AGENTS.md` (Practical Rules); read it even when the change is in `config/src/proxy.rs` or `tanku/`.
+For AI transport bugs around custom `base_url`, the two proxy paths (system proxy for external hosts, direct for loopback, private and `NO_PROXY` endpoints), the smoke that proves them and the SOCKS caveat are in `kaku-gui/AGENTS.md` (Practical Rules); read it even when the change is in `config/src/proxy.rs` or `kaku/`.
 
 For `Ctrl+letter` not working in a raw-mode TUI (`Ctrl+C` / `Ctrl+R` works in plain shell but not inside a TUI overlay), first rule out AppKit menu `keyEquivalent` interception with the `debug_key_events` log check in `.claude/rules/macos.md` (keyDown triage); a cooked-mode `cat -v` showing `^C` does not rule it out. Only then inspect termwiz encoding (`termwiz/src/input.rs`), then PTY / termios state.
 

@@ -1,10 +1,10 @@
 # Tanku GUI Agent Guide
 
-`kaku-gui` owns rendering, window lifecycle, user interaction, AI chat, and the `k` helper binary.
+`kaku-gui` owns rendering, windows, user interaction, AI chat, and the `k` helper binary.
 
 ## Scope
 
-`kaku-gui` is responsible for:
+Responsible for:
 - terminal window rendering
 - input and mouse handling
 - tab/pane UI behavior
@@ -41,7 +41,7 @@
 - Minimum-contrast correction must preserve Half intensity when it replaces a dim foreground. Reapply dim only to the replacement color; do not dim an unchanged foreground twice or apply it to selection and block-cursor foreground overrides.
 - Paint-time Tanku TUI detection must reject non-Tanku foreground executables using the cached leader name before requesting the full process tree. Keep the executable and argument confirmation for `tanku ai` and `tanku config`; cover pane, window and tab-bar consumers together (#583).
 - Keep initial window dimension math in `TermWindow::new_window()` consistent with `get_os_border()` behavior.
-- In-app update must confirm before replacing the running app. User-facing paths (menu Check for Updates, menu Restart to Update, toast click) go through `check_for_updates_from_menu()` / `confirm_and_apply_update()` in `src/frontend.rs`, not straight to `restart_to_update()`. Exploratory menu check opens a tab without `TANKU_UPDATE_AUTO_CONFIRM`; only the overlay-confirmed path may auto-confirm. CLI direct and brew paths confirm in `kaku/src/update.rs`. Guards: `frontend::tests::user_facing_update_events_route_through_confirm` and `update::imp::tests::brew_and_direct_paths_confirm_before_replace`. Sibling entry points tend to regress independently; after changing one path, sweep the matrix and keep both guards green. `scripts/check_source_bans.py` fails when `TANKU_UPDATE_AUTO_CONFIRM=1` is set anywhere but `src/frontend.rs`.
+- In-app update (off, `config::SELF_UPDATE`) must confirm before replacing the app. User-facing paths (menu Check for Updates, menu Restart to Update, toast click) go through `check_for_updates_from_menu()` / `confirm_and_apply_update()` in `src/frontend.rs`, not straight to `restart_to_update()`. Exploratory menu check opens a tab without `TANKU_UPDATE_AUTO_CONFIRM`; only the overlay-confirmed path may auto-confirm. CLI direct and brew paths confirm in `kaku/src/update.rs`. Guards: `frontend::tests::user_facing_update_events_route_through_confirm` and `update::imp::tests::brew_and_direct_paths_confirm_before_replace`. Sibling entry points tend to regress independently; after changing one path, sweep the matrix and keep both guards green. `scripts/check_source_bans.py` fails when `TANKU_UPDATE_AUTO_CONFIRM=1` is set anywhere but `src/frontend.rs`.
 - Keep `TANKU_CONFIG_CHANGED` fast path in `emit_user_var_event()` before pane ownership checks.
 - Pass fullscreen state into `TabBarState::new()` and preserve fullscreen-specific title button spacing behavior.
 - Keep AI overlay state changes cheap enough for live terminal interaction; avoid blocking render/input loops on provider calls.

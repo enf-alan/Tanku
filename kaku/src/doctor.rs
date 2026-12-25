@@ -225,7 +225,8 @@ fn build_health_group(overall_status: DoctorStatus, summary: &DoctorSummary) -> 
     ];
 
     if summary.fail > 0 || summary.warn > 0 {
-        details.push("Run `tanku init --update-only` after fixing shell or PATH issues".to_string());
+        details
+            .push("Run `tanku init --update-only` after fixing shell or PATH issues".to_string());
     }
 
     let checks = vec![DoctorCheck {
@@ -313,7 +314,9 @@ fn build_environment_group(
         },
         details: shell_details,
         fix: if !shell_supported {
-            Some("Use zsh or fish, or add the tanku bin dir to your shell PATH manually".to_string())
+            Some(
+                "Use zsh or fish, or add the tanku bin dir to your shell PATH manually".to_string(),
+            )
         } else {
             None
         },
@@ -520,7 +523,8 @@ fn build_shell_integration_group(
 
     checks.push(wrapper_check(
         "k Wrapper Script",
-        managed_bin_dir(shell_kind).join("k"),
+        crate::shell::kaku_k_wrapper(shell_kind.name())
+            .unwrap_or_else(|| managed_bin_dir(shell_kind).join("k")),
         DoctorStatus::Warn,
         vec![
             "The `k` command launches AI chat from any terminal".to_string(),
@@ -1190,6 +1194,8 @@ fn is_legacy_guarded_tanku_source_line(trimmed_line: &str) -> bool {
         .collect::<String>();
 
     let has_tanku_comparison = compact.contains("==\"tanku\"")
+        // The TERM value, which kept Kaku's name.
+        || compact.contains("==\"kaku\"")
         || compact.contains("=='tanku'")
         || compact.contains("==tanku")
         || compact.contains("=\"tanku\"")
@@ -1422,7 +1428,9 @@ fn tanku_bin_candidates() -> Vec<PathBuf> {
         }
     }
 
-    candidates.push(PathBuf::from("/Applications/Tanku.app/Contents/MacOS/tanku"));
+    candidates.push(PathBuf::from(
+        "/Applications/Tanku.app/Contents/MacOS/tanku",
+    ));
     candidates.push(
         home_dir()
             .join("Applications")

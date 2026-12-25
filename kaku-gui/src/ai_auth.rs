@@ -99,7 +99,9 @@ pub fn get_copilot_token(client: &reqwest::blocking::Client) -> Result<String> {
     })?;
 
     if auth.github_token.trim().is_empty() {
-        anyhow::bail!("Copilot: GitHub token missing. Open `tanku ai` and authenticate via GitHub.");
+        anyhow::bail!(
+            "Copilot: GitHub token missing. Open `tanku ai` and authenticate via GitHub."
+        );
     }
 
     // Refresh 60 seconds before expiry so tokens don't expire mid-request.

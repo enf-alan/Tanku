@@ -142,7 +142,10 @@ mod tests {
 
     #[test]
     fn confirmation_message_lists_running_processes_and_truncates_long_lists() {
-        assert_eq!(format_confirmation_message("Quit Tanku?", &[]), "Quit Tanku?");
+        assert_eq!(
+            format_confirmation_message("Quit Tanku?", &[]),
+            "Quit Tanku?"
+        );
         assert_eq!(
             format_confirmation_message("Quit Tanku?", &["claude".to_string(), "node".to_string()],),
             "Quit Tanku?\nRunning: claude, node"

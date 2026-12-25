@@ -10,7 +10,7 @@ const ORIGINAL: &str = "local config = {}\nconfig.remote = { enabled = true }\nr
 fn command(home: &Path) -> Command {
     let temp = home.join("tmp");
     fs::create_dir_all(&temp).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_tanku"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kaku"));
     command
         .env("HOME", home)
         .env("TMPDIR", temp)

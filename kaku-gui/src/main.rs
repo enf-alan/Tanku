@@ -137,7 +137,10 @@ pub use selection::SelectionMode;
 pub use termwindow::{set_window_class, set_window_position, TermWindow, ICON_DATA};
 
 #[derive(Debug, Parser)]
-#[command(about = "Tanku Terminal Emulator\nhttp://github.com/enf-alan/Tanku", version)]
+#[command(
+    about = "Tanku Terminal Emulator\nhttp://github.com/enf-alan/Tanku",
+    version
+)]
 struct Opt {
     /// Skip loading tanku.lua
     #[arg(long, short = 'n')]

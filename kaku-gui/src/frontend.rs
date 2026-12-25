@@ -383,7 +383,10 @@ pub fn open_tanku_config() {
 /// `tanku config` it needs the login shell's environment.
 pub fn open_tanku_ai_config() {
     let tanku_bin = shell_quote_program(&tanku_cli_program_for_spawn());
-    open_singleton_command("tanku-ai-config", login_shell_args(format!("{tanku_bin} ai")));
+    open_singleton_command(
+        "tanku-ai-config",
+        login_shell_args(format!("{tanku_bin} ai")),
+    );
 }
 
 /// Open the `tanku` menu in its own window and leave a shell there afterwards,
@@ -436,9 +439,12 @@ async fn spawn_command_window(args: Vec<String>) -> anyhow::Result<MuxWindowId> 
 
 /// Menu "Check for Updates...". When a staged package is already ready, ask
 /// before restarting (same overlay as toast). Otherwise open a tab that runs
-/// `tanku update` interactively so the CLI can prompt before install.
+/// `tanku update` interactively so the CLI can prompt before install. A build
+/// that does not update itself opens the releases page.
 pub fn check_for_updates_from_menu() {
-    if crate::update::staged_update_available().is_some() {
+    if !config::SELF_UPDATE {
+        wezterm_open_url::open_url(config::RELEASES_URL);
+    } else if crate::update::staged_update_available().is_some() {
         confirm_and_apply_update();
     } else {
         if config::configuration().restore_previous_session {
@@ -1708,7 +1714,7 @@ pub fn try_new() -> Result<Rc<GuiFrontEnd>, Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::{tanku_config_command, shell_quote_program};
+    use super::{shell_quote_program, tanku_config_command};
     use std::path::Path;
 
     #[test]

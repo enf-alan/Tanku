@@ -112,6 +112,17 @@ pub fn persist_initialized_state(shell: ManagedShell, config_version: u64) -> Re
     Ok(())
 }
 
+/// Kaku's wrapper for the `k` command, when Kaku is set up on this Mac too.
+pub fn kaku_k_wrapper(shell: &str) -> Option<PathBuf> {
+    let path = config::HOME_DIR
+        .join(".config")
+        .join("kaku")
+        .join(shell)
+        .join("bin")
+        .join("k");
+    path.exists().then_some(path)
+}
+
 fn managed_shell_state_path() -> PathBuf {
     config::user_config_path()
         .parent()

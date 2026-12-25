@@ -68,6 +68,13 @@ mod version;
 pub mod window;
 
 pub use crate::config::*;
+
+/// Whether Tanku may download and install a new version of itself. Its builds
+/// carry no Developer ID, so an update could not be verified before replacing
+/// the app. Every update entry opens `RELEASES_URL` instead.
+pub const SELF_UPDATE: bool = false;
+pub const RELEASES_URL: &str = "https://github.com/enf-alan/Tanku/releases";
+
 pub use background::*;
 pub use bell::*;
 pub use cell::*;
@@ -987,7 +994,9 @@ mod tests {
         ] {
             let mut config = crate::Config::default();
             config.color_scheme = Some(name.to_string());
-            let palette = config.resolve_color_scheme().expect("built-in Tanku scheme");
+            let palette = config
+                .resolve_color_scheme()
+                .expect("built-in Tanku scheme");
             assert_eq!(palette.background, Some(background.into()));
             assert_eq!(
                 config

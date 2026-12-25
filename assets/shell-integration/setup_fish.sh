@@ -859,6 +859,13 @@ cat <<'EOF' >"$TANKU_INIT_FILE"
 # === PATH ===
 fish_add_path "$HOME/.config/tanku/fish/bin"
 
+# Kaku installed beside Tanku keeps every shell outside Tanku.
+if test -f "$HOME/.config/kaku/fish/kaku.fish"; and test "$TERM_PROGRAM" != Tanku
+    if not set -q TMUX; or not set -q TANKU_SESSION
+        exit 0
+    end
+end
+
 # === Tanku session ===
 # tmux rewrites TERM_PROGRAM, so a tmux session started from Tanku needs the
 # exported marker to still count as Tanku. Other terminals set their own
@@ -1129,7 +1136,8 @@ function y
     rm -f -- $tmp
 end
 
-# k - AI chat CLI bundled with Tanku.
+# k - AI chat CLI bundled with Tanku. Kaku's own `k` keeps the name.
+if not functions -q k
 function k
     set -l k_cmd ""
     for _candidate in "$HOME/.config/tanku/fish/bin/k" "$HOME/Applications/Tanku.app/Contents/MacOS/k" "/Applications/Tanku.app/Contents/MacOS/k"
@@ -1143,6 +1151,7 @@ function k
         return 127
     end
     $k_cmd $argv
+end
 end
 EOF
 

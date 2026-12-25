@@ -313,21 +313,7 @@ config.send_composed_key_when_right_alt_is_pressed = true  -- default: right = C
 
 ## Updates
 
-Tanku checks GitHub for new releases in the background (enabled by default) and quietly downloads a newer version when it finds one. It never installs on its own: it shows a notification, and clicking it asks you to confirm first, since applying an update closes every window and stops running tasks.
-
-Turn off background checks entirely:
-
-```lua
-config.check_for_updates = false
-```
-
-Change how often it checks (default `10800`, i.e. every 3 hours):
-
-```lua
-config.check_for_updates_interval_seconds = 86400  -- once a day
-```
-
-You can always update manually with `tanku update` or from the app menu, regardless of these settings.
+Tanku does not check for or install updates by itself. "Check for Updates" in the app menu opens the [releases page](https://github.com/enf-alan/Tanku/releases), and `tanku update` prints its address.
 
 ## Custom Keybindings
 

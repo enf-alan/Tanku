@@ -184,7 +184,7 @@ jobs:
 
       - name: Guard silent write flush ok
         run: |
-          if grep -R -nE "write!\(.*\)\.ok\(\)|write_all\(.*\)\.ok\(\)|write_fmt\(.*\)\.ok\(\)|\.flush\(\)\.ok\(\)" --include='*.rs' term kaku kaku-gui mux; then
+          if grep -R -nE "write!\(.*\)\.ok\(\)|write_all\(.*\)\.ok\(\)|write_fmt\(.*\)\.ok\(\)|\.flush\(\)\.ok\(\)" --include='*.rs' term tanku kaku-gui mux; then
             echo "ERROR: write/flush must not silently ignore errors in core crates"
             exit 1
           fi
@@ -235,7 +235,7 @@ jobs:
         run: python3 scripts/test_notarize_retry.py
 
       - name: Restart process selection tests
-        run: python3 scripts/test_restart_kaku.py
+        run: python3 scripts/test_restart_tanku.py
 
       - name: Update helper tests
         run: python3 scripts/test_update_helper.py
@@ -256,7 +256,7 @@ jobs:
           set -euo pipefail
           command -v fish >/dev/null || brew install fish
           tests=(
-            assets/shell-integration/tests/normalize_kaku_source_line_smoke.sh
+            assets/shell-integration/tests/normalize_tanku_source_line_smoke.sh
             assets/shell-integration/tests/cleanup_legacy_inline_block_smoke.sh
             assets/shell-integration/tests/z_jump_provider_smoke.sh
             assets/shell-integration/tests/yazi_theme_smoke.sh
@@ -303,7 +303,7 @@ jobs:
           if ! command -v shellcheck >/dev/null 2>&1; then
             brew install shellcheck
           fi
-          # Lint the bundled bash integration scripts. kaku.sh is zsh and
+          # Lint the bundled bash integration scripts. tanku.sh is zsh and
           # state_common.sh is a sourced fragment, so scope to files with a bash
           # shebang (shellcheck cannot parse zsh). --severity=error catches the
           # recurring class such as SC2168 (`local` outside a function, #432/#441)
@@ -319,13 +319,13 @@ jobs:
           exit "$status"
 
       - name: Startup script lint
-        run: shellcheck scripts/measure_startup_kaku.sh scripts/bench_startup.sh scripts/check_startup_budget.sh scripts/test_startup.sh
+        run: shellcheck scripts/measure_startup_tanku.sh scripts/bench_startup.sh scripts/check_startup_budget.sh scripts/test_startup.sh
 
       - name: Cache Playwright and Chromium
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/kaku-browser
+            ${{ runner.temp }}/tanku-browser
             ~/Library/Caches/ms-playwright
           key: playwright-${{ runner.os }}-1.48.2
 
@@ -335,10 +335,10 @@ jobs:
       # Metal cases.
       - name: Browser terminal regressions
         env:
-          NODE_PATH: ${{ runner.temp }}/kaku-browser/node_modules
+          NODE_PATH: ${{ runner.temp }}/tanku-browser/node_modules
         run: |
-          if [ ! -d "$RUNNER_TEMP/kaku-browser/node_modules/playwright" ]; then
-            npm install --prefix "$RUNNER_TEMP/kaku-browser" --no-save playwright@1.48.2
+          if [ ! -d "$RUNNER_TEMP/tanku-browser/node_modules/playwright" ]; then
+            npm install --prefix "$RUNNER_TEMP/tanku-browser" --no-save playwright@1.48.2
           fi
-          "$RUNNER_TEMP/kaku-browser/node_modules/.bin/playwright" install chromium
+          "$RUNNER_TEMP/tanku-browser/node_modules/.bin/playwright" install chromium
           node --test crates/kaku-remote/tests/web.test.cjs

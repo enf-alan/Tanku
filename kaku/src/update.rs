@@ -11,6 +11,11 @@ pub struct UpdateCommand {
 
 impl UpdateCommand {
     pub fn run(&self) -> anyhow::Result<()> {
+        if !config::SELF_UPDATE {
+            println!("Tanku does not update itself. New versions are listed at:");
+            println!("  {}", config::RELEASES_URL);
+            return Ok(());
+        }
         imp::run(self.yes)
     }
 }

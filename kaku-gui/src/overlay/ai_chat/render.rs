@@ -1006,7 +1006,7 @@ mod tests {
     fn labelled_edge_draws_rules_quieter_than_the_label() {
         let pal = kaku_dark();
         let mut changes = Vec::new();
-        push_labelled_edge(&mut changes, &pal, "╭─", " Tanku AI ", "────╮", 12);
+        push_labelled_edge(&mut changes, &pal, "╭─", " Tanku AI ", "────╮", 13);
 
         let runs: Vec<(CellAttributes, String)> = changes
             .chunks(2)
@@ -1017,7 +1017,7 @@ mod tests {
             .collect();
         assert_eq!(runs[0], (pal.rule_cell(), "╭─".to_string()));
         assert_eq!(runs[1], (pal.border_dim_cell(), " Tanku AI ".to_string()));
-        // Clipped to the 12 columns left after the label.
+        // Clipped to the 13 columns left after the label.
         assert_eq!(runs[2], (pal.rule_cell(), "─".to_string()));
         assert_ne!(pal.rule_cell(), pal.border_dim_cell());
     }

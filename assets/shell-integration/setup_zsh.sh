@@ -934,6 +934,12 @@ cat <<EOF >"$TANKU_INIT_TMPFILE"
 
 export TANKU_ZSH_DIR="\$HOME/.config/tanku/zsh"
 
+# Kaku installed beside Tanku keeps every shell outside Tanku: loading a second
+# integration there would only rebind the same keys to the same widgets.
+if (( \${+functions[_kaku_select_left_char]} )) && [[ "\${TERM_PROGRAM:-}" != "Tanku" ]] && [[ -z "\${TMUX:-}" || -z "\${TANKU_SESSION:-}" ]]; then
+    return 0
+fi
+
 # Add Tanku managed bin to PATH (tanku wrapper and user tools)
 export PATH="\$TANKU_ZSH_DIR/bin:\$PATH"
 
@@ -1336,7 +1342,8 @@ alias glgp='git log --stat -p'
     rm -f -- "\$tmp"
 }
 
-# k - AI chat CLI bundled with Tanku.
+# k - AI chat CLI bundled with Tanku. Kaku's own \`k\` keeps the name.
+if ! (( \${+functions[k]} )); then
 'k'() {
     emulate -L zsh
     local k_cmd
@@ -1355,6 +1362,7 @@ alias glgp='git log --stat -p'
     fi
     "\$k_cmd" "\$@"
 }
+fi
 
 # Load Plugins (Performance Optimized)
 
@@ -2090,7 +2098,9 @@ ensure_tanku_tmux_integration() {
 ensure_tanku_tmux_integration
 
 # 5. Configure .zshrc
-PATH_LINE='[[ ":$PATH:" != *":$HOME/.config/tanku/zsh/bin:"* ]] && export PATH="$HOME/.config/tanku/zsh/bin:$PATH" # Tanku PATH Integration'
+# At the end of PATH: outside Tanku its yazi wrapper must not hide another one.
+# Inside Tanku, tanku.zsh puts the folder first.
+PATH_LINE='[[ ":$PATH:" != *":$HOME/.config/tanku/zsh/bin:"* ]] && export PATH="$PATH:$HOME/.config/tanku/zsh/bin" # Tanku PATH Integration'
 SOURCE_LINE='[[ -f "$HOME/.config/tanku/zsh/tanku.zsh" ]] && source "$HOME/.config/tanku/zsh/tanku.zsh" # Tanku Shell Integration'
 LEGACY_INLINE_BLOCK_PRESERVED=0
 

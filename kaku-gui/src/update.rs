@@ -768,6 +768,10 @@ pub fn start_update_checker() {
             crate::frontend::activate_pane_from_notification(pane_id);
         });
 
+        if !config::SELF_UPDATE {
+            return;
+        }
+
         // Check if we just completed an update and show notification
         check_update_completed();
 

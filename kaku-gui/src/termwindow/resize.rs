@@ -1386,7 +1386,10 @@ mod tests {
             WindowState::HOTKEY_WINDOW,
             WindowState::HOTKEY_WINDOW | WindowState::MAXIMIZED,
         ] {
-            assert_eq!(super::font_size_state_name(state), ".tanku_hotkey_font_size");
+            assert_eq!(
+                super::font_size_state_name(state),
+                ".tanku_hotkey_font_size"
+            );
         }
         let source = include_str!("resize.rs")
             .split("#[cfg(test)]")

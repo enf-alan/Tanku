@@ -58,7 +58,7 @@ const NO_ERR: OSStatus = 0;
 const K_EVENT_CLASS_KEYBOARD: u32 = 0x6b657962;
 const K_EVENT_HOT_KEY_PRESSED: u32 = 6;
 
-const HOTKEY_SIGNATURE: u32 = u32::from_be_bytes(*b"TANKU");
+const HOTKEY_SIGNATURE: u32 = u32::from_be_bytes(*b"TNKU");
 const HOTKEY_ID: u32 = 1;
 
 const SHIFT_KEY: u32 = 1 << 9;

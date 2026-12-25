@@ -34,7 +34,7 @@ mod config_tui;
 mod diagnostics;
 mod doctor;
 mod init;
-mod tanku_theme;
+mod kaku_theme;
 mod reset;
 mod shell;
 mod tui_core;
@@ -879,15 +879,14 @@ fn select_main_menu_command() -> anyhow::Result<Option<SubCommand>> {
 
         let mut out = String::new();
         out.push_str("\r\n");
-        out.push_str(&format!("{green}  _  __      _          {reset}\r\n"));
-        out.push_str(&format!("{green} | |/ /     | |         {reset}\r\n"));
-        out.push_str(&format!("{green} | ' / __ _ | | __ _   _ {reset}\r\n"));
-        out.push_str(&format!("{green} |  < / _` || |/ /| | | |{reset}\r\n"));
+        out.push_str(&format!("{green}  _____           _          {reset}\r\n"));
+        out.push_str(&format!("{green} |_   _|_ _ _ __ | | ___   _ {reset}\r\n"));
+        out.push_str(&format!("{green}   | |/ _` | '_ \\| |/ / | | |{reset}\r\n"));
         out.push_str(&format!(
-            "{green} | . \\ (_| ||   < | |_| |{reset}  {purple_bold}https://github.com/enf-alan/Tanku{reset}\r\n"
+            "{green}   | | (_| | | | |   <| |_| |{reset}  {purple_bold}https://github.com/enf-alan/Tanku{reset}\r\n"
         ));
         out.push_str(&format!(
-            "{green} |_|\\_\\__,_||_|\\_\\ \\__,_|{reset}  {green}An AI-friendly Mac terminal, ready out of the box.{reset}\r\n"
+            "{green}   |_|\\__,_|_| |_|_|\\_\\\\__,_|{reset}  {green}An AI-friendly Mac terminal, ready out of the box.{reset}\r\n"
         ));
         out.push_str("\r\n");
         for (idx, (name, desc, _)) in MENU_ITEMS.iter().enumerate() {

@@ -1,5 +1,7 @@
 use crate::quad::TripleLayerQuadAllocator;
-use crate::termwindow::render::{forces_opaque_tanku_tui_window_background, RenderScreenLineParams};
+use crate::termwindow::render::{
+    forces_opaque_tanku_tui_window_background, RenderScreenLineParams,
+};
 use crate::utilsprites::RenderMetrics;
 use config::ConfigHandle;
 use mux::renderable::RenderableDimensions;

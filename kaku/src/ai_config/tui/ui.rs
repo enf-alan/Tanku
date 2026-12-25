@@ -117,14 +117,14 @@ fn render_tools(frame: &mut ratatui::Frame, area: Rect, app: &App) {
         let header_selected =
             is_current_tool && tool.tool == Tool::TankuAssistant && app.field_index == 0;
 
-        let tool_style = if header_selected || (is_current_tool && tool.tool != Tool::TankuAssistant)
-        {
-            Style::default().fg(primary()).add_modifier(Modifier::BOLD)
-        } else if tool.installed {
-            Style::default().fg(success()).add_modifier(Modifier::BOLD)
-        } else {
-            Style::default().fg(muted())
-        };
+        let tool_style =
+            if header_selected || (is_current_tool && tool.tool != Tool::TankuAssistant) {
+                Style::default().fg(primary()).add_modifier(Modifier::BOLD)
+            } else if tool.installed {
+                Style::default().fg(success()).add_modifier(Modifier::BOLD)
+            } else {
+                Style::default().fg(muted())
+            };
 
         let mut header = Line::from(vec![
             Span::styled(

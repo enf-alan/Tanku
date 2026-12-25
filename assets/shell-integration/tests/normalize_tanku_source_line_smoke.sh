@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-PATH_LINE='[[ ":$PATH:" != *":$HOME/.config/tanku/zsh/bin:"* ]] && export PATH="$HOME/.config/tanku/zsh/bin:$PATH" # Tanku PATH Integration'
+PATH_LINE='[[ ":$PATH:" != *":$HOME/.config/tanku/zsh/bin:"* ]] && export PATH="$PATH:$HOME/.config/tanku/zsh/bin" # Tanku PATH Integration'
 SOURCE_LINE='[[ -f "$HOME/.config/tanku/zsh/tanku.zsh" ]] && source "$HOME/.config/tanku/zsh/tanku.zsh" # Tanku Shell Integration'
 
 normalize_tanku_path_line_file() {

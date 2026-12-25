@@ -464,7 +464,9 @@ mod imp {
             std::fs::read_to_string(&zshrc).with_context(|| format!("read {}", zshrc.display()))?;
         let filtered: Vec<&str> = original
             .lines()
-            .filter(|line| !line.contains(TANKU_SOURCE_PATTERN) && !line.contains(TANKU_PATH_MARKER))
+            .filter(|line| {
+                !line.contains(TANKU_SOURCE_PATTERN) && !line.contains(TANKU_PATH_MARKER)
+            })
             .collect();
         let removed_managed_lines = filtered.len() != original.lines().count();
 
@@ -853,8 +855,7 @@ mod imp {
 
         #[test]
         fn active_tmux_source_line_is_detected() {
-            let line =
-                r#"source-file "$HOME/.config/tanku/tmux/tanku.tmux.conf" # Tanku tmux Integration"#;
+            let line = r#"source-file "$HOME/.config/tanku/tmux/tanku.tmux.conf" # Tanku tmux Integration"#;
             assert!(is_active_tanku_tmux_source_line(line));
         }
 

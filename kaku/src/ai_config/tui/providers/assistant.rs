@@ -243,7 +243,9 @@ pub(in crate::ai_config::tui) fn extract_tanku_assistant_fields(raw: &str) -> Ve
     extract_tanku_assistant_fields_with_model_options(raw, model_options)
 }
 
-pub(in crate::ai_config::tui) fn render_tanku_assistant_config(cfg: &TankuAssistantConfig) -> String {
+pub(in crate::ai_config::tui) fn render_tanku_assistant_config(
+    cfg: &TankuAssistantConfig,
+) -> String {
     let mut out = String::new();
     out.push_str("# Tanku Assistant configuration\n");
     out.push_str(

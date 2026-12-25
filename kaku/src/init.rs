@@ -211,6 +211,11 @@ exit 127
     }
 
     fn install_k_wrapper(shell: ManagedShell) -> anyhow::Result<()> {
+        // `k` stays Kaku's when Kaku is installed beside Tanku.
+        if crate::shell::kaku_k_wrapper(shell.name()).is_some() {
+            return Ok(());
+        }
+
         let k_path = k_wrapper_path(shell);
         let k_dir = k_path
             .parent()

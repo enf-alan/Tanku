@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea or improvement for Kaku
+about: Suggest an idea or improvement for Tanku
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''
@@ -12,7 +12,7 @@ What problem are you trying to solve?
 
 ## Proposed behavior
 
-What should Kaku do?
+What should Tanku do?
 
 ## Use case
 

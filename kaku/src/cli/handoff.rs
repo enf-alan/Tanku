@@ -248,7 +248,9 @@ impl Handoff {
             return Ok(());
         }
 
-        let temp_dir = tempfile::Builder::new().prefix("tanku-handoff-").tempdir()?;
+        let temp_dir = tempfile::Builder::new()
+            .prefix("tanku-handoff-")
+            .tempdir()?;
         let rc_path = temp_dir.path().join("exit_code");
         let rc_tmp = temp_dir.path().join("exit_code.tmp");
         let capture_lines = self.lines.unwrap_or(0);

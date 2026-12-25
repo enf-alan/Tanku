@@ -3221,10 +3221,10 @@ mod tests {
     fn file_hyperlink_rule_matches_bare_relative_paths() {
         let rules = default_hyperlink_rules();
 
-        assert!(Rule::match_hyperlinks("kaku/src/tanku_theme.rs", &rules)
+        assert!(Rule::match_hyperlinks("kaku/src/kaku_theme.rs", &rules)
             .into_iter()
             .any(|m| m.range == (0..22)
-                && m.link == Arc::new(Hyperlink::new_implicit("file://kaku/src/tanku_theme.rs"))));
+                && m.link == Arc::new(Hyperlink::new_implicit("file://kaku/src/kaku_theme.rs"))));
     }
 
     #[test]
@@ -3232,13 +3232,13 @@ mod tests {
         let rules = default_hyperlink_rules();
 
         assert_eq!(
-            Rule::match_hyperlinks("https://example.com/kaku/src/tanku_theme.rs", &rules)
+            Rule::match_hyperlinks("https://example.com/kaku/src/kaku_theme.rs", &rules)
                 .into_iter()
                 .next(),
             Some(RuleMatch {
                 range: 0..42,
                 link: Arc::new(Hyperlink::new_implicit(
-                    "https://example.com/kaku/src/tanku_theme.rs",
+                    "https://example.com/kaku/src/kaku_theme.rs",
                 )),
             })
         );

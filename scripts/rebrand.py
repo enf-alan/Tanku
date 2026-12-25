@@ -8,7 +8,8 @@ before merging it, so the merge shows only real changes and no name conflicts:
     <copy this script in>  python3 scripts/rebrand.py  &&  git commit -am "Kaku <version> as Tanku"
     git switch main && git merge upstream-tanku
 
-It is safe to run twice. What must keep the Kaku name is in PROTECTED (crates,
+Do not run it on Tanku's own branches: they name Kaku on purpose in places (the
+shell files that share a Mac with it, the credits). What must keep the Kaku name is in PROTECTED (crates,
 the `kaku` terminfo entry, theme names, the relay's wire protocol, links and
 credits) and SKIP.
 """
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 SKIP = re.compile(
     r"^(deps/|crates/wezterm-version/|assets/vendor/|assets/fonts/|crates/kaku-relay/|crates/kaku-remote/assets/"
-    r"|skills/|\.agents/|\.claude/references/|\.github/|README|LICENSE|NOTICE|CONTRIBUT"
+    r"|skills/|\.agents/|\.claude/references/|\.github/(FUNDING|RELEASE_NOTES)|README|LICENSE|NOTICE|CONTRIBUT"
     r"|docs/(incidents|config-versions|release-)|scripts/rebrand\.py$"
     r"|(.*/)?Cargo\.(toml|lock)$|kaku-gui/src/termwindow/(link_corpus|wrapped_link)\.rs$)"
 )
@@ -37,12 +38,14 @@ PROTECTED = re.compile(
             # Crates, their folders and the GUI binary.
             r"kaku[-_]gui(?:_lib)?",
             r"KAKU-GUI|Kaku-GUI",
+            r"\bkaku_theme\b",
+            r"CARGO_BIN_EXE_kaku",
             r"kaku_(?:remote|ai_utils|unicode_names)(?=::|\b)",
             r"kaku-remote(?!(?:-relay)?\.json)",
             r"kaku-(?:relay|ai-utils|unicode-names|web|share)",
             r"(?<![\w-])kaku::",
             r"-p kaku\b",
-            r"kaku/(?:src|tests|Cargo\.toml|AGENTS)",
+            r"kaku/(?:src|tests|Cargo\.toml|AGENTS|`)",
             # The terminfo entry: TERM=kaku.
             r"kaku\.terminfo",
             r"6b/\.?kaku",
@@ -73,6 +76,8 @@ PROTECTED = re.compile(
 FIRST = [
     ("fun.tw93.kaku", "me.enf.tanku"),
     ("dev.kaku", "me.enf.tanku"),
+    # A four-byte macOS signature.
+    ('b"KAKU"', 'b"TNKU"'),
 ]
 
 
