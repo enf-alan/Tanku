@@ -18,9 +18,15 @@ Tanku is a fork of [Kaku](https://github.com/tw93/Kaku) by Tw93, which is built 
 
 Tanku can be installed beside Kaku. It has its own app, `tanku` command, settings in `~/.config/tanku` and saved windows. If Kaku is installed too, the `k` command stays Kaku's.
 
-## Build and install
+## Download
 
-There are no signed downloads. Build it on your Mac (Rust and the Xcode command line tools are needed):
+[Releases](https://github.com/enf-alan/Tanku/releases) has a disk image for Apple silicon Macs. Drag Tanku to Applications. It is not signed with an Apple certificate, so macOS blocks the first start: open System Settings > Privacy & Security and click Open Anyway. Then run `/Applications/Tanku.app/Contents/MacOS/tanku init` once to set up the shell.
+
+Tanku does not update itself. Check for Updates opens the releases page.
+
+## Build it yourself
+
+You need Rust and the Xcode command line tools:
 
 ```bash
 PROFILE=release-opt ./scripts/build.sh --app-only --native-arch
