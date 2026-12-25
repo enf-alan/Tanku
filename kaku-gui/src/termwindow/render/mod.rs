@@ -502,8 +502,10 @@ impl crate::TermWindow {
         let padding_top = padding_top as f32;
         let padding_bottom = padding_bottom as f32;
 
+        let border = self.get_os_border();
         let horizontal_gap = self.dimensions.pixel_width as f32
             - self.terminal_size.pixel_width as f32
+            - (border.left + border.right).get() as f32
             - padding_left
             - if self.show_scroll_bar && padding_right.is_zero() {
                 h_context.pixel_cell
@@ -525,7 +527,6 @@ impl crate::TermWindow {
             HorizontalWindowContentAlignment::Right => horizontal_gap,
         };
         let top_gap = if self.layout_uses_edge_to_edge_padding() {
-            let border = self.get_os_border();
             row_slack_inside_os_borders(
                 vertical_gap,
                 border.top.get() as f32,
@@ -538,7 +539,6 @@ impl crate::TermWindow {
             // Rows rarely fill the height exactly. Share the leftover evenly
             // between the configured top and bottom gaps rather than adding
             // the entire remainder below the output, fullscreen included.
-            let border = self.get_os_border();
             split_row_slack(
                 row_slack_inside_os_borders(
                     vertical_gap,

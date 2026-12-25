@@ -1,7 +1,7 @@
 use crate::inputmap::InputMap;
 use config::keyassignment::{ClipboardCopyDestination, ClipboardPasteSource, *};
 use config::window::WindowLevel;
-use config::{ConfigHandle, DeferredKeyCode};
+use config::{ConfigHandle, DeferredKeyCode, TabBarPosition};
 use mux::domain::DomainState;
 use mux::Mux;
 use ordered_float::NotNan;
@@ -238,6 +238,17 @@ impl CommandDef {
             ResetFontAndWindowSize,
             ScrollToTop,
             ScrollToBottom,
+            SetTabBarPosition(TabBarPosition::Bottom),
+            SetTabBarPosition(TabBarPosition::Top),
+            SetTabBarPosition(TabBarPosition::Left),
+            SetTabBarPosition(TabBarPosition::Right),
+            SetTabBarRows(1),
+            SetTabBarRows(2),
+            SetTabBarRows(3),
+            SetTabBarSideLines(1),
+            SetTabBarSideLines(2),
+            SetTabBarSideLines(3),
+            ResetTabBar,
             // Window menu
             ToggleFullScreen,
             CenterWindow,
@@ -708,7 +719,8 @@ impl CommandDef {
         };
 
         let mut commands = Self::actions_for_palette_and_menubar(config);
-        commands.retain(|cmd| !cmd.menubar.is_empty());
+        commands
+            .retain(|cmd| !cmd.menubar.is_empty() && tab_bar_choice_applies(config, &cmd.action));
 
         // Prefer to put the menus in this order
         let mut order: Vec<&'static str> = vec!["Tanku", "Shell", "Edit", "View", "Window", "Help"];
@@ -758,6 +770,11 @@ impl CommandDef {
                     ResetFontAndWindowSize => 40,
                     ScrollToTop => 50,
                     ScrollToBottom => 51,
+                    // The "Tab Bar" submenu.
+                    SetTabBarPosition(position) => 600 + *position as usize,
+                    SetTabBarRows(rows) => 610 + (*rows).min(9),
+                    SetTabBarSideLines(lines) => 620 + (*lines).min(9),
+                    ResetTabBar => 630,
                     _ => 500,
                 },
                 "Window" => match action {
@@ -819,7 +836,8 @@ impl CommandDef {
                 "View" => match rank {
                     0..=42 => 1,  // Font size group
                     43..=48 => 2, // Command Palette
-                    _ => 3,       // Scroll
+                    600.. => rank / 10,
+                    _ => 3, // Scroll
                 },
                 "Window" => match rank {
                     0..=16 => 1,  // Hide, FullScreen, AlwaysOnTop, TouchMode
@@ -846,6 +864,7 @@ impl CommandDef {
             });
 
             let mut prev_group: Option<usize> = None;
+            let mut prev_sub_group: Option<usize> = None;
             let mut next_index = 0;
             for cmd in menu_commands {
                 let rank = command_rank_for_menu(title, &cmd.action);
@@ -977,9 +996,21 @@ impl CommandDef {
                 // Fill out any submenu hierarchy
                 for sub_title in cmd.menubar.iter().skip(1) {
                     let parent = submenu;
-                    submenu = parent.get_or_create_sub_menu(sub_title, |_menu| {});
-                    if let Some(container) = parent.item_with_title(sub_title) {
-                        container.set_tag(TANKU_MENU_ITEM_TAG);
+                    if parent.item_with_title(sub_title).is_none() {
+                        if prev_group.is_some() {
+                            insert_owned(&parent, &MenuItem::new_separator(), &mut next_index);
+                        }
+                        let container = MenuItem::new_with(sub_title, None, "");
+                        container.set_sub_menu(&Menu::new_with_title(sub_title));
+                        insert_owned(&parent, &container, &mut next_index);
+                        prev_sub_group = None;
+                    }
+                    submenu = parent.get_sub_menu(sub_title);
+                    if prev_sub_group
+                        .replace(group)
+                        .is_some_and(|prev| prev != group)
+                    {
+                        submenu.add_item(&MenuItem::new_separator());
                     }
                 }
 
@@ -1024,11 +1055,17 @@ impl CommandDef {
                     .map(|(key, _)| key_code_to_equivalent(key))
                     .unwrap_or_else(String::new);
 
-                let item = MenuItem::new_with(
-                    &cmd.brief,
-                    Some(tanku_perform_key_assignment_sel),
-                    &short_cut,
-                );
+                // "Tab Bar: Left" for the palette is "Left" under "Tab Bar".
+                let title = match cmd.menubar {
+                    [_, .., sub_title] => cmd
+                        .brief
+                        .strip_prefix(sub_title)
+                        .and_then(|rest| rest.strip_prefix(": "))
+                        .unwrap_or(&cmd.brief),
+                    _ => &cmd.brief,
+                };
+                let item =
+                    MenuItem::new_with(title, Some(tanku_perform_key_assignment_sel), &short_cut);
                 if cmd.menubar.len() == 1 {
                     insert_owned(&submenu, &item, &mut next_index);
                 } else {
@@ -1062,6 +1099,9 @@ impl CommandDef {
                 item.set_represented_item(RepresentedItem::KeyAssignment(cmd.action.clone()));
                 if let Some(checked) = WindowMenuToggleStates::load().state_for(&cmd.action) {
                     item.set_state(checked);
+                }
+                if tab_bar_choice_is_on(config, &cmd.action) {
+                    item.set_state(true);
                 }
             }
         }
@@ -2282,6 +2322,44 @@ pub fn derive_command_from_key_assignment(action: &KeyAssignment) -> Option<Comm
             menubar: &[],
             icon: None,
         },
+        SetTabBarPosition(position) => CommandDef {
+            brief: format!("Tab Bar: {}", position.name()).into(),
+            doc: "Move the tab bar to this side of the window, for all windows".into(),
+            keys: vec![],
+            args: &[ArgType::ActiveWindow],
+            menubar: &["View", "Tab Bar"],
+            icon: None,
+        },
+        SetTabBarRows(rows) => CommandDef {
+            brief: match rows {
+                0 | 1 => "Tab Bar: 1 Row".into(),
+                rows => format!("Tab Bar: Up to {rows} Rows").into(),
+            },
+            doc: "Rows a top or bottom tab bar may wrap its tabs over".into(),
+            keys: vec![],
+            args: &[ArgType::ActiveWindow],
+            menubar: &["View", "Tab Bar"],
+            icon: None,
+        },
+        SetTabBarSideLines(lines) => CommandDef {
+            brief: match lines {
+                0 | 1 => "Tab Bar: 1 Line per Side Tab".into(),
+                lines => format!("Tab Bar: {lines} Lines per Side Tab").into(),
+            },
+            doc: "Height of each tab in a left or right tab bar".into(),
+            keys: vec![],
+            args: &[ArgType::ActiveWindow],
+            menubar: &["View", "Tab Bar"],
+            icon: None,
+        },
+        ResetTabBar => CommandDef {
+            brief: "Tab Bar: Reset".into(),
+            doc: "Forget the tab bar choices made in the app and use the config file".into(),
+            keys: vec![],
+            args: &[ArgType::ActiveWindow],
+            menubar: &["View", "Tab Bar"],
+            icon: None,
+        },
         ToggleTouchMode => CommandDef {
             brief: "Touch Mode".into(),
             doc: "Enable remote touch controls (tab close buttons and long-press menus) in this window".into(),
@@ -2812,6 +2890,17 @@ fn compute_default_actions() -> Vec<KeyAssignment> {
         ShowTabNavigator,
         RenameCurrentTab,
         ToggleTouchMode,
+        SetTabBarPosition(TabBarPosition::Bottom),
+        SetTabBarPosition(TabBarPosition::Top),
+        SetTabBarPosition(TabBarPosition::Left),
+        SetTabBarPosition(TabBarPosition::Right),
+        SetTabBarRows(1),
+        SetTabBarRows(2),
+        SetTabBarRows(3),
+        SetTabBarSideLines(1),
+        SetTabBarSideLines(2),
+        SetTabBarSideLines(3),
+        ResetTabBar,
         // ----------------- Help
         OpenUri("https://github.com/enf-alan/Tanku".to_string()),
         OpenUri("https://github.com/enf-alan/Tanku/issues/".to_string()),
@@ -2819,6 +2908,51 @@ fn compute_default_actions() -> Vec<KeyAssignment> {
         // ----------------- Misc
         OpenLinkAtMouseCursor,
     ]
+}
+
+/// Whether a tab bar choice does anything where the bar is now: rows are for
+/// a top or bottom bar, lines per tab for a side bar. True for every other
+/// action.
+pub fn tab_bar_choice_applies(config: &config::Config, action: &KeyAssignment) -> bool {
+    match action {
+        SetTabBarRows(_) => !config.tab_bar_position().is_side(),
+        SetTabBarSideLines(_) => config.tab_bar_position().is_side(),
+        _ => true,
+    }
+}
+
+/// Whether `action` picks what the tab bar uses now, for its check mark.
+pub fn tab_bar_choice_is_on(config: &config::Config, action: &KeyAssignment) -> bool {
+    match action {
+        SetTabBarPosition(position) => config.tab_bar_position() == *position,
+        SetTabBarRows(rows) => config.tab_bar_rows == *rows,
+        SetTabBarSideLines(lines) => config.tab_bar_side_lines == *lines,
+        _ => false,
+    }
+}
+
+/// The "Tab Bar" part of a tab's right-click menu, between separators.
+pub fn tab_bar_menu_groups(config: &config::Config) -> Vec<Vec<(String, KeyAssignment)>> {
+    let sizes = |action: fn(usize) -> KeyAssignment| (1..=3).map(action).collect::<Vec<_>>();
+    vec![
+        TabBarPosition::ALL.map(SetTabBarPosition).to_vec(),
+        sizes(SetTabBarRows),
+        sizes(SetTabBarSideLines),
+        vec![ResetTabBar],
+    ]
+    .into_iter()
+    .map(|group| {
+        group
+            .into_iter()
+            .filter(|action| tab_bar_choice_applies(config, action))
+            .filter_map(|action| {
+                let brief = derive_command_from_key_assignment(&action)?.brief;
+                Some((brief.trim_start_matches("Tab Bar: ").to_string(), action))
+            })
+            .collect::<Vec<_>>()
+    })
+    .filter(|group| !group.is_empty())
+    .collect()
 }
 
 #[cfg(test)]
@@ -3112,6 +3246,41 @@ mod tests {
         assert!(CommandDef::actions_for_palette_and_menubar(&config)
             .iter()
             .any(|cmd| cmd.action == KeyAssignment::ToggleTouchMode && cmd.menubar == ["Window"]));
+    }
+
+    #[test]
+    fn tab_bar_choices_are_in_the_palette_and_a_view_submenu() {
+        let config = ConfigHandle::default_config();
+        let groups = super::tab_bar_menu_groups(&config);
+        let titles: Vec<Vec<&str>> = groups
+            .iter()
+            .map(|group| group.iter().map(|(title, _)| title.as_str()).collect())
+            .collect();
+        // Lines per tab only show for a side bar.
+        assert_eq!(
+            titles,
+            [
+                vec!["Bottom", "Top", "Left", "Right"],
+                vec!["1 Row", "Up to 2 Rows", "Up to 3 Rows"],
+                vec!["Reset"],
+            ]
+        );
+        let on: Vec<&str> = groups
+            .iter()
+            .flatten()
+            .filter(|(_, action)| super::tab_bar_choice_is_on(&config, action))
+            .map(|(title, _)| title.as_str())
+            .collect();
+        assert_eq!(on, ["Top", "1 Row"], "the schema default is a top bar");
+
+        let palette = CommandDef::actions_for_palette_only(&config);
+        let menubar = CommandDef::actions_for_palette_and_menubar(&config);
+        for (_, action) in groups.iter().flatten() {
+            assert!(palette.iter().any(|cmd| cmd.action == *action));
+            assert!(menubar
+                .iter()
+                .any(|cmd| cmd.action == *action && cmd.menubar == ["View", "Tab Bar"]));
+        }
     }
 
     #[test]

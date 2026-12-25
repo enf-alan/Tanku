@@ -348,35 +348,44 @@ impl crate::TermWindow {
                     // would stack two semi-transparent quads, making the top
                     // strip read as a darker, near-opaque band under
                     // window_background_opacity < 1, so skip it in that case.
-                    let top_fill_height = if self.show_tab_bar && !self.config.tab_bar_at_bottom {
-                        0.0
-                    } else if super::borders::integrated_buttons_top_inset(
-                        &self.config,
-                        self.effective_layout_window_state(),
-                        self.show_tab_bar && !self.config.tab_bar_at_bottom,
-                        self.dimensions.dpi as f32,
-                    ) > 0
-                    {
-                        0.0
-                    } else {
-                        border.top.get() as f32
-                    };
+                    // The side strips start below it in both cases.
+                    let border_top = border.top.get() as f32;
+                    let (top_fill_height, title_strip_height) =
+                        if self.show_tab_bar && !self.config.tab_bar_at_bottom {
+                            (0.0, 0.0)
+                        } else if super::borders::integrated_buttons_top_inset(
+                            &self.config,
+                            self.effective_layout_window_state(),
+                            false,
+                            self.dimensions.dpi as f32,
+                        ) > 0
+                        {
+                            (0.0, border_top)
+                        } else {
+                            (border_top, 0.0)
+                        };
                     // Same reasoning as top: only cover the OS border + padding.
                     // The tab bar paints its own transparent background.
                     // When tab bar is at bottom, it covers the bottom border area,
                     // so only fill the padding area.
-                    let bottom_fill_height = if self.show_tab_bar && self.config.tab_bar_at_bottom {
+                    let bottom_tab_bar = self.bottom_tab_bar_visible();
+                    let bottom_fill_height = if bottom_tab_bar {
                         padding_bottom
                     } else {
                         padding_bottom + border.bottom.get() as f32
                     };
+                    // A side tab bar paints its own column, so every strip
+                    // stays inside the part of the window beside it.
+                    let (strips_left, strips_right) = self.beside_side_bar();
+                    let strips_width = (strips_right - strips_left).max(0.0);
+                    let window_width = self.dimensions.pixel_width as f32;
                     let right_fill_width = self.effective_right_padding(&self.config) as f32
-                        + border.right.get() as f32;
+                        + border.right.get() as f32
+                        - (window_width - strips_right);
                     // Use content_left_inset() to include content-alignment gap;
                     // the leftmost pane background will start at this boundary so
                     // the two regions don't overlap.
-                    let left_fill_width = self.content_left_inset();
-                    let window_width = self.dimensions.pixel_width as f32;
+                    let left_fill_width = self.content_left_inset() - strips_left;
                     let window_height = self.dimensions.pixel_height as f32;
 
                     if top_fill_height > 0.0 {
@@ -384,9 +393,9 @@ impl crate::TermWindow {
                             &mut layers,
                             0,
                             euclid::rect(
+                                strips_left,
                                 0.0,
-                                0.0,
-                                window_width,
+                                strips_width,
                                 top_fill_height.min(window_height),
                             ),
                             strip_background,
@@ -400,9 +409,9 @@ impl crate::TermWindow {
                             &mut layers,
                             0,
                             euclid::rect(
-                                0.0,
+                                strips_left,
                                 (window_height - clamped_height).max(0.0),
-                                window_width,
+                                strips_width,
                                 clamped_height,
                             ),
                             strip_background,
@@ -419,16 +428,12 @@ impl crate::TermWindow {
                     } else {
                         0.0
                     };
-                    let tab_bar_bottom_height =
-                        if self.show_tab_bar && self.config.tab_bar_at_bottom {
-                            tab_bar_height
-                        } else {
-                            0.0
-                        };
-                    let side_fill_y = (top_fill_height + tab_bar_top_height).min(window_height);
+                    let tab_bar_bottom_height = if bottom_tab_bar { tab_bar_height } else { 0.0 };
+                    let side_fill_y = (top_fill_height + title_strip_height + tab_bar_top_height)
+                        .min(window_height);
                     // When tab bar is at bottom, side fills should extend to tab bar top,
                     // not to (bottom_fill_height + tab_bar_height) which would leave a gap.
-                    let side_fill_height = if self.show_tab_bar && self.config.tab_bar_at_bottom {
+                    let side_fill_height = if bottom_tab_bar {
                         (window_height - side_fill_y - tab_bar_height).max(0.0)
                     } else {
                         (window_height
@@ -438,12 +443,12 @@ impl crate::TermWindow {
                     };
 
                     if right_fill_width > 0.0 {
-                        let clamped_width = right_fill_width.min(window_width);
+                        let clamped_width = right_fill_width.min(strips_width);
                         self.filled_rectangle(
                             &mut layers,
                             0,
                             euclid::rect(
-                                window_width - clamped_width,
+                                strips_right - clamped_width,
                                 side_fill_y,
                                 clamped_width,
                                 side_fill_height,
@@ -454,11 +459,11 @@ impl crate::TermWindow {
                     }
 
                     if left_fill_width > 0.0 {
-                        let clamped_width = left_fill_width.min(window_width);
+                        let clamped_width = left_fill_width.min(strips_width);
                         self.filled_rectangle(
                             &mut layers,
                             0,
-                            euclid::rect(0.0, side_fill_y, clamped_width, side_fill_height),
+                            euclid::rect(strips_left, side_fill_y, clamped_width, side_fill_height),
                             strip_background,
                         )
                         .context("filled_rectangle for transparent left strip")?;

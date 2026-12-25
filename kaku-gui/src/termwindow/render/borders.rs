@@ -69,8 +69,9 @@ impl crate::TermWindow {
         let is_fullscreen = self.layout_is_effective_fullscreen();
         // Keep border geometry consistent with pane layout.
         // In fullscreen we still need user window_frame border widths;
-        // OS border (eg: notch safe-area) is merged by get_os_border().
-        let border_dimensions = self.get_os_border();
+        // OS border (eg: notch safe-area) is merged by window_frame_border().
+        // A side tab bar paints its own column.
+        let border_dimensions = self.window_frame_border();
         let fullscreen_border_color = border_dimensions.color;
 
         if border_dimensions.top.get() > 0
@@ -112,10 +113,11 @@ impl crate::TermWindow {
                         top_tab_bar_visible && !self.config.use_fancy_tab_bar,
                         pane_background,
                     );
+                    let (left, right) = self.beside_side_bar();
                     self.filled_rectangle(
                         layers,
                         1,
-                        euclid::rect(0.0, 0.0, width, border_top),
+                        euclid::rect(left, 0.0, right - left, border_top),
                         background,
                     )?;
                 } else {
@@ -294,7 +296,8 @@ impl crate::TermWindow {
         border
     }
 
-    pub fn get_os_border(&self) -> window::parameters::Border {
+    /// The border without a side tab bar; `get_os_border` adds that.
+    pub(crate) fn window_frame_border(&self) -> window::parameters::Border {
         let mut border = Self::get_os_border_impl(
             &self.os_parameters,
             &self.config,

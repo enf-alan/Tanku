@@ -397,7 +397,8 @@ impl CharSelector {
         } else {
             0.
         };
-        let (padding_left, padding_top) = term_window.padding_left_top();
+        let (_, padding_top) = term_window.padding_left_top();
+        let content_left = term_window.content_left_inset();
         let border = term_window.get_os_border();
         let top_pixel_y = top_bar_height + padding_top + border.top.get() as f32;
 
@@ -532,7 +533,7 @@ impl CharSelector {
                     pixel_cell: metrics.cell_size.width as f32,
                 },
                 bounds: euclid::rect(
-                    padding_left,
+                    content_left,
                     top_pixel_y,
                     size.cols as f32 * term_window.render_metrics.cell_size.width as f32,
                     size.rows as f32 * term_window.render_metrics.cell_size.height as f32,

@@ -16,6 +16,13 @@ use std::time::Duration;
 
 const TANKU_AUTO_COLOR_SCHEME_EXPR: &str = "(wezterm.gui and wezterm.gui.get_appearance() or 'Dark'):find('Dark') and 'Kaku Dark' or 'Kaku Light'";
 
+/// Rows of the Settings screen that are not lines of tanku.lua: the tab bar
+/// choices, which the app keeps in `tab_bar.json`.
+const TAB_BAR_POSITION: &str = "__tabbar_position__";
+const TAB_BAR_ROWS: &str = "__tabbar_rows__";
+const TAB_BAR_SIDE_LINES: &str = "__tabbar_side_lines__";
+const TAB_BAR_SIDE_WIDTH: &str = "__tabbar_side_width__";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum NormalModeAction {
     ExitAndSave,
@@ -42,6 +49,7 @@ pub fn run(
     }
     let mut app = App::new(config_path);
     app.load_config();
+    app.load_tab_bar(&config::configuration());
 
     enable_raw_mode().context("enable raw mode")?;
     let mut stdout = io::stdout();
@@ -380,6 +388,8 @@ struct App {
     /// Config keys in the user's file that overlay the chosen `color_scheme`,
     /// so the Theme row can say why picking a scheme changes nothing (#545).
     theme_overridden_by: Vec<&'static str>,
+    /// The tab bar rows as loaded, so only a changed one is remembered.
+    loaded_tab_bar: Vec<(&'static str, String)>,
 }
 
 impl App {
@@ -440,10 +450,37 @@ impl App {
             ConfigField {
                 section: "Window",
                 key: "Tab Bar Position",
-                lua_key: "tab_bar_at_bottom",
+                lua_key: TAB_BAR_POSITION,
                 value: String::new(),
                 default: "Bottom".into(),
-                options: choices(&["Bottom", "Top"]),
+                options: choices(&["Bottom", "Top", "Left", "Right"]),
+                skip_write: false,
+            },
+            ConfigField {
+                section: "Window",
+                key: "Tab Bar Rows",
+                lua_key: TAB_BAR_ROWS,
+                value: String::new(),
+                default: "1".into(),
+                options: choices(&["1", "2", "3"]),
+                skip_write: false,
+            },
+            ConfigField {
+                section: "Window",
+                key: "Side Tab Lines",
+                lua_key: TAB_BAR_SIDE_LINES,
+                value: String::new(),
+                default: "1".into(),
+                options: choices(&["1", "2", "3"]),
+                skip_write: false,
+            },
+            ConfigField {
+                section: "Window",
+                key: "Side Bar Width",
+                lua_key: TAB_BAR_SIDE_WIDTH,
+                value: String::new(),
+                default: "24".into(),
+                options: Vec::new(),
                 skip_write: false,
             },
             ConfigField {
@@ -631,7 +668,54 @@ impl App {
             dirty: false,
             window_decorations_resize: true,
             theme_overridden_by: Vec::new(),
+            loaded_tab_bar: Vec::new(),
         }
+    }
+
+    /// Fills the tab bar rows with what the app uses now: the remembered
+    /// choice, or else the config file.
+    fn load_tab_bar(&mut self, config: &config::Config) {
+        self.loaded_tab_bar = vec![
+            (
+                TAB_BAR_POSITION,
+                config.tab_bar_position().name().to_string(),
+            ),
+            (TAB_BAR_ROWS, config.tab_bar_rows.to_string()),
+            (TAB_BAR_SIDE_LINES, config.tab_bar_side_lines.to_string()),
+            (TAB_BAR_SIDE_WIDTH, config.tab_bar_side_width.to_string()),
+        ];
+        for (key, value) in &self.loaded_tab_bar {
+            if let Some(field) = self.fields.iter_mut().find(|f| f.lua_key == *key) {
+                field.value = value.clone();
+            }
+        }
+    }
+
+    /// Puts the changed tab bar rows into `saved`. Returns whether there were
+    /// any; the others keep following the config file.
+    fn apply_tab_bar_changes(&self, saved: &mut config::SavedTabBar) -> bool {
+        let mut changed = false;
+        for (key, loaded) in &self.loaded_tab_bar {
+            let Some(field) = self.fields.iter().find(|f| f.lua_key == *key) else {
+                continue;
+            };
+            let value = self.display_value(field);
+            if value == loaded.as_str() {
+                continue;
+            }
+            let number = value.parse::<f64>().ok().map(|n| n.round() as usize);
+            match *key {
+                TAB_BAR_POSITION => saved.position = config::TabBarPosition::from_name(value),
+                TAB_BAR_ROWS => saved.rows = number,
+                TAB_BAR_SIDE_LINES => saved.side_lines = number,
+                TAB_BAR_SIDE_WIDTH => {
+                    saved.side_width = number.map(|n| n.max(config::TAB_BAR_MIN_SIDE_WIDTH))
+                }
+                _ => continue,
+            }
+            changed = true;
+        }
+        changed
     }
 
     fn load_config(&mut self) {
@@ -1283,6 +1367,12 @@ impl App {
     }
 
     fn save_config(&self) -> anyhow::Result<()> {
+        if self.apply_tab_bar_changes(&mut config::SavedTabBar::default()) {
+            config::update_saved_tab_bar(|saved| {
+                self.apply_tab_bar_changes(saved);
+            })?;
+        }
+
         // Ensure config file exists with proper structure first
         ensure_editable_config_exists(Some(&self.config_path))?;
 
@@ -1290,7 +1380,7 @@ impl App {
         let mut content = std::fs::read_to_string(&config_path).unwrap_or_default();
 
         for field in &self.fields {
-            if field.lua_key.starts_with("__wdeco_") {
+            if field.lua_key.starts_with("__") {
                 continue;
             }
 
@@ -1614,6 +1704,7 @@ impl App {
                 | "line_height"
                 | "window_background_opacity"
                 | "macos_window_background_blur"
+                | TAB_BAR_SIDE_WIDTH
         )
     }
 
@@ -1686,28 +1777,33 @@ mod tests {
     }
 
     #[test]
-    fn tab_bar_at_bottom_uses_default_when_value_is_empty() {
-        let app = test_app();
-        let field = app
-            .fields
-            .iter()
-            .find(|f| f.lua_key == "tab_bar_at_bottom")
-            .expect("tab_bar_at_bottom field to exist");
-
-        assert_eq!(app.to_lua_value(field), "true");
-    }
-
-    #[test]
-    fn tab_bar_at_bottom_respects_explicit_top_selection() {
+    fn only_changed_tab_bar_rows_are_remembered() {
+        use config::{SavedTabBar, TabBarPosition};
         let mut app = test_app();
-        let idx = app
-            .fields
-            .iter()
-            .position(|f| f.lua_key == "tab_bar_at_bottom")
-            .expect("tab_bar_at_bottom field to exist");
-        app.fields[idx].value = "Top".to_string();
+        app.load_tab_bar(&config::Config::default());
+        let mut saved = SavedTabBar {
+            rows: Some(3),
+            ..Default::default()
+        };
+        assert!(!app.apply_tab_bar_changes(&mut saved));
+        assert_eq!(saved.rows, Some(3), "an untouched row keeps its choice");
 
-        assert_eq!(app.to_lua_value(&app.fields[idx]), "false");
+        let mut set = |key: &str, value: &str| {
+            let field = app.fields.iter_mut().find(|f| f.lua_key == key).unwrap();
+            field.value = value.to_string();
+        };
+        set(super::TAB_BAR_POSITION, "Left");
+        set(super::TAB_BAR_SIDE_WIDTH, "3");
+        assert!(app.apply_tab_bar_changes(&mut saved));
+        assert_eq!(
+            saved,
+            SavedTabBar {
+                position: Some(TabBarPosition::Left),
+                rows: Some(3),
+                side_width: Some(config::TAB_BAR_MIN_SIDE_WIDTH),
+                side_lines: None,
+            }
+        );
     }
 
     #[test]

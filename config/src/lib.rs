@@ -60,6 +60,7 @@ pub mod proxy;
 mod scheme_data;
 mod serial;
 mod ssh;
+mod tab_bar;
 mod terminal;
 mod tls;
 mod units;
@@ -86,6 +87,7 @@ pub use frontend::*;
 pub use keys::*;
 pub use serial::*;
 pub use ssh::*;
+pub use tab_bar::*;
 pub use terminal::*;
 pub use tls::*;
 pub use units::*;
@@ -871,7 +873,10 @@ config.color_scheme = 'Kaku Dark'
 -- config.file_link_editor = 'zed'                    -- opens path[:line[:column]]
 --
 -- 8) Tab bar
--- config.tab_bar_at_bottom = false                   -- default true
+-- config.tab_bar_position = 'Left'                   -- 'Bottom' (default), 'Top', 'Left' or 'Right'
+-- config.tab_bar_rows = 2                            -- top or bottom: wrap tabs over up to 1-3 rows
+-- config.tab_bar_side_width = 24                     -- left or right: width in cells
+-- config.tab_bar_side_lines = 2                      -- left or right: lines per tab, 1-3
 -- config.hide_tab_bar_if_only_one_tab = false        -- default true
 -- config.tab_title_show_basename_only = true
 -- config.tab_title_show_foreground_process = true    -- show "dirname·codex" while commands run
@@ -1958,7 +1963,10 @@ impl ConfigInner {
             return;
         }
 
-        if path.is_file() {
+        // A file that does not exist yet (the tab bar choice) is watched
+        // through its parent directory as well.
+        let missing = !path.exists() && path.parent().is_some_and(|dir| dir.is_dir());
+        if path.is_file() || missing {
             // For regular files, watch the parent directory instead of the file
             // itself. This ensures atomic-rename saves (used by vim, VS Code,
             // JetBrains, etc.) are detected even though they replace the inode.
@@ -2101,6 +2109,12 @@ impl ConfigInner {
         }
         if let Some(lua) = &lua {
             ConfigInner::accumulate_watch_paths(lua, &mut watch_paths);
+        }
+        // The tab bar choice is applied while loading, so a change to it from
+        // another process (Settings, a second app instance) reloads too.
+        let saved_tab_bar = saved_tab_bar_path();
+        if saved_tab_bar.parent().is_some_and(|dir| dir.is_dir()) {
+            watch_paths.push(saved_tab_bar);
         }
 
         match config {

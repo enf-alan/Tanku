@@ -375,7 +375,7 @@ impl super::TermWindow {
         };
     }
 
-    fn flush_pending_pty_resize(&mut self) {
+    pub(super) fn flush_pending_pty_resize(&mut self) {
         if !self.resize_state.pending_pty_flush_after_resize {
             return;
         }
@@ -526,14 +526,24 @@ impl super::TermWindow {
             if self.fonts.is_title_font_loaded() {
                 self.tab_bar_pixel_height().unwrap_or(0.)
             } else {
-                Self::estimated_tab_bar_pixel_height(&self.config, &self.render_metrics)
+                Self::estimated_tab_bar_pixel_height(
+                    &self.config,
+                    &self.render_metrics,
+                    self.tab_bar_rows,
+                )
             }
         } else {
             0.
         };
         let tab_bar_height_px = tab_bar_height as usize;
 
-        let border = self.get_os_border();
+        // A window sized from its terminal cells is not that wide yet, so a
+        // side bar takes its share of the cells instead of the old window.
+        let border = match &scale_changed_cells {
+            Some(cells) => self.border_for_window_cols(cells.cols * 2),
+            None => self.get_os_border(),
+        };
+        let row_tab_bar = self.row_tab_bar_visible();
 
         let (size, dims, ri_calc) = if let Some(cell_dims) = scale_changed_cells {
             // Scaling preserves existing terminal dimensions, yielding a new
@@ -573,7 +583,7 @@ impl super::TermWindow {
             let (padding_top, padding_bottom) = effective_vertical_padding_with_policy(
                 config,
                 v_context,
-                self.show_tab_bar,
+                row_tab_bar,
                 self.config.tab_bar_at_bottom,
                 tab_bar_height_px,
                 self.window_state,
@@ -635,7 +645,7 @@ impl super::TermWindow {
             let (padding_top, mut padding_bottom) = effective_vertical_padding_with_policy(
                 config,
                 v_context,
-                self.show_tab_bar,
+                row_tab_bar,
                 self.config.tab_bar_at_bottom,
                 tab_bar_height_px,
                 self.window_state,
@@ -650,7 +660,7 @@ impl super::TermWindow {
             if !self.window_state.contains(WindowState::HOTKEY_WINDOW)
                 && self.has_ai_chat_overlay_on_active_pane()
             {
-                let chat_bottom = if self.show_tab_bar { 0 } else { 4 };
+                let chat_bottom = if row_tab_bar { 0 } else { 4 };
                 padding_bottom = padding_bottom.min(chat_bottom);
             }
 
@@ -970,6 +980,14 @@ impl super::TermWindow {
         };
 
         let show_tab_bar = config.enable_tab_bar && !config.hide_tab_bar_if_only_one_tab;
+        let side_bar_width = super::side_bar::side_bar_pixel_width(
+            config,
+            show_tab_bar,
+            None,
+            size.cols * 2,
+            &render_metrics,
+        );
+        let show_tab_bar = show_tab_bar && side_bar_width == 0;
         let tab_bar_height = if show_tab_bar {
             self.tab_bar_pixel_height()? as usize
         } else {
@@ -1001,7 +1019,8 @@ impl super::TermWindow {
         let dimensions = Dimensions {
             pixel_width: ((terminal_size.cols as usize * render_metrics.cell_size.width as usize)
                 + padding_left
-                + effective_right_padding(config, h_context, self.window_state)),
+                + effective_right_padding(config, h_context, self.window_state))
+                + side_bar_width,
             pixel_height: ((terminal_size.rows as usize * render_metrics.cell_size.height as usize)
                 + padding_top
                 + padding_bottom) as usize

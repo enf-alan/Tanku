@@ -16,7 +16,7 @@ use mux::pane::{CachePolicy, Pane, WithPaneLines};
 use mux::tab::SplitDirection;
 use mux::Mux;
 use mux_lua::MuxPane;
-use std::convert::{TryFrom, TryInto};
+use std::convert::TryInto;
 use std::ops::Sub;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -106,8 +106,9 @@ pub(crate) fn tab_drag_heading(
     }
 }
 
-/// Each tab's (left x, width) in window pixels, in tab order, captured at the
-/// press and kept in step with the swaps the drag makes. Motion reads it
+/// Each tab's (left x, width) in window pixels, in tab order (top y and height
+/// for the tabs of a side bar, where Left and Right mean up and down), captured
+/// at the press and kept in step with the swaps the drag makes. Motion reads it
 /// instead of `ui_items`, which only refresh on the next paint and so still
 /// describe the old order right after a swap.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -116,6 +117,13 @@ pub(crate) struct TabDragSlots(pub(crate) Vec<(f32, f32)>);
 impl TabDragSlots {
     pub(crate) fn len(&self) -> usize {
         self.0.len()
+    }
+
+    /// Moves every slot, when a side bar scrolls under the drag.
+    pub(crate) fn shift(&mut self, by: f32) {
+        for (x, _) in &mut self.0 {
+            *x += by;
+        }
     }
 
     pub(crate) fn x(&self, idx: usize) -> f32 {
@@ -345,28 +353,34 @@ impl Default for MouseInputState {
 }
 
 impl MouseInputState {
-    pub(super) fn tab_bar_mouse_column(
+    /// The cell of the tab bar at `bounds` under the pointer, as (column, row).
+    pub(super) fn tab_bar_mouse_cell(
         &self,
-        top: f32,
-        height: f32,
+        bounds: euclid::default::Rect<f32>,
         cell_width: usize,
+        cell_height: usize,
         use_fancy_tab_bar: bool,
-    ) -> Option<usize> {
+    ) -> Option<(usize, usize)> {
         let event = self.current_mouse_event.as_ref()?;
+        let x = event.coords.x as f32;
         let y = event.coords.y as f32;
-        if y < top || y >= top + height {
+        if y < bounds.min_y() || y >= bounds.max_y() {
             return None;
         }
         // The fancy bar's title callback keeps its old coordinates; its elements
         // are not laid out on the terminal cell grid.
         if use_fancy_tab_bar {
-            return Some(self.last_mouse_coords.0);
+            return Some((self.last_mouse_coords.0, 0));
         }
-        // The retro bar is drawn from the window's left edge, while terminal
+        if x < bounds.min_x() || x >= bounds.max_x() {
+            return None;
+        }
+        // The retro bar is drawn from its own left edge, while terminal
         // columns include content padding and selection rounding.
-        usize::try_from(event.coords.x)
-            .ok()?
-            .checked_div(cell_width)
+        Some((
+            ((x - bounds.min_x()) as usize).checked_div(cell_width)?,
+            ((y - bounds.min_y()) as usize).checked_div(cell_height)?,
+        ))
     }
 }
 
@@ -710,29 +724,39 @@ impl super::TermWindow {
                     .map(|item| (item.x, item.y, item.width, item.height))
             );
         }
-        let tab_x = self
+        let origin = self
             .tab_ui_item(tab_idx)
-            .map(|item| item.x as f32)
-            .unwrap_or(start_event.coords.x as f32);
-        let grab_dx = start_event.coords.x as f32 - tab_x;
-        let slots = TabDragSlots(
-            (0..=self.last_tab_index().unwrap_or(0))
-                .map_while(|idx| {
-                    self.tab_ui_item(idx)
-                        .map(|item| (item.x as f32, item.width as f32))
-                })
-                .collect(),
+            .map(|item| (item.x as f32, item.y as f32))
+            .unwrap_or((start_event.coords.x as f32, start_event.coords.y as f32));
+        let grab = (
+            start_event.coords.x as f32 - origin.0,
+            start_event.coords.y as f32 - origin.1,
         );
+        let slots = self.side_tab_slots().unwrap_or_else(|| {
+            TabDragSlots(
+                (0..=self.last_tab_index().unwrap_or(0))
+                    .map_while(|idx| {
+                        self.tab_ui_item(idx)
+                            .map(|item| (item.x as f32, item.width as f32))
+                    })
+                    .collect(),
+            )
+        });
+        let heading_anchor = if self.side_tab_bar_visible() {
+            origin.1
+        } else {
+            origin.0
+        };
         self.tab_drag_state = Some(super::TabDragState {
             tab_idx,
             tab_count: self.last_tab_index().map_or(0, |last| last + 1),
             start_event,
             has_dragged: false,
-            drag_offset_x: 0.0,
-            grab_dx,
+            drag_offset: (0.0, 0.0),
+            grab,
             slots,
             heading: None,
-            heading_anchor: tab_x,
+            heading_anchor,
         });
     }
 
@@ -789,7 +813,12 @@ impl super::TermWindow {
         let item = match painted_active {
             Some(item) => item,
             None => {
-                let height = self.tab_bar_pixel_height()?;
+                // One row, also where the bar would take more or is a column.
+                let height = if self.config.use_fancy_tab_bar {
+                    self.tab_bar_pixel_height()?
+                } else {
+                    self.render_metrics.cell_size.height as f32
+                };
                 UIItem {
                     x: self.dimensions.pixel_width / 2,
                     y: self.tab_bar_y(height) as usize,
@@ -845,6 +874,27 @@ impl super::TermWindow {
         state.has_dragged = true;
         context.set_cursor(Some(MouseCursor::Grabbing));
 
+        if self.row_tab_bar_visible() && self.tab_bar_rows > 1 {
+            self.drag_tab_over_rows(&mut state, event);
+            context.invalidate();
+            self.tab_drag_state = Some(state);
+            return true;
+        }
+
+        // In a side bar the same rules run down the list instead of along the
+        // row.
+        let side = self.side_tab_bar_visible();
+        let along = |(x, y): (f32, f32)| if side { y } else { x };
+        let across = |distance: f32| {
+            if side {
+                (0.0, distance)
+            } else {
+                (distance, 0.0)
+            }
+        };
+        let pointer = (event.coords.x as f32, event.coords.y as f32);
+        let mut moved = side && self.scroll_side_bar_under_drag(&mut state, pointer.1);
+
         // The tab's left edge follows the pointer minus the grab point, kept
         // inside the run of tabs. Positions come from the drag's own slot
         // model: ui_items only refresh on the next paint, so after a swap
@@ -852,17 +902,23 @@ impl super::TermWindow {
         let Some(left) =
             state
                 .slots
-                .left_for_pointer(state.tab_idx, event.coords.x as f32, state.grab_dx)
+                .left_for_pointer(state.tab_idx, along(pointer), along(state.grab))
         else {
             self.tab_drag_state = Some(state);
             return true;
+        };
+        let left = match self.side_list_span().filter(|_| side) {
+            Some((top, bottom)) => {
+                let tab_height = state.slots.0.get(state.tab_idx).map_or(0., |slot| slot.1);
+                left.clamp(top, (bottom - tab_height).max(top))
+            }
+            None => left,
         };
 
         let (heading, anchor) = tab_drag_heading(state.heading_anchor, left, state.heading);
         state.heading = heading;
         state.heading_anchor = anchor;
 
-        let mut moved = false;
         // A fast flick can cross several tabs between two motion events.
         for _ in 0..state.slots.len() {
             let Some(target_idx) = state.slots.swap_target(state.tab_idx, left, heading) else {
@@ -882,8 +938,8 @@ impl super::TermWindow {
             }
             // The displaced neighbor now lives at the dragged tab's old index.
             let drawn = self.tab_slide_offset(target_idx);
-            let neighbor_start = state.slots.swap(state.tab_idx, target_idx) + drawn;
-            self.start_tab_swap_animation(state.tab_idx, neighbor_start);
+            let neighbor_start = state.slots.swap(state.tab_idx, target_idx) + along(drawn);
+            self.start_tab_swap_animation(state.tab_idx, across(neighbor_start));
             state.tab_idx = target_idx;
             moved = true;
         }
@@ -893,29 +949,149 @@ impl super::TermWindow {
             self.update_title_impl();
         }
 
-        state.drag_offset_x = (left - state.slots.x(state.tab_idx)).round();
+        state.drag_offset = across((left - state.slots.x(state.tab_idx)).round());
         context.invalidate();
 
         self.tab_drag_state = Some(state);
         true
     }
 
+    /// Slots of every tab of a side bar, also those scrolled out of view.
+    fn side_tab_slots(&self) -> Option<TabDragSlots> {
+        let bar = self.side_bar_area()?;
+        let list = self.tab_bar.side()?;
+        let height = (list.lines as isize * self.render_metrics.cell_size.height) as f32;
+        Some(TabDragSlots(
+            (0..list.total)
+                .map(|idx| {
+                    let nth = idx as f32 - list.first as f32;
+                    (bar.list_top + nth * height, height)
+                })
+                .collect(),
+        ))
+    }
+
+    /// Top and bottom of the tabs a side bar shows.
+    fn side_list_span(&self) -> Option<(f32, f32)> {
+        let bar = self.side_bar_area()?;
+        let list = self.tab_bar.side()?;
+        let rows = (list.visible * list.lines) as f32;
+        let height = rows * self.render_metrics.cell_size.height as f32;
+        Some((bar.list_top, bar.list_top + height))
+    }
+
+    /// Dragging a tab past either end of a long side list scrolls it.
+    fn scroll_side_bar_under_drag(
+        &mut self,
+        state: &mut super::TabDragState,
+        pointer_y: f32,
+    ) -> bool {
+        let Some((top, bottom)) = self.side_list_span() else {
+            return false;
+        };
+        let (delta, heading) = if pointer_y < top {
+            (-1, TabDragHeading::Left)
+        } else if pointer_y > bottom {
+            (1, TabDragHeading::Right)
+        } else {
+            return false;
+        };
+        let tab_height = state.slots.0.first().map_or(0., |slot| slot.1);
+        if !self.scroll_side_bar(delta) {
+            return false;
+        }
+        state.slots.shift(-(delta as f32) * tab_height);
+        state.heading = Some(heading);
+        true
+    }
+
+    /// Dragging a tab in a bar with more than one row: it follows the pointer
+    /// and moves to whichever slot the pointer is over.
+    fn drag_tab_over_rows(&mut self, state: &mut super::TabDragState, event: &MouseEvent) {
+        let pointer = (event.coords.x as f32, event.coords.y as f32);
+        let slots = self.wrapped_tab_slots();
+        let Some(own) = slots.get(state.tab_idx).copied() else {
+            return;
+        };
+        let (heading, anchor) = tab_drag_heading(
+            state.heading_anchor,
+            pointer.0 - state.grab.0,
+            state.heading,
+        );
+        state.heading = heading;
+        state.heading_anchor = anchor;
+
+        if let Some(target) = crate::tab_layout::slot_at(&slots, pointer.0, pointer.1) {
+            // Along a row, only the way the tab is heading: tabs of unequal
+            // width could otherwise trade places while the pointer rests.
+            let wanted = match target.cmp(&state.tab_idx) {
+                std::cmp::Ordering::Equal => false,
+                _ if slots[target].min_y() != own.min_y() => true,
+                std::cmp::Ordering::Greater => heading == Some(TabDragHeading::Right),
+                std::cmp::Ordering::Less => heading == Some(TabDragHeading::Left),
+            };
+            if wanted {
+                match self.move_tab(target) {
+                    Ok(()) => {
+                        state.tab_idx = target;
+                        self.tab_position_animations.clear();
+                        self.update_title_impl();
+                    }
+                    Err(err) => {
+                        log::debug!("move_tab({target}) failed while dragging tab: {err:#}")
+                    }
+                }
+            }
+        }
+
+        let slots = self.wrapped_tab_slots();
+        let (Some(slot), Some(first), Some(last)) =
+            (slots.get(state.tab_idx), slots.first(), slots.last())
+        else {
+            return;
+        };
+        let max_left = (self.dimensions.pixel_width as f32 - slot.width()).max(0.);
+        let left = (pointer.0 - state.grab.0).clamp(0., max_left);
+        let top = (pointer.1 - state.grab.1).clamp(first.min_y(), last.min_y());
+        state.drag_offset = ((left - slot.min_x()).round(), (top - slot.min_y()).round());
+    }
+
+    /// Where each tab of a top or bottom bar is drawn, in window pixels.
+    fn wrapped_tab_slots(&self) -> Vec<euclid::default::Rect<f32>> {
+        let cell = self.render_metrics.cell_size;
+        let (cell_width, cell_height) = (cell.width as f32, cell.height as f32);
+        let bar_top = self.tab_bar_y(self.tab_bar_pixel_height().unwrap_or(0.));
+        self.tab_bar
+            .entries()
+            .iter()
+            .filter(|entry| matches!(entry.item, TabBarItem::Tab { .. }))
+            .map(|entry| {
+                euclid::rect(
+                    entry.x as f32 * cell_width,
+                    bar_top + entry.row as f32 * cell_height,
+                    entry.width as f32 * cell_width,
+                    cell_height,
+                )
+            })
+            .collect()
+    }
+
     /// Slides the neighbor that a swap displaced from where it was drawn
     /// (`start_offset` from its new slot) into that slot.
-    fn start_tab_swap_animation(&mut self, neighbor_idx: usize, start_offset: f32) {
+    fn start_tab_swap_animation(&mut self, neighbor_idx: usize, start_offset: (f32, f32)) {
         self.start_tab_slide(neighbor_idx, start_offset, TAB_SWAP_SLIDE_MS);
     }
 
     /// Slides a released tab from where the drag left it into its slot.
-    fn start_tab_settle_animation(&mut self, tab_idx: usize, current_offset: f32) {
+    fn start_tab_settle_animation(&mut self, tab_idx: usize, current_offset: (f32, f32)) {
         self.start_tab_slide(tab_idx, current_offset, TAB_SETTLE_SLIDE_MS);
     }
 
-    fn start_tab_slide(&mut self, tab_idx: usize, start_offset: f32, duration_ms: u64) {
+    fn start_tab_slide(&mut self, tab_idx: usize, start_offset: (f32, f32), duration_ms: u64) {
         use std::cell::RefCell;
         use std::time::Instant;
 
-        if start_offset.abs() < 1.0 {
+        if start_offset.0.abs().max(start_offset.1.abs()) < 1.0 {
             self.tab_position_animations.remove(&tab_idx);
             return;
         }
@@ -927,15 +1103,15 @@ impl super::TermWindow {
     /// Where the tab at `tab_idx` is drawn now relative to its slot, while a
     /// slide is running; a swap that catches a sliding neighbor starts its
     /// next slide from there instead of jumping.
-    fn tab_slide_offset(&self, tab_idx: usize) -> f32 {
+    fn tab_slide_offset(&self, tab_idx: usize) -> (f32, f32) {
         self.tab_position_animations
             .get(&tab_idx)
             .and_then(|(start, ease)| {
                 ease.borrow_mut()
                     .intensity_one_shot()
-                    .map(|(intensity, _)| start * intensity)
+                    .map(|(intensity, _)| (start.0 * intensity, start.1 * intensity))
             })
-            .unwrap_or(0.0)
+            .unwrap_or_default()
     }
 
     pub(super) fn resolve_ui_item(&self, event: &MouseEvent) -> Option<UIItem> {
@@ -959,8 +1135,7 @@ impl super::TermWindow {
         event: &MouseEvent,
         terminal_bottom: isize,
     ) -> Option<UIItem> {
-        if !self.show_tab_bar
-            || !self.config.tab_bar_at_bottom
+        if !self.bottom_tab_bar_visible()
             || !press_takes_touch_extension(&event.kind, event.modifiers)
             || self.mouse.current_mouse_capture.is_some()
         {
@@ -991,6 +1166,7 @@ impl super::TermWindow {
                 self.update_title_post_status();
             }
             UIItemType::CloseTab(_)
+            | UIItemType::SideBarEdge
             | UIItemType::AboveScrollThumb
             | UIItemType::BelowScrollThumb
             | UIItemType::ScrollThumb
@@ -1002,6 +1178,7 @@ impl super::TermWindow {
         match item.item_type {
             UIItemType::TabBar(_) => {}
             UIItemType::CloseTab(_)
+            | UIItemType::SideBarEdge
             | UIItemType::AboveScrollThumb
             | UIItemType::BelowScrollThumb
             | UIItemType::ScrollThumb
@@ -1156,7 +1333,8 @@ impl super::TermWindow {
                     if had_manual_drag_anchor || was_dragging_window {
                         if let Some(state) = self.tab_drag_state.take() {
                             if state.has_dragged {
-                                self.start_tab_settle_animation(state.tab_idx, state.drag_offset_x);
+                                self.start_tab_settle_animation(state.tab_idx, state.drag_offset);
+                                context.invalidate();
                             }
                         }
                         // Completed a window drag
@@ -1174,13 +1352,15 @@ impl super::TermWindow {
                             context.invalidate();
                         }
                     }
+                    self.finish_side_bar_drag();
                     self.finish_mouse_release(*press);
                     return;
                 }
                 if press == &MousePress::Left {
                     if let Some(state) = self.tab_drag_state.take() {
                         if state.has_dragged {
-                            self.start_tab_settle_animation(state.tab_idx, state.drag_offset_x);
+                            self.start_tab_settle_animation(state.tab_idx, state.drag_offset);
+                            context.invalidate();
                         }
                         self.finish_mouse_release(*press);
                         return;
@@ -1325,6 +1505,9 @@ impl super::TermWindow {
                         Some(MouseCapture::TerminalPane(_))
                     )
                 {
+                    return;
+                }
+                if self.wheel_over_side_bar(&event) {
                     return;
                 }
                 if matches!(
@@ -1630,6 +1813,9 @@ impl super::TermWindow {
                 };
                 self.drag_split(item, split, start_event, x, y, grab, context);
             }
+            UIItemType::SideBarEdge => {
+                self.drag_side_bar_edge(item, start_event, event, context);
+            }
             UIItemType::ScrollThumb => {
                 self.drag_scroll_thumb(item, start_event, event, context);
             }
@@ -1651,6 +1837,9 @@ impl super::TermWindow {
         match item.item_type.clone() {
             UIItemType::TabBar(tab_bar_item) => {
                 self.mouse_event_tab_bar(tab_bar_item, item, event, context);
+            }
+            UIItemType::SideBarEdge => {
+                self.mouse_event_side_bar_edge(item, event, context);
             }
             UIItemType::AboveScrollThumb => {
                 self.mouse_event_above_scroll_thumb(item, pane, event, context);
@@ -1710,6 +1899,8 @@ impl super::TermWindow {
                     }
                     menu.add_item(&pane_action_menu_item(title, action, pane_id));
                 }
+                menu.add_item(&MenuItem::new_separator());
+                menu.add_item(&self.tab_bar_sub_menu(pane_id));
                 self.size_menu_for_touch(&menu);
                 context.show_context_menu(menu, event.screen_coords);
                 return;
@@ -1717,6 +1908,46 @@ impl super::TermWindow {
         }
         let _ = (tab_idx, event, context);
         self.show_tab_navigator();
+    }
+
+    /// "Tab Bar" with the choices of the View menu, the current ones checked.
+    #[cfg(target_os = "macos")]
+    fn tab_bar_sub_menu(&self, pane_id: usize) -> MenuItem {
+        let sub_menu = Menu::new_with_title("Tab Bar");
+        for group in crate::commands::tab_bar_menu_groups(&self.config) {
+            if sub_menu.items().len() > 0 {
+                sub_menu.add_item(&MenuItem::new_separator());
+            }
+            for (title, action) in group {
+                let on = crate::commands::tab_bar_choice_is_on(&self.config, &action);
+                let item = pane_action_menu_item(&title, action, pane_id);
+                item.set_state(on);
+                sub_menu.add_item(&item);
+            }
+        }
+        let item = MenuItem::new_with("Tab Bar", None, "");
+        item.set_sub_menu(&sub_menu);
+        item
+    }
+
+    /// Right-click menu of the bar where there is no tab.
+    fn show_tab_bar_context_menu(&mut self, event: &MouseEvent, context: &dyn WindowOps) {
+        #[cfg(target_os = "macos")]
+        if let Some(pane) = self.get_active_pane_or_overlay() {
+            let pane_id = pane.pane_id().as_usize();
+            let menu = Menu::new_with_title("");
+            menu.add_item(&pane_action_menu_item(
+                "New Tab",
+                KeyAssignment::SpawnTab(SpawnTabDomain::CurrentPaneDomain),
+                pane_id,
+            ));
+            menu.add_item(&MenuItem::new_separator());
+            menu.add_item(&self.tab_bar_sub_menu(pane_id));
+            self.size_menu_for_touch(&menu);
+            context.show_context_menu(menu, event.screen_coords);
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (event, context);
     }
 
     fn do_new_tab_button_click(&mut self, button: MousePress) {
@@ -1880,11 +2111,12 @@ impl super::TermWindow {
                 TabBarItem::NewTabButton { .. } => {
                     self.tab_drag_state = None;
                     self.do_new_tab_button_click(MousePress::Right);
+                    self.show_tab_bar_context_menu(&event, context);
                 }
-                TabBarItem::None
-                | TabBarItem::LeftStatus
-                | TabBarItem::RightStatus
-                | TabBarItem::WindowButton(_) => {}
+                TabBarItem::None | TabBarItem::LeftStatus | TabBarItem::RightStatus => {
+                    self.show_tab_bar_context_menu(&event, context);
+                }
+                TabBarItem::WindowButton(_) => {}
             },
             WMEK::Move => match item {
                 TabBarItem::None | TabBarItem::LeftStatus | TabBarItem::RightStatus => {
@@ -2798,8 +3030,8 @@ mod tests {
                             ..Default::default()
                         };
                         assert_eq!(
-                            mouse.tab_bar_mouse_column(10., 20., cell_width, false),
-                            Some(pixel_x / cell_width),
+                            mouse.tab_bar_mouse_cell(bar_at(10.), cell_width, 20, false),
+                            Some((pixel_x / cell_width, 0)),
                             "padding={padding}, grabbed={mouse_grabbed}, x={pixel_x}"
                         );
                     }
@@ -2811,7 +3043,7 @@ mod tests {
     #[test]
     fn tab_bar_hover_excludes_pixels_outside_the_bar() {
         assert_eq!(
-            super::MouseInputState::default().tab_bar_mouse_column(10., 20., 10, false),
+            super::MouseInputState::default().tab_bar_mouse_cell(bar_at(10.), 10, 20, false),
             None
         );
         for top in [10, 500] {
@@ -2827,8 +3059,8 @@ mod tests {
                     ..Default::default()
                 };
                 assert_eq!(
-                    mouse.tab_bar_mouse_column(top as f32, 20., 10, false),
-                    expected
+                    mouse.tab_bar_mouse_cell(bar_at(top as f32), 10, 20, false),
+                    expected.map(|col| (col, 0))
                 );
             }
         }
@@ -2852,9 +3084,32 @@ mod tests {
             current_mouse_event: Some(drag_event((100, 15), (0, 0), (0, 0))),
             ..Default::default()
         };
-        assert_eq!(mouse.tab_bar_mouse_column(10., 20., 10, true), Some(7));
-        assert_eq!(mouse.tab_bar_mouse_column(10., 20., 10, false), Some(10));
-        assert_eq!(mouse.tab_bar_mouse_column(500., 20., 10, true), None);
+        let cell = |top, fancy| mouse.tab_bar_mouse_cell(bar_at(top), 10, 20, fancy);
+        assert_eq!(cell(10., true), Some((7, 0)));
+        assert_eq!(cell(10., false), Some((10, 0)));
+        assert_eq!(cell(500., true), None);
+    }
+
+    #[test]
+    fn tab_bar_hover_finds_the_row_and_stays_inside_a_side_bar() {
+        let hover = |x, y| {
+            super::MouseInputState {
+                current_mouse_event: Some(drag_event((x, y), (0, 0), (0, 0))),
+                ..Default::default()
+            }
+            // A right bar, 24 cells wide.
+            .tab_bar_mouse_cell(euclid::rect(760., 56., 240., 400.), 10, 20, false)
+        };
+        assert_eq!(hover(760, 56), Some((0, 0)));
+        assert_eq!(hover(999, 135), Some((23, 3)));
+        assert_eq!(hover(759, 135), None, "over the terminal");
+        assert_eq!(hover(1000, 135), None);
+        assert_eq!(hover(800, 55), None);
+    }
+
+    /// A one-row bar over the whole width of the window.
+    fn bar_at(top: f32) -> euclid::default::Rect<f32> {
+        euclid::rect(0., top, 4000., 20.)
     }
 
     fn pending_tab_drag() -> Option<crate::termwindow::TabDragState> {
@@ -2863,8 +3118,8 @@ mod tests {
             tab_count: 3,
             start_event: drag_event((20, 10), (20, 10), (0, 0)),
             has_dragged: true,
-            drag_offset_x: 12.0,
-            grab_dx: 4.0,
+            drag_offset: (12.0, 0.0),
+            grab: (4.0, 0.0),
             slots: super::TabDragSlots::default(),
             heading: None,
             heading_anchor: 0.0,
@@ -3014,7 +3269,7 @@ mod tests {
         let mut state = pending_tab_drag();
         let mut event = drag_event((180, 10), (180, 10), (0, 0));
         assert!(!super::clear_stale_tab_drag(&mut state, &event));
-        assert_eq!(state.as_ref().unwrap().drag_offset_x, 12.0);
+        assert_eq!(state.as_ref().unwrap().drag_offset, (12.0, 0.0));
         event.kind = MouseEventKind::Release(MousePress::Left);
         event.mouse_buttons = MouseButtons::NONE;
         assert!(!super::clear_stale_tab_drag(&mut state, &event));
@@ -3022,7 +3277,7 @@ mod tests {
         let finished = state.take().unwrap();
         assert!(finished.has_dragged);
         assert_eq!(finished.tab_idx, 1);
-        assert_eq!(finished.drag_offset_x, 12.0);
+        assert_eq!(finished.drag_offset, (12.0, 0.0));
     }
 
     #[test]

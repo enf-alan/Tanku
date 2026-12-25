@@ -429,7 +429,8 @@ impl crate::TermWindow {
             },
             &element,
         )?;
-        let x = window_width - right_inset - computed.bounds.width();
+        let (_, right_edge) = self.beside_side_bar();
+        let x = right_edge - right_inset - computed.bounds.width();
         // With little or no top padding the centered line would cover the
         // first row; lift it so its bottom stays at the row's top edge.
         let first_row_top = self.terminal_first_row_offset() + padding_top;

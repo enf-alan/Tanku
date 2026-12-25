@@ -184,6 +184,7 @@ impl crate::TermWindow {
         let content_left = self.content_left_inset();
 
         let border = self.get_os_border();
+        let (window_left, _) = self.beside_side_bar();
         let top_pixel_y = self.terminal_first_row_offset() + padding_top;
 
         let cursor = pos.pane.get_cursor_position();
@@ -235,7 +236,10 @@ impl crate::TermWindow {
                 if transparent_fill_strips_active {
                     (content_left, cell_width * split_col_gutter / 2.0)
                 } else {
-                    (0., content_left + (cell_width * split_col_gutter / 2.0))
+                    (
+                        window_left,
+                        content_left - window_left + (cell_width * split_col_gutter / 2.0),
+                    )
                 }
             } else {
                 (
@@ -282,14 +286,13 @@ impl crate::TermWindow {
                 // don't subtract border.bottom which would create a gap.
                 // Same as the right edge: fill the bottom padding unless a
                 // transparent fill strip or a bottom tab bar owns it.
-                let bottom_tab_bar = self.show_tab_bar && self.config.tab_bar_at_bottom;
+                let bottom_tab_bar = self.bottom_tab_bar_visible();
                 let padding_bottom = if transparent_fill_strips_active || bottom_tab_bar {
                     effective_padding_bottom
                 } else {
                     0.0
                 };
-                let effective_border_bottom = if self.show_tab_bar && self.config.tab_bar_at_bottom
-                {
+                let effective_border_bottom = if bottom_tab_bar {
                     0.0
                 } else {
                     border.bottom.get() as f32
@@ -800,7 +803,11 @@ impl crate::TermWindow {
 
         // We want to fill out to the edges of the splits
         let (x, width_delta) = if pos.left == 0 {
-            (0., content_left + (cell_width * split_col_gutter / 2.0))
+            let (window_left, _) = self.beside_side_bar();
+            (
+                window_left,
+                content_left - window_left + (cell_width * split_col_gutter / 2.0),
+            )
         } else {
             (
                 content_left - (cell_width * split_col_gutter / 2.0)

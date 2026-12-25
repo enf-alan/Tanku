@@ -22,9 +22,10 @@ use crate::units::Dimension;
 use crate::unix::UnixDomain;
 use crate::{
     default_config_with_overrides_applied, default_one_point_oh, default_one_point_oh_f64,
-    default_true, CellWidth, GpuInfo, IntegratedTitleButtonColor, KeyMapPreference, LoadedConfig,
-    MouseEventTriggerMods, RgbaColor, SerialDomain, WebGpuPowerPreference, CONFIG_DIRS,
-    CONFIG_FILE_OVERRIDE, CONFIG_OVERRIDES, CONFIG_SKIP,
+    default_true, saved_tab_bar_path, CellWidth, GpuInfo, IntegratedTitleButtonColor,
+    KeyMapPreference, LoadedConfig, MouseEventTriggerMods, RgbaColor, SavedTabBar, SerialDomain,
+    TabBarPosition, WebGpuPowerPreference, CONFIG_DIRS, CONFIG_FILE_OVERRIDE, CONFIG_OVERRIDES,
+    CONFIG_SKIP,
 };
 use anyhow::Context;
 use luahelper::impl_lua_conversion_dynamic;
@@ -559,6 +560,25 @@ pub struct Config {
 
     #[dynamic(default)]
     pub tab_bar_at_bottom: bool,
+
+    /// The window edge the tab bar sits on. Unset, `tab_bar_at_bottom`
+    /// decides between Bottom and Top.
+    #[dynamic(default)]
+    pub tab_bar_position: Option<TabBarPosition>,
+
+    /// Rows a top or bottom tab bar may wrap its tabs over, 1 to 3. It never
+    /// uses more rows than there are tabs.
+    #[dynamic(default = "default_one")]
+    pub tab_bar_rows: usize,
+
+    /// Width of a left or right tab bar, in cells: 12 up to half the window.
+    #[dynamic(default = "default_tab_bar_side_width")]
+    pub tab_bar_side_width: usize,
+
+    /// Lines each tab of a left or right tab bar takes, 1 to 3. A long name
+    /// wraps over them.
+    #[dynamic(default = "default_one")]
+    pub tab_bar_side_lines: usize,
 
     /// If true, auto-generated tab titles use only the current folder name
     /// instead of the default parent/current path pair.
@@ -1228,6 +1248,31 @@ impl Config {
         overrides: &wezterm_dynamic::Value,
         hotkey: bool,
     ) -> LoadedConfig {
+        let mut loaded = Self::load_file_with_window_overrides(overrides, hotkey);
+        if let Ok(config) = &mut loaded.config {
+            let mut saved = if CONFIG_SKIP.load(Ordering::Relaxed) {
+                SavedTabBar::default()
+            } else {
+                SavedTabBar::load_from(&saved_tab_bar_path())
+            };
+            // A bar position set for the hotkey window alone stays its own.
+            if hotkey
+                && config
+                    .macos_global_hotkey_appearance
+                    .tab_bar_at_bottom
+                    .is_some()
+            {
+                saved.position = None;
+            }
+            config.resolve_tab_bar(&saved);
+        }
+        loaded
+    }
+
+    fn load_file_with_window_overrides(
+        overrides: &wezterm_dynamic::Value,
+        hotkey: bool,
+    ) -> LoadedConfig {
         // Note that the directories crate has methods for locating project
         // specific config directories, but only returns one of them, not
         // multiple.  In addition, it spawns a lot of subprocesses,
@@ -1687,6 +1732,18 @@ impl Config {
             unreachable!("typed appearance is an object")
         };
         fields.retain(|_, value| !matches!(value, wezterm_dynamic::Value::Null));
+        // The layer predates `tab_bar_position`, which would otherwise win.
+        if let Some(at_bottom) = appearance.tab_bar_at_bottom {
+            let position = if at_bottom {
+                TabBarPosition::Bottom
+            } else {
+                TabBarPosition::Top
+            };
+            fields.insert(
+                wezterm_dynamic::Value::String("tab_bar_position".into()),
+                position.to_dynamic(),
+            );
+        }
 
         if let Some(colors) = &appearance.colors {
             let base = luahelper::lua_value_to_dynamic(get.call((config.clone(), "colors"))?)?;
@@ -1807,7 +1864,9 @@ impl Config {
     }
 
     pub fn default_config() -> Self {
-        Self::default().compute_extra_defaults(None)
+        let mut config = Self::default().compute_extra_defaults(None);
+        config.resolve_tab_bar(&SavedTabBar::default());
+        config
     }
 
     pub fn key_bindings(&self) -> KeyTables {
@@ -4025,6 +4084,10 @@ fn default_enq_answerback() -> String {
 
 fn default_tab_max_width() -> usize {
     16
+}
+
+fn default_tab_bar_side_width() -> usize {
+    crate::TAB_BAR_DEFAULT_SIDE_WIDTH
 }
 
 fn default_update_interval() -> u64 {

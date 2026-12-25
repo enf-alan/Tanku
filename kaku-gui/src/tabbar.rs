@@ -1,3 +1,4 @@
+use crate::tab_layout::{wrap_tabs, SideLayout, TabBarSpec};
 use crate::termwindow::{PaneInformation, TabInformation, UIItem, UIItemType};
 use config::{ConfigHandle, TabBarColors};
 use finl_unicode::grapheme_clusters::Graphemes;
@@ -7,7 +8,7 @@ use mux::tab::TabId;
 use mux::Mux;
 use std::path::Path;
 use termwiz::cell::{unicode_column_width, Cell, CellAttributes};
-use termwiz::color::ColorSpec;
+use termwiz::color::{ColorAttribute, ColorSpec};
 use termwiz::escape::csi::Sgr;
 use termwiz::escape::parser::Parser;
 use termwiz::escape::{Action, ControlCode, CSI};
@@ -18,13 +19,36 @@ use window::{IntegratedTitleButton, IntegratedTitleButtonAlignment, IntegratedTi
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TabBarState {
-    line: Line,
+    /// The rows of a top or bottom bar. A side bar draws its entries' `text`
+    /// instead and leaves this empty.
+    lines: Vec<Line>,
     items: Vec<TabEntry>,
-    /// Touch Mode close buttons: (tab index, active, first cell, cells),
-    /// drawn over blank cells kept at the end of each tab.
-    close_slots: Vec<(usize, bool, usize, usize)>,
+    /// Touch Mode close buttons, drawn over blank cells kept at the end of
+    /// each tab.
+    close_slots: Vec<CloseSlot>,
     /// The bar's own background, which fills the cells a dragged tab leaves.
     background: CellAttributes,
+    /// Which tabs a side bar shows.
+    side: Option<SideLayout>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CloseSlot {
+    pub tab_idx: usize,
+    pub active: bool,
+    /// First cell, cells, first row and rows of the slot.
+    pub x: usize,
+    pub width: usize,
+    pub row: usize,
+    pub rows: usize,
+}
+
+/// A tab taken out of a top or bottom bar to be drawn at a pixel offset.
+pub struct LiftedTab {
+    pub tab_idx: usize,
+    pub x: usize,
+    pub row: usize,
+    pub line: Line,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +66,38 @@ pub struct TabEntry {
     pub item: TabBarItem,
     pub title: Line,
     pub progress: Progress,
-    x: usize,
-    width: usize,
+    pub x: usize,
+    pub width: usize,
+    /// First row and rows of the entry within the bar.
+    pub row: usize,
+    pub rows: usize,
+    /// What a side bar draws: the wrapped title, over the entry's own colors.
+    pub text: Vec<Line>,
+    pub fill: Option<CellAttributes>,
+}
+
+impl TabEntry {
+    /// An entry on one row of a top or bottom bar.
+    fn in_row(
+        item: TabBarItem,
+        title: Line,
+        progress: Progress,
+        x: usize,
+        width: usize,
+        row: usize,
+    ) -> Self {
+        Self {
+            item,
+            title,
+            progress,
+            x,
+            width,
+            row,
+            rows: 1,
+            text: vec![],
+            fill: None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -948,24 +1002,194 @@ fn fit_tab_line(line: &mut Line, budget: usize, fill: bool, attrs: &CellAttribut
     }
 }
 
-impl TabBarState {
-    pub fn default() -> Self {
-        Self {
-            line: Line::with_width(1, SEQ_ZERO),
-            items: vec![TabEntry {
-                item: TabBarItem::None,
-                title: Line::from_text(" ", &CellAttributes::blank(), 1, None),
-                progress: Progress::None,
-                x: 1,
-                width: 1,
-            }],
-            close_slots: vec![],
-            background: CellAttributes::blank(),
+/// Breaks a tab title over the lines of a side tab, `width` cells each. Words
+/// stay whole; what does not fit on the last line becomes an ellipsis.
+fn wrap_title(title: &Line, width: usize, max_lines: usize) -> Vec<Line> {
+    let width = width.max(1);
+    let max_lines = max_lines.max(1);
+    let mut cells: Vec<Cell> = title.visible_cells().map(|c| c.as_cell()).collect();
+    while cells.last().is_some_and(|c| c.str().trim().is_empty()) {
+        cells.pop();
+    }
+    let lead = cells
+        .iter()
+        .take_while(|c| c.str().trim().is_empty())
+        .count();
+    cells.drain(..lead);
+    if cells.is_empty() {
+        return vec![];
+    }
+
+    let mut lines: Vec<Vec<Cell>> = vec![vec![]];
+    for cell in cells {
+        let line = lines.last_mut().expect("starts with one line");
+        let used: usize = line.iter().map(|c| c.width()).sum();
+        if used + cell.width() <= width {
+            line.push(cell);
+            continue;
+        }
+        if cell.str() == " " {
+            lines.push(vec![]);
+            continue;
+        }
+        // The break falls after the last space or path separator, unless the
+        // line has none.
+        let keep = line
+            .iter()
+            .rposition(|c| matches!(c.str(), " " | "/" | "-" | "_" | "\u{b7}" | "\u{2219}"))
+            .map_or(line.len(), |idx| idx + 1);
+        let mut next = line.split_off(keep);
+        next.push(cell);
+        lines.push(next);
+    }
+    lines.retain(|line| !line.is_empty());
+
+    if lines.len() > max_lines {
+        let rest = lines.split_off(max_lines);
+        let last = lines.last_mut().expect("at least one line");
+        last.extend(rest.into_iter().flatten());
+        let attrs = last.last().map(|c| c.attrs().clone()).unwrap_or_default();
+        while last.iter().map(|c| c.width()).sum::<usize>() + 1 > width {
+            last.pop();
+        }
+        last.push(Cell::new_grapheme("\u{2026}", attrs, None));
+    }
+
+    lines
+        .into_iter()
+        .map(|cells| {
+            let mut spaced = vec![];
+            for cell in cells {
+                let blanks = cell.width().saturating_sub(1);
+                let attrs = cell.attrs().clone();
+                spaced.push(cell);
+                // A wide cell is followed by a blank, as in parse_status_text.
+                spaced.extend((0..blanks).map(|_| Cell::blank_with_attrs(attrs.clone())));
+            }
+            Line::from_cells(spaced, SEQ_ZERO)
+        })
+        .collect()
+}
+
+/// Everything a tab's title needs that is the same for every tab.
+struct TabTitles<'a> {
+    tab_info: &'a [TabInformation],
+    pane_info: &'a [PaneInformation],
+    config: &'a ConfigHandle,
+    /// Width handed to the `format-tab-title` callback.
+    max_width: usize,
+    batch: BatchTabTitles,
+    #[cfg(feature = "remote")]
+    remote: Option<BatchTabTitles>,
+    active_attrs: CellAttributes,
+    inactive_attrs: CellAttributes,
+    inactive_hover_attrs: CellAttributes,
+}
+
+impl TabTitles<'_> {
+    fn attrs(&self, active: bool, hover: bool) -> &CellAttributes {
+        if active {
+            &self.active_attrs
+        } else if hover {
+            &self.inactive_hover_attrs
+        } else {
+            &self.inactive_attrs
         }
     }
 
-    pub fn line(&self) -> &Line {
-        &self.line
+    fn cells(&self, title: &TitleText, attrs: &CellAttributes) -> Line {
+        let esc = format_as_escapes(title.items.clone()).expect("already parsed ok above");
+        parse_status_text(
+            &esc,
+            if self.config.use_fancy_tab_bar {
+                CellAttributes::default()
+            } else {
+                attrs.clone()
+            },
+        )
+    }
+
+    /// The tab's title at rest, also sent to the web page's tab bar.
+    fn normal(&self, tab_idx: usize, active: bool) -> Line {
+        let tab = &self.tab_info[tab_idx];
+        let title = compute_tab_title_from_precomputed(
+            tab,
+            self.config,
+            self.batch.titles.get(tab_idx).cloned().flatten(),
+        );
+        #[cfg(feature = "remote")]
+        {
+            let remote_title = self.remote.as_ref().map(|batch| {
+                compute_tab_title_from_precomputed(
+                    tab,
+                    self.config,
+                    batch.titles.get(tab_idx).cloned().flatten(),
+                )
+            });
+            kaku_remote::publish_tab_title(
+                tab.tab_id.into(),
+                &title_plain_text(remote_title.as_ref().unwrap_or(&title)),
+            );
+            let agent = self
+                .config
+                .show_agent_title
+                .then(|| tab_agent_title(tab))
+                .flatten();
+            crate::termwindow::render::agent_title::publish_agent_title(tab.tab_id, agent.as_ref());
+        }
+        self.cells(&title, self.attrs(active, false))
+    }
+
+    /// The title under the pointer. The normal callback may return nil to opt
+    /// into the default title while still customizing the hover state, and
+    /// the SSH fallback follows the same policy as the normal title.
+    fn hovered(&self, tab_idx: usize, active: bool) -> Line {
+        let tab = &self.tab_info[tab_idx];
+        let is_ssh_tab = ssh_destination_for_default_title(tab, self.config).is_some();
+        let precomputed = if self.batch.callback_present && !is_ssh_tab {
+            call_format_tab_title_hover(
+                tab,
+                self.tab_info,
+                self.pane_info,
+                self.config,
+                self.max_width,
+            )
+        } else {
+            None
+        };
+        let title = compute_tab_title_from_precomputed(tab, self.config, precomputed);
+        self.cells(&title, self.attrs(active, true))
+    }
+}
+
+impl TabBarState {
+    pub fn default() -> Self {
+        Self {
+            lines: vec![Line::with_width(1, SEQ_ZERO)],
+            items: vec![TabEntry::in_row(
+                TabBarItem::None,
+                Line::from_text(" ", &CellAttributes::blank(), 1, None),
+                Progress::None,
+                1,
+                1,
+                0,
+            )],
+            close_slots: vec![],
+            background: CellAttributes::blank(),
+            side: None,
+        }
+    }
+
+    pub fn lines(&self) -> &[Line] {
+        &self.lines
+    }
+
+    pub fn entries(&self) -> &[TabEntry] {
+        &self.items
+    }
+
+    pub fn side(&self) -> Option<&SideLayout> {
+        self.side.as_ref()
     }
 
     pub fn items(&self) -> &[TabEntry] {
@@ -1048,25 +1272,25 @@ impl TabBarState {
             line.append_line(title.to_owned(), SEQ_ZERO);
 
             let width = title.len();
-            items.push(TabEntry {
-                item: TabBarItem::WindowButton(*button),
-                title: title.to_owned(),
-                progress: Progress::None,
-                x: *x,
+            items.push(TabEntry::in_row(
+                TabBarItem::WindowButton(*button),
+                title.to_owned(),
+                Progress::None,
+                *x,
                 width,
-            });
+                0,
+            ));
 
             *x += width;
         }
     }
 
-    /// Build a new tab bar from the current state
-    /// mouse_x is some if the mouse is on the same row as the tab bar.
-    /// title_width is the total number of cell columns in the window.
-    /// window allows access to the tabs associated with the window.
+    /// Build a new tab bar from the current state.
+    /// `mouse` is the cell under the pointer, as (column, row) within the bar.
+    /// `spec` is the space the bar has; a plain number is one row that wide.
     pub fn new(
-        title_width: usize,
-        mouse_x: Option<usize>,
+        spec: impl Into<TabBarSpec>,
+        mouse: Option<(usize, usize)>,
         tab_info: &[TabInformation],
         pane_info: &[PaneInformation],
         is_fullscreen: bool,
@@ -1076,13 +1300,10 @@ impl TabBarState {
         right_status: &str,
         close_buttons: bool,
     ) -> Self {
+        let spec = spec.into();
         let colors = colors.cloned().unwrap_or_else(TabBarColors::default);
-
-        let active_cell_attrs = colors.active_tab().as_cell_attributes();
-        let inactive_hover_attrs = colors.inactive_tab_hover().as_cell_attributes();
-        let inactive_cell_attrs = colors.inactive_tab().as_cell_attributes();
-        let new_tab_hover_attrs = colors.new_tab_hover().as_cell_attributes();
         let new_tab_attrs = colors.new_tab().as_cell_attributes();
+        let new_tab_hover_attrs = colors.new_tab_hover().as_cell_attributes();
 
         let new_tab = parse_status_text(
             &config.tab_bar_style.new_tab,
@@ -1101,16 +1322,6 @@ impl TabBarState {
             },
         );
 
-        let use_integrated_title_buttons = config
-            .window_decorations
-            .contains(window::WindowDecorations::INTEGRATED_BUTTONS);
-
-        // We ultimately want to produce a line looking like this:
-        // ` | tab1-title x | tab2-title x |  +      . - X `
-        // Where the `+` sign will spawn a new tab (or show a context
-        // menu with tab creation options) and the other three chars
-        // are symbols representing minimize, maximize and close.
-
         let mut active_tab_no = 0;
         if config.show_tabs_in_tab_bar {
             for tab in tab_info {
@@ -1124,14 +1335,6 @@ impl TabBarState {
         } else {
             0
         };
-
-        // Tab titles are rendered contiguously; only reserve width for controls
-        // that are actually shown.
-        let controls_width = if config.show_new_tab_button_in_tab_bar {
-            new_tab.len()
-        } else {
-            0
-        };
         // Touch Mode keeps cells at the end of every tab for a drawn close
         // button; the retro bar has no hover to reveal one.
         let close_cells = if close_buttons && !config.use_fancy_tab_bar {
@@ -1139,6 +1342,77 @@ impl TabBarState {
         } else {
             0
         };
+        let background = CellAttributes::default()
+            .set_background(ColorSpec::TrueColor(*colors.background()))
+            .clone();
+
+        // Pre-compute all tab titles in a single Lua scope to avoid serializing
+        // Config, tabs, and panes sequences once per tab.
+        let titles = |max_width: usize| TabTitles {
+            tab_info,
+            pane_info,
+            config,
+            max_width,
+            batch: if number_of_tabs > 0 {
+                call_format_tab_titles_batch(tab_info, pane_info, config, max_width)
+            } else {
+                BatchTabTitles::without_callback(0)
+            },
+            #[cfg(feature = "remote")]
+            remote: None,
+            active_attrs: colors.active_tab().as_cell_attributes(),
+            inactive_attrs: colors.inactive_tab().as_cell_attributes(),
+            inactive_hover_attrs: colors.inactive_tab_hover().as_cell_attributes(),
+        };
+        // The page's tab bar scrolls, so it gets titles cut at
+        // `tab_max_width`, not at this window's share per tab: eleven tabs in
+        // one window sent every title to the page as "www/m…". A filled bar
+        // can give a tab more than `tab_max_width`, which the page must not get
+        // either.
+        #[cfg(feature = "remote")]
+        let titles = |max_width: usize| {
+            let mut titles = titles(max_width);
+            if config.remote.enabled
+                && titles.batch.callback_present
+                && max_width != config.tab_max_width
+            {
+                titles.remote = Some(call_format_tab_titles_batch(
+                    tab_info,
+                    pane_info,
+                    config,
+                    config.tab_max_width,
+                ));
+            }
+            titles
+        };
+
+        if spec.position.is_side() {
+            return Self::new_side(
+                spec,
+                mouse,
+                number_of_tabs,
+                active_tab_no,
+                titles,
+                (&new_tab, &new_tab_attrs),
+                (&new_tab_hover, &new_tab_hover_attrs),
+                close_cells,
+                background,
+                config,
+            );
+        }
+
+        let use_integrated_title_buttons = config
+            .window_decorations
+            .contains(window::WindowDecorations::INTEGRATED_BUTTONS);
+
+        // We ultimately want to produce a line looking like this:
+        // ` | tab1-title x | tab2-title x |  +      . - X `
+        // Where the `+` sign will spawn a new tab (or show a context
+        // menu with tab creation options) and the other three chars
+        // are symbols representing minimize, maximize and close.
+        // With more rows, the window buttons and left status stay on the
+        // first and the new-tab button and right status go to the last.
+
         // A top bar starts after the space it keeps for the native traffic
         // lights and after the left status, so tabs get only what is left;
         // otherwise a narrow window pushes the last tab and the new-tab
@@ -1154,352 +1428,397 @@ impl TabBarState {
             0
         };
         // Title buttons Tanku draws itself sit on the same row at either end.
-        let drawn_buttons_cells = if use_integrated_title_buttons
-            && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative
-        {
+        let drawn_buttons = use_integrated_title_buttons
+            && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative;
+        let drawn_buttons_cells = if drawn_buttons {
             drawn_title_buttons_cells(config)
         } else {
             0
         };
         let left_status_cells = parse_status_text(left_status, CellAttributes::default()).len();
-        let reserved_cells = controls_width
-            + close_cells * number_of_tabs
-            + native_buttons_cells
-            + drawn_buttons_cells
-            + left_status_cells;
-        let tab_width_max = tab_width_budget(
-            title_width,
-            reserved_cells,
-            number_of_tabs,
-            config.tab_max_width,
-            config.use_fancy_tab_bar,
-        );
-        // With tab_bar_fill_width the retro tabs share every free cell:
-        // each tab gets its own width and is padded out to it.
-        let fill_widths = (config.tab_bar_fill_width && !config.use_fancy_tab_bar)
-            .then(|| fill_tab_widths(title_width, reserved_cells, number_of_tabs))
-            .filter(|widths| !widths.is_empty());
-        let tab_title_max_width_for_callback = if let Some(widths) = &fill_widths {
-            // The narrowest share, so no title is cut past its trailing cell.
-            widths.iter().copied().min().unwrap_or(1)
-        } else if tab_width_max == usize::MAX {
-            config.tab_max_width.max(1)
-        } else {
-            tab_width_max
+
+        // Tab titles are rendered contiguously; only reserve width for controls
+        // that are actually shown.
+        let row_tabs = wrap_tabs(number_of_tabs, spec.rows);
+        let last_row = row_tabs.len() - 1;
+        let reserved_cells = |row: usize| {
+            let mut cells = close_cells * row_tabs[row].len();
+            if row == 0 {
+                cells += native_buttons_cells + drawn_buttons_cells + left_status_cells;
+            }
+            if row == last_row && config.show_new_tab_button_in_tab_bar {
+                cells += new_tab.len();
+            }
+            cells
         };
+        // With tab_bar_fill_width the retro tabs share every free cell of
+        // their row: each tab gets its own width and is padded out to it.
+        let fill = config.tab_bar_fill_width && !config.use_fancy_tab_bar;
+        let tab_budgets: Vec<usize> = row_tabs
+            .iter()
+            .enumerate()
+            .flat_map(|(row, tabs)| {
+                if fill {
+                    fill_tab_widths(spec.cols, reserved_cells(row), tabs.len())
+                } else {
+                    let budget = tab_width_budget(
+                        spec.cols,
+                        reserved_cells(row),
+                        tabs.len(),
+                        config.tab_max_width,
+                        config.use_fancy_tab_bar,
+                    );
+                    vec![budget; tabs.len()]
+                }
+            })
+            .collect();
+        // The narrowest share, so no title is cut past its trailing cell.
+        let tab_title_max_width_for_callback = tab_budgets
+            .iter()
+            .copied()
+            .min()
+            .filter(|&width| width != usize::MAX)
+            .unwrap_or(config.tab_max_width.max(1));
+        let titles = titles(tab_title_max_width_for_callback);
 
-        let mut line = Line::with_width(0, SEQ_ZERO);
-
-        let mut x = 0;
+        let black_cell = Cell::blank_with_attrs(background.clone());
+        let mut lines = vec![];
         let mut items = vec![];
         let mut close_slots = vec![];
 
-        let black_cell = Cell::blank_with_attrs(
-            CellAttributes::default()
-                .set_background(ColorSpec::TrueColor(*colors.background()))
-                .clone(),
-        );
+        for (row, tabs) in row_tabs.iter().enumerate() {
+            let mouse_x = mouse.filter(|&(_, y)| y == row).map(|(x, _)| x);
+            let mut title_width = spec.cols;
+            let mut line = Line::with_width(0, SEQ_ZERO);
+            let mut x = 0;
 
-        for _ in 0..native_buttons_cells {
-            line.insert_cell(0, black_cell.clone(), title_width, SEQ_ZERO);
-            x += 1;
-        }
+            if row == 0 {
+                for _ in 0..native_buttons_cells {
+                    line.insert_cell(0, black_cell.clone(), title_width, SEQ_ZERO);
+                    x += 1;
+                }
 
-        if use_integrated_title_buttons
-            && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative
-            && config.integrated_title_button_alignment == IntegratedTitleButtonAlignment::Left
-        {
-            Self::integrated_title_buttons(mouse_x, &mut x, config, &mut items, &mut line, &colors);
-        }
-
-        let left_status_line = parse_status_text(left_status, black_cell.attrs().clone());
-        if left_status_line.len() > 0 {
-            items.push(TabEntry {
-                item: TabBarItem::LeftStatus,
-                title: left_status_line.clone(),
-                progress: Progress::None,
-                x,
-                width: left_status_line.len(),
-            });
-            x += left_status_line.len();
-            line.append_line(left_status_line, SEQ_ZERO);
-        }
-
-        // Pre-compute all tab titles in a single Lua scope to avoid serializing
-        // Config, tabs, and panes sequences once per tab.
-        let precomputed_titles = if number_of_tabs > 0 {
-            call_format_tab_titles_batch(
-                tab_info,
-                pane_info,
-                config,
-                tab_title_max_width_for_callback,
-            )
-        } else {
-            BatchTabTitles::without_callback(0)
-        };
-        // The page's tab bar scrolls, so it gets titles cut at
-        // `tab_max_width`, not at this window's share per tab: eleven tabs in
-        // one window sent every title to the page as "www/m…". A filled bar
-        // can give a tab more than `tab_max_width`, which the page must not get
-        // either.
-        #[cfg(feature = "remote")]
-        let remote_titles = (config.remote.enabled
-            && precomputed_titles.callback_present
-            && tab_title_max_width_for_callback != config.tab_max_width)
-            .then(|| {
-                call_format_tab_titles_batch(tab_info, pane_info, config, config.tab_max_width)
-            });
-
-        for tab_idx in 0..number_of_tabs {
-            let active = tab_idx == active_tab_no;
-
-            let precomputed = precomputed_titles
-                .titles
-                .get(tab_idx)
-                .and_then(|t| t.clone());
-
-            let mut tab_title =
-                compute_tab_title_from_precomputed(&tab_info[tab_idx], config, precomputed.clone());
-            #[cfg(feature = "remote")]
-            {
-                let remote_title = remote_titles.as_ref().map(|batch| {
-                    compute_tab_title_from_precomputed(
-                        &tab_info[tab_idx],
-                        config,
-                        batch.titles.get(tab_idx).and_then(|t| t.clone()),
-                    )
-                });
-                kaku_remote::publish_tab_title(
-                    tab_info[tab_idx].tab_id.into(),
-                    &title_plain_text(remote_title.as_ref().unwrap_or(&tab_title)),
-                );
-            }
-            #[cfg(feature = "remote")]
-            {
-                let agent = config
-                    .show_agent_title
-                    .then(|| tab_agent_title(&tab_info[tab_idx]))
-                    .flatten();
-                crate::termwindow::render::agent_title::publish_agent_title(
-                    tab_info[tab_idx].tab_id,
-                    agent.as_ref(),
-                );
-            }
-            let mut cell_attrs = if active {
-                &active_cell_attrs
-            } else {
-                &inactive_cell_attrs
-            };
-
-            let tab_start_idx = x;
-
-            let mut esc =
-                format_as_escapes(tab_title.items.clone()).expect("already parsed ok above");
-            let mut tab_line = parse_status_text(
-                &esc,
-                if config.use_fancy_tab_bar {
-                    CellAttributes::default()
-                } else {
-                    cell_attrs.clone()
-                },
-            );
-            let tab_budget = fill_widths
-                .as_ref()
-                .and_then(|widths| widths.get(tab_idx).copied())
-                .unwrap_or(tab_width_max);
-            fit_tab_line(&mut tab_line, tab_budget, fill_widths.is_some(), cell_attrs);
-            let mut width = tab_line.len();
-            let hover = is_tab_hover(mouse_x, x, width);
-            if hover {
-                // The normal callback may return nil to opt into the default
-                // title while still customizing the hover state.
-                // Use the same SSH fallback policy as the normal title.
-                let is_ssh_tab =
-                    ssh_destination_for_default_title(&tab_info[tab_idx], config).is_some();
-                let hover_precomputed = if precomputed_titles.callback_present && !is_ssh_tab {
-                    call_format_tab_title_hover(
-                        &tab_info[tab_idx],
-                        tab_info,
-                        pane_info,
-                        config,
-                        tab_title_max_width_for_callback,
-                    )
-                } else {
-                    None
-                };
-                tab_title = compute_tab_title_from_precomputed(
-                    &tab_info[tab_idx],
-                    config,
-                    hover_precomputed,
-                );
-                cell_attrs = if active {
-                    &active_cell_attrs
-                } else {
-                    &inactive_hover_attrs
-                };
-                esc = format_as_escapes(tab_title.items.clone()).expect("already parsed ok above");
-                tab_line = parse_status_text(
-                    &esc,
-                    if config.use_fancy_tab_bar {
-                        CellAttributes::default()
-                    } else {
-                        cell_attrs.clone()
-                    },
-                );
-                fit_tab_line(&mut tab_line, tab_budget, fill_widths.is_some(), cell_attrs);
-                width = tab_line.len();
-            }
-            let title = tab_line.clone();
-            if close_cells > 0 {
-                close_slots.push((tab_idx, active, tab_start_idx + width, close_cells));
-                for _ in 0..close_cells {
-                    let end = tab_line.len();
-                    tab_line.insert_cell(
-                        end,
-                        Cell::blank_with_attrs(cell_attrs.clone()),
-                        end + 1,
-                        SEQ_ZERO,
+                if drawn_buttons
+                    && config.integrated_title_button_alignment
+                        == IntegratedTitleButtonAlignment::Left
+                {
+                    Self::integrated_title_buttons(
+                        mouse_x, &mut x, config, &mut items, &mut line, &colors,
                     );
                 }
-                width += close_cells;
+
+                let left_status_line = parse_status_text(left_status, background.clone());
+                if left_status_line.len() > 0 {
+                    items.push(TabEntry::in_row(
+                        TabBarItem::LeftStatus,
+                        left_status_line.clone(),
+                        Progress::None,
+                        x,
+                        left_status_line.len(),
+                        row,
+                    ));
+                    x += left_status_line.len();
+                    line.append_line(left_status_line, SEQ_ZERO);
+                }
             }
 
-            items.push(TabEntry {
-                item: TabBarItem::Tab { tab_idx, active },
-                title,
-                progress: tab_info[tab_idx].progress.clone(),
-                x: tab_start_idx,
-                width,
-            });
+            for tab_idx in tabs.clone() {
+                let active = tab_idx == active_tab_no;
+                let budget = tab_budgets[tab_idx];
+                let tab_start_idx = x;
 
-            line.append_line(tab_line, SEQ_ZERO);
-            x += width;
-        }
+                let mut attrs = titles.attrs(active, false);
+                let mut tab_line = titles.normal(tab_idx, active);
+                fit_tab_line(&mut tab_line, budget, fill, attrs);
+                if is_tab_hover(mouse_x, x, tab_line.len()) {
+                    attrs = titles.attrs(active, true);
+                    tab_line = titles.hovered(tab_idx, active);
+                    fit_tab_line(&mut tab_line, budget, fill, attrs);
+                }
+                let mut width = tab_line.len();
+                let title = tab_line.clone();
+                if close_cells > 0 {
+                    close_slots.push(CloseSlot {
+                        tab_idx,
+                        active,
+                        x: tab_start_idx + width,
+                        width: close_cells,
+                        row,
+                        rows: 1,
+                    });
+                    for _ in 0..close_cells {
+                        let end = tab_line.len();
+                        tab_line.insert_cell(
+                            end,
+                            Cell::blank_with_attrs(attrs.clone()),
+                            end + 1,
+                            SEQ_ZERO,
+                        );
+                    }
+                    width += close_cells;
+                }
 
-        // New tab button
-        if config.show_new_tab_button_in_tab_bar {
-            let hover = is_tab_hover(mouse_x, x, new_tab_hover.len());
+                items.push(TabEntry::in_row(
+                    TabBarItem::Tab { tab_idx, active },
+                    title,
+                    tab_info[tab_idx].progress.clone(),
+                    tab_start_idx,
+                    width,
+                    row,
+                ));
 
-            let new_tab_button = if hover { &new_tab_hover } else { &new_tab };
+                line.append_line(tab_line, SEQ_ZERO);
+                x += width;
+            }
 
-            let button_start = x;
-            let width = new_tab_button.len();
+            // New tab button
+            if row == last_row && config.show_new_tab_button_in_tab_bar {
+                let hover = is_tab_hover(mouse_x, x, new_tab_hover.len());
+                let new_tab_button = if hover { &new_tab_hover } else { &new_tab };
+                let width = new_tab_button.len();
+                line.append_line(new_tab_button.clone(), SEQ_ZERO);
+                items.push(TabEntry::in_row(
+                    TabBarItem::NewTabButton,
+                    new_tab_button.clone(),
+                    Progress::None,
+                    x,
+                    width,
+                    row,
+                ));
+                x += width;
+            }
 
-            line.append_line(new_tab_button.clone(), SEQ_ZERO);
+            // Reserve place for integrated title buttons
+            let buttons_right = row == 0
+                && drawn_buttons
+                && config.integrated_title_button_alignment
+                    == IntegratedTitleButtonAlignment::Right;
+            if buttons_right {
+                title_width = title_width.saturating_sub(drawn_buttons_cells);
+            }
 
-            items.push(TabEntry {
-                item: TabBarItem::NewTabButton,
-                title: new_tab_button.clone(),
-                progress: Progress::None,
-                x: button_start,
-                width,
-            });
+            let status_space_available = title_width.saturating_sub(x);
+            let mut right_status_line = parse_status_text(
+                if row == last_row { right_status } else { "" },
+                background.clone(),
+            );
+            items.push(TabEntry::in_row(
+                TabBarItem::RightStatus,
+                right_status_line.clone(),
+                Progress::None,
+                x,
+                status_space_available,
+                row,
+            ));
 
-            x += width;
-        }
+            if right_status_line.len() > status_space_available {
+                let excess = right_status_line.len() - status_space_available;
+                right_status_line = right_status_line.split_off(excess, SEQ_ZERO);
+            }
 
-        // Reserve place for integrated title buttons
-        let title_width = if use_integrated_title_buttons
-            && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative
-            && config.integrated_title_button_alignment == IntegratedTitleButtonAlignment::Right
-        {
-            title_width.saturating_sub(drawn_title_buttons_cells(config))
-        } else {
-            title_width
-        };
+            line.append_line(right_status_line, SEQ_ZERO);
+            while line.len() < title_width {
+                line.insert_cell(x, black_cell.clone(), title_width, SEQ_ZERO);
+            }
 
-        let status_space_available = title_width.saturating_sub(x);
-
-        let mut right_status_line = parse_status_text(right_status, black_cell.attrs().clone());
-        items.push(TabEntry {
-            item: TabBarItem::RightStatus,
-            title: right_status_line.clone(),
-            progress: Progress::None,
-            x,
-            width: status_space_available,
-        });
-
-        if right_status_line.len() > status_space_available {
-            let excess = right_status_line.len() - status_space_available;
-            right_status_line = right_status_line.split_off(excess, SEQ_ZERO);
-        }
-
-        line.append_line(right_status_line, SEQ_ZERO);
-        while line.len() < title_width {
-            line.insert_cell(x, black_cell.clone(), title_width, SEQ_ZERO);
-        }
-
-        if use_integrated_title_buttons
-            && config.integrated_title_button_style != IntegratedTitleButtonStyle::MacOsNative
-            && config.integrated_title_button_alignment == IntegratedTitleButtonAlignment::Right
-        {
-            x = title_width;
-            Self::integrated_title_buttons(mouse_x, &mut x, config, &mut items, &mut line, &colors);
+            if buttons_right {
+                x = title_width;
+                Self::integrated_title_buttons(
+                    mouse_x, &mut x, config, &mut items, &mut line, &colors,
+                );
+            }
+            lines.push(line);
         }
 
         Self {
-            line,
+            lines,
             items,
             close_slots,
-            background: black_cell.attrs().clone(),
+            background,
+            side: None,
         }
     }
 
-    pub fn compute_ui_items(&self, y: usize, cell_height: usize, cell_width: usize) -> Vec<UIItem> {
+    /// A left or right bar: tabs stacked from the top, each `spec.lines` rows
+    /// tall with its title wrapped inside, then the new-tab button.
+    #[allow(clippy::too_many_arguments)]
+    fn new_side<'a>(
+        spec: TabBarSpec,
+        mouse: Option<(usize, usize)>,
+        number_of_tabs: usize,
+        active_tab_no: usize,
+        titles: impl Fn(usize) -> TabTitles<'a>,
+        new_tab: (&Line, &CellAttributes),
+        new_tab_hover: (&Line, &CellAttributes),
+        close_cells: usize,
+        background: CellAttributes,
+        config: &ConfigHandle,
+    ) -> Self {
+        let layout = SideLayout::new(
+            number_of_tabs,
+            spec.rows,
+            spec.lines,
+            spec.first,
+            config.show_new_tab_button_in_tab_bar,
+        );
+        // One blank cell on either side of the text.
+        let text_cols = spec.cols.saturating_sub(close_cells + 2).max(1);
+        // The callback adds a leading blank and keeps a trailing cell for the
+        // attention dot. On a single line the dot uses the blank on the right;
+        // over more lines it is part of the wrapped text.
+        let dot_cells = usize::from(layout.lines == 1);
+        let titles = titles(text_cols * layout.lines + 1 + dot_cells);
+        // The tab's own fill is drawn once, behind the text, so cells in that
+        // color stay clear; they would show twice in a transparent window.
+        let wrap = |title: &Line, fill: &CellAttributes| {
+            let mut lines = wrap_title(title, text_cols + dot_cells, layout.lines);
+            for cell in lines.iter_mut().flat_map(|line| line.cells_mut()) {
+                if cell.attrs().background() == fill.background() {
+                    cell.attrs_mut().set_background(ColorAttribute::Default);
+                }
+            }
+            lines
+        };
+
+        let mut items = vec![];
+        let mut close_slots = vec![];
+
+        for tab_idx in 0..number_of_tabs {
+            let active = tab_idx == active_tab_no;
+            // Also for a tab out of view: the web page shows its title.
+            let mut title = titles.normal(tab_idx, active);
+            let Some(row) = layout.row_of(tab_idx) else {
+                continue;
+            };
+            let hover =
+                mouse.is_some_and(|(x, y)| x < spec.cols && y >= row && y < row + layout.lines);
+            if hover {
+                title = titles.hovered(tab_idx, active);
+            }
+            let fill = titles.attrs(active, hover);
+            items.push(TabEntry {
+                item: TabBarItem::Tab { tab_idx, active },
+                text: wrap(&title, fill),
+                title,
+                progress: titles.tab_info[tab_idx].progress.clone(),
+                x: 0,
+                width: spec.cols,
+                row,
+                rows: layout.lines,
+                fill: Some(fill.clone()),
+            });
+            if close_cells > 0 {
+                close_slots.push(CloseSlot {
+                    tab_idx,
+                    active,
+                    x: spec.cols.saturating_sub(close_cells),
+                    width: close_cells,
+                    row,
+                    rows: layout.lines,
+                });
+            }
+        }
+
+        if let Some(row) = layout.new_tab_row {
+            let hover = mouse.is_some_and(|(x, y)| x < spec.cols && y == row);
+            let (title, attrs) = if hover { new_tab_hover } else { new_tab };
+            items.push(TabEntry {
+                item: TabBarItem::NewTabButton,
+                title: title.clone(),
+                progress: Progress::None,
+                x: 0,
+                width: spec.cols,
+                row,
+                rows: 1,
+                text: wrap(title, attrs),
+                fill: Some(attrs.clone()),
+            });
+        }
+
+        Self {
+            lines: vec![],
+            items,
+            close_slots,
+            background,
+            side: Some(layout),
+        }
+    }
+
+    /// Click areas in window pixels; `left` and `top` are the bar's corner.
+    pub fn compute_ui_items(
+        &self,
+        left: usize,
+        top: usize,
+        cell_height: usize,
+        cell_width: usize,
+    ) -> Vec<UIItem> {
         let mut items = vec![];
 
         for entry in self.items.iter() {
             items.push(UIItem {
-                x: entry.x * cell_width,
+                x: left + entry.x * cell_width,
                 width: entry.width * cell_width,
-                y,
-                height: cell_height,
+                y: top + entry.row * cell_height,
+                height: entry.rows * cell_height,
                 item_type: UIItemType::TabBar(entry.item),
             });
         }
         // Last, so hit testing (which searches from the end) finds the close
         // button before the tab under it.
-        for &(tab_idx, _, x, cells) in self.close_slots.iter() {
+        for slot in self.close_slots.iter() {
             items.push(UIItem {
-                x: x * cell_width,
-                width: cells * cell_width,
-                y,
-                height: cell_height,
-                item_type: UIItemType::CloseTab(tab_idx),
+                x: left + slot.x * cell_width,
+                width: slot.width * cell_width,
+                y: top + slot.row * cell_height,
+                height: slot.rows * cell_height,
+                item_type: UIItemType::CloseTab(slot.tab_idx),
             });
         }
 
         items
     }
 
-    /// Splits the bar for a tab drag: the bar with each lifted tab's cells
-    /// filled with the bar background, and each lifted tab as (tab index,
-    /// first cell, its cells), so those tabs can be drawn at pixel offsets
-    /// above the bar instead of on its cell grid.
-    pub fn lift_tabs(&self, lifted: impl Fn(usize) -> bool) -> (Line, Vec<(usize, usize, Line)>) {
-        let mut base = self.line.clone();
+    /// Splits a top or bottom bar for a tab drag: its rows with each lifted
+    /// tab's cells filled with the bar background, and the lifted tabs, so
+    /// those can be drawn at pixel offsets above the bar instead of on its
+    /// cell grid.
+    pub fn lift_tabs(&self, lifted: impl Fn(usize) -> bool) -> (Vec<Line>, Vec<LiftedTab>) {
+        let mut base = self.lines.clone();
         let blank = Cell::blank_with_attrs(self.background.clone());
         let mut tabs = vec![];
         for entry in self.items.iter() {
             let TabBarItem::Tab { tab_idx, .. } = entry.item else {
                 continue;
             };
-            let end = (entry.x + entry.width).min(base.len());
+            let Some(line) = base.get_mut(entry.row) else {
+                continue;
+            };
+            let end = (entry.x + entry.width).min(line.len());
             if !lifted(tab_idx) || entry.x >= end {
                 continue;
             }
-            tabs.push((tab_idx, entry.x, self.line.columns_as_line(entry.x..end)));
+            tabs.push(LiftedTab {
+                tab_idx,
+                x: entry.x,
+                row: entry.row,
+                line: self.lines[entry.row].columns_as_line(entry.x..end),
+            });
             // Not fill_range: it prunes trailing blanks, shortening the bar.
             for col in entry.x..end {
-                base.set_cell(col, blank.clone(), SEQ_ZERO);
+                line.set_cell(col, blank.clone(), SEQ_ZERO);
             }
         }
         (base, tabs)
     }
 
-    /// Touch Mode close buttons as (tab index, active, first cell, cells).
-    pub fn close_slots(&self) -> &[(usize, bool, usize, usize)] {
+    /// Touch Mode close buttons.
+    pub fn close_slots(&self) -> &[CloseSlot] {
         &self.close_slots
+    }
+
+    /// The bar's own background.
+    pub fn background(&self) -> &CellAttributes {
+        &self.background
     }
 }
 
@@ -1623,37 +1942,47 @@ pub(crate) mod test {
         let background = CellAttributes::default()
             .set_background(ColorSpec::PaletteIndex(4))
             .clone();
-        let tab = |tab_idx, x, width| TabEntry {
-            item: TabBarItem::Tab {
-                tab_idx,
-                active: tab_idx == 1,
-            },
-            title: Line::from_text(" ", &CellAttributes::blank(), SEQ_ZERO, None),
-            progress: Progress::None,
-            x,
-            width,
+        let tab = |tab_idx, x, width| {
+            TabEntry::in_row(
+                TabBarItem::Tab {
+                    tab_idx,
+                    active: tab_idx == 1,
+                },
+                Line::from_text(" ", &CellAttributes::blank(), SEQ_ZERO, None),
+                Progress::None,
+                x,
+                width,
+                0,
+            )
         };
         let bar = TabBarState {
-            line: Line::from_text("[aa][bbb][c] ", &CellAttributes::blank(), SEQ_ZERO, None),
+            lines: vec![Line::from_text(
+                "[aa][bbb][c] ",
+                &CellAttributes::blank(),
+                SEQ_ZERO,
+                None,
+            )],
             items: vec![tab(0, 0, 4), tab(1, 4, 5), tab(2, 9, 3)],
             close_slots: vec![],
             background: background.clone(),
+            side: None,
         };
 
         let (base, lifted) = bar.lift_tabs(|idx| idx == 1);
-        assert_eq!(base.len(), bar.line().len());
+        let base = &base[0];
+        assert_eq!(base.len(), bar.lines()[0].len());
         assert_eq!(base.as_str(), "[aa]     [c] ");
         for col in 4..9 {
             assert_eq!(base.get_cell(col).unwrap().attrs(), &background);
         }
         assert_eq!(lifted.len(), 1);
-        let (tab_idx, x, cells) = &lifted[0];
-        assert_eq!((*tab_idx, *x), (1, 4));
-        assert_eq!(cells.as_str(), "[bbb]");
+        let tab = &lifted[0];
+        assert_eq!((tab.tab_idx, tab.x, tab.row), (1, 4, 0));
+        assert_eq!(tab.line.as_str(), "[bbb]");
 
         // Nothing lifted: the bar is drawn exactly as built.
         let (base, lifted) = bar.lift_tabs(|_| false);
-        assert_eq!(&base, bar.line());
+        assert_eq!(&base, bar.lines());
         assert!(lifted.is_empty());
     }
 
@@ -1721,7 +2050,7 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
                     .expect("tab entry");
                 let hovered = TabBarState::new(
                     80,
-                    Some(normal_tab.x),
+                    Some((normal_tab.x, 0)),
                     &tabs,
                     &panes,
                     false,
@@ -2141,7 +2470,8 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
         let config_file = tempfile::NamedTempFile::new()?;
         std::fs::write(
             config_file.path(),
-            "return { use_fancy_tab_bar = false, tab_bar_at_bottom = false, \
+            "return { automatically_reload_config = false, \
+             use_fancy_tab_bar = false, tab_bar_at_bottom = false, \
              window_decorations = 'INTEGRATED_BUTTONS|RESIZE', tab_max_width = 48, \
              show_new_tab_button_in_tab_bar = true, \
              integrated_title_button_style = 'MacOsNative' }",
@@ -2155,7 +2485,8 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
         let drawn = tempfile::NamedTempFile::new()?;
         std::fs::write(
             drawn.path(),
-            "return { use_fancy_tab_bar = false, tab_bar_at_bottom = false, \
+            "return { automatically_reload_config = false, \
+             use_fancy_tab_bar = false, tab_bar_at_bottom = false, \
              window_decorations = 'INTEGRATED_BUTTONS|RESIZE', tab_max_width = 48, \
              show_new_tab_button_in_tab_bar = true, \
              integrated_title_button_style = 'Windows', \
@@ -2216,7 +2547,8 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
         let config_file = tempfile::NamedTempFile::new()?;
         std::fs::write(
             config_file.path(),
-            "return { use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false, \
+            "return { automatically_reload_config = false, \
+             use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false, \
              tab_bar_fill_width = false }",
         )?;
         config::set_config_file_override(config_file.path());
@@ -2238,17 +2570,18 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
         let plain_tabs = tab_entries(&plain);
         let touch_tabs = tab_entries(&touch);
         assert_eq!(touch.close_slots().len(), 2);
-        for (i, &(tab_idx, active, x, cells)) in touch.close_slots().iter().enumerate() {
-            assert_eq!(tab_idx, i);
-            assert_eq!(active, i == 0);
+        for (i, slot) in touch.close_slots().iter().enumerate() {
+            let (x, cells) = (slot.x, slot.width);
+            assert_eq!(slot.tab_idx, i);
+            assert_eq!(slot.active, i == 0);
             assert_eq!(cells, CLOSE_BUTTON_CELLS);
             // The slot follows the same title the plain bar shows.
             assert_eq!(touch_tabs[i].1, plain_tabs[i].1 + CLOSE_BUTTON_CELLS);
             assert_eq!(x + cells, touch_tabs[i].0 + touch_tabs[i].1);
         }
-        let items = touch.compute_ui_items(0, 20, 10);
+        let items = touch.compute_ui_items(0, 0, 20, 10);
         let hit = items.iter().rev().find(|item| {
-            let (_, _, x, _) = touch.close_slots()[1];
+            let x = touch.close_slots()[1].x;
             item.hit_test((x * 10 + 5) as isize, 5)
         });
         assert_eq!(
@@ -2334,11 +2667,138 @@ return {{ use_fancy_tab_bar = false, show_new_tab_button_in_tab_bar = false,
                 assert!(narrowest > config.tab_max_width);
             }
             if touch {
-                for &(tab_idx, _, x, cells) in bar.close_slots().iter() {
-                    assert_eq!(x + cells, entries[tab_idx].0 + entries[tab_idx].1);
+                for slot in bar.close_slots() {
+                    let (x, width) = entries[slot.tab_idx];
+                    assert_eq!(slot.x + slot.width, x + width);
                 }
             }
         }
+        Ok(())
+    }
+
+    #[test]
+    fn side_titles_wrap_at_words_and_end_in_an_ellipsis() {
+        let wrap = |text: &str, width, lines| -> Vec<String> {
+            let line = Line::from_text(text, &CellAttributes::blank(), SEQ_ZERO, None);
+            wrap_title(&line, width, lines)
+                .iter()
+                .map(|line| line.as_str().to_string())
+                .collect()
+        };
+        assert_eq!(wrap("  zsh  ", 10, 3), ["zsh"]);
+        assert_eq!(wrap("   ", 10, 3), Vec::<String>::new());
+        assert_eq!(
+            wrap("Fix the login page", 10, 3),
+            ["Fix the ", "login page"]
+        );
+        // One word too long for a line is cut where the line ends.
+        assert_eq!(wrap("abcdefghijkl", 5, 3), ["abcde", "fghij", "kl"]);
+        // The last line is filled before it is cut.
+        assert_eq!(
+            wrap("Fix the login page now", 10, 2),
+            ["Fix the ", "login pag\u{2026}"]
+        );
+        assert_eq!(wrap("Fix the login page", 8, 1), ["Fix the\u{2026}"]);
+        // Wide characters take two cells and are never split.
+        for line in wrap("\u{4fee}\u{590d}\u{767b}\u{5f55}", 5, 2) {
+            assert!(unicode_column_width(&line, None) <= 6, "{:?}", line);
+        }
+        for (width, lines) in [(1, 1), (1, 3), (3, 2), (22, 3)] {
+            let text = "Users/alan/web project with a long name";
+            let wrapped = wrap(text, width, lines);
+            assert!(wrapped.len() <= lines);
+            assert!(wrapped.iter().all(|l| l.chars().count() <= width));
+        }
+    }
+
+    /// Every cell of a wrapped bar belongs to one entry, tabs keep their
+    /// order, and `+` closes the last row; a side bar stacks its tabs.
+    #[test]
+    fn wrapped_rows_and_side_bars_leave_no_gap() -> anyhow::Result<()> {
+        use config::TabBarPosition;
+        let _config = CONFIG_TEST_LOCK.lock();
+        config::designate_this_as_the_main_thread();
+        let config_file = tempfile::NamedTempFile::new()?;
+        std::fs::write(
+            config_file.path(),
+            "return { automatically_reload_config = false, use_fancy_tab_bar = false, \
+             tab_bar_at_bottom = true, show_new_tab_button_in_tab_bar = true }",
+        )?;
+        config::set_config_file_override(config_file.path());
+        config::reload();
+        let config = config::configuration_result()?;
+
+        let build = |spec: TabBarSpec, mouse, count| {
+            let tabs: Vec<_> = (0..count)
+                .map(|i| make_tab(i, i, i == 0, "Users/alan"))
+                .collect();
+            TabBarState::new(spec, mouse, &tabs, &[], false, None, &config, "", "", false)
+        };
+
+        for count in [0, 1, 2, 7, 40] {
+            for max_rows in 1..=3 {
+                let rows = crate::tab_layout::wrapped_rows(max_rows, count);
+                let spec = TabBarSpec {
+                    rows,
+                    ..TabBarSpec::from(120)
+                };
+                let bar = build(spec, None, count);
+                assert_eq!(bar.lines().len(), rows);
+                let mut next_tab = 0;
+                for row in 0..rows {
+                    assert_eq!(bar.lines()[row].len(), 120, "{count} tabs, row {row}");
+                    let mut x = 0;
+                    for entry in bar.entries().iter().filter(|e| e.row == row) {
+                        assert_eq!(entry.x, x, "{count} tabs in {rows} rows");
+                        x += entry.width;
+                        if let TabBarItem::Tab { tab_idx, .. } = entry.item {
+                            assert_eq!(tab_idx, next_tab);
+                            next_tab += 1;
+                        }
+                        if matches!(entry.item, TabBarItem::NewTabButton) {
+                            assert_eq!(row, rows - 1);
+                        }
+                    }
+                    assert_eq!(x, 120);
+                }
+                assert_eq!(next_tab, count);
+            }
+
+            for (lines, height) in [(1, 60), (2, 30), (3, 12)] {
+                let spec = TabBarSpec {
+                    position: TabBarPosition::Left,
+                    cols: 24,
+                    rows: height,
+                    lines,
+                    first: 0,
+                };
+                let bar = build(spec, Some((0, 0)), count);
+                let mut row = 0;
+                for entry in bar.entries() {
+                    assert_eq!((entry.x, entry.width, entry.row), (0, 24, row));
+                    assert!(entry.text.len() <= entry.rows);
+                    row += entry.rows;
+                }
+                assert!(row <= height, "{} tabs of {} lines", count, lines);
+                assert_eq!(
+                    bar.entries().last().map(|e| e.item),
+                    Some(TabBarItem::NewTabButton)
+                );
+                let items = bar.compute_ui_items(100, 50, 20, 10);
+                assert_eq!((items[0].x, items[0].y), (100, 50));
+                assert_eq!(items[0].width, 240);
+            }
+        }
+
+        // Hover only reaches the row under the pointer.
+        let two_rows = TabBarSpec {
+            rows: 2,
+            ..TabBarSpec::from(120)
+        };
+        let rest = build(two_rows, None, 4);
+        let hover = build(two_rows, Some((70, 1)), 4);
+        assert_eq!(rest.lines()[0], hover.lines()[0]);
+        assert_ne!(rest.lines()[1], hover.lines()[1]);
         Ok(())
     }
 }

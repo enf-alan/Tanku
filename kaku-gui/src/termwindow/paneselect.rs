@@ -66,7 +66,8 @@ impl PaneSelector {
         } else {
             0.
         };
-        let (padding_left, padding_top) = term_window.padding_left_top();
+        let (_, padding_top) = term_window.padding_left_top();
+        let content_left = term_window.content_left_inset();
         let border = term_window.get_os_border();
         let top_pixel_y = top_bar_height + padding_top + border.top.get() as f32;
 
@@ -135,7 +136,7 @@ impl PaneSelector {
                         pixel_cell: metrics.cell_size.width as f32,
                     },
                     bounds: euclid::rect(
-                        padding_left
+                        content_left
                             + ((pos.left as f32 + pane_dims.cols as f32 / 2.)
                                 * term_window.render_metrics.cell_size.width as f32),
                         top_pixel_y

@@ -91,6 +91,7 @@ mod prevcursor;
 pub mod render;
 pub mod resize;
 mod selection;
+mod side_bar;
 pub mod spawn;
 pub mod tab_rename;
 mod title_format;
@@ -799,6 +800,8 @@ pub enum TermWindowNotif {
 pub enum UIItemType {
     TabBar(TabBarItem),
     CloseTab(usize),
+    /// The inner edge of a left or right tab bar, dragged to resize it.
+    SideBarEdge,
     AboveScrollThumb,
     ScrollThumb,
     BelowScrollThumb,
@@ -1068,11 +1071,13 @@ struct TabDragState {
     tab_count: usize,
     start_event: MouseEvent,
     has_dragged: bool,
-    /// Where the dragged tab is drawn, relative to its current slot.
-    drag_offset_x: f32,
-    /// Pointer distance from the tab's left edge at press, so the tab stays
-    /// under the point that was grabbed instead of snapping to the pointer.
-    grab_dx: f32,
+    /// Where the dragged tab is drawn, relative to its current slot, as
+    /// (across, down) in pixels.
+    drag_offset: (f32, f32),
+    /// Pointer distance from the tab's top left corner at press, so the tab
+    /// stays under the point that was grabbed instead of snapping to the
+    /// pointer.
+    grab: (f32, f32),
     slots: mouseevent::TabDragSlots,
     /// Which way the tab is heading and the left edge that was measured
     /// from; swaps only look that way (`mouseevent::tab_drag_heading`).
@@ -1142,6 +1147,10 @@ pub struct TermWindow {
     /// `KeyboardInputState` in `keyevent.rs`.
     keyboard: KeyboardInputState,
     show_tab_bar: bool,
+    /// Rows a top or bottom bar takes now; it adds one per tab up to
+    /// `tab_bar_rows`.
+    tab_bar_rows: usize,
+    side_bar: side_bar::SideBarState,
     touch_mode: bool,
     show_scroll_bar: bool,
     tab_bar: TabBarState,
@@ -1218,7 +1227,7 @@ pub struct TermWindow {
     tab_drag_state: Option<TabDragState>,
     /// Tab render offset animations: tab_idx -> (start_offset, ease)
     /// start_offset is the pixel distance from which the tab animates back to 0.
-    tab_position_animations: HashMap<usize, (f32, Rc<RefCell<ColorEase>>)>,
+    tab_position_animations: HashMap<usize, ((f32, f32), Rc<RefCell<ColorEase>>)>,
 
     modal: RefCell<Option<Rc<dyn Modal>>>,
 
@@ -1764,8 +1773,18 @@ impl TermWindow {
         // the title-font resolution cost (~485ms on macOS cold start) during
         // window creation. The real height is computed by the instance method
         // tab_bar_pixel_height() on first render.
-        let tab_bar_height = if show_tab_bar {
-            Self::estimated_tab_bar_pixel_height(&config, &render_metrics) as usize
+        // The width of a side bar, limited by the terminal's own columns: the
+        // window is about to be made that much wider than they are.
+        let side_bar_width = side_bar::side_bar_pixel_width(
+            &config,
+            show_tab_bar,
+            None,
+            physical_cols * 2,
+            &render_metrics,
+        );
+        let show_row_tab_bar = show_tab_bar && side_bar_width == 0;
+        let tab_bar_height = if show_row_tab_bar {
+            Self::estimated_tab_bar_pixel_height(&config, &render_metrics, 1) as usize
         } else {
             0
         };
@@ -1814,7 +1833,7 @@ impl TermWindow {
         let (padding_top, padding_bottom) = resize::effective_vertical_padding(
             &config,
             v_context,
-            show_tab_bar,
+            show_row_tab_bar,
             config.tab_bar_at_bottom,
             tab_bar_height,
             initial_window_state,
@@ -1841,6 +1860,7 @@ impl TermWindow {
         if integrated_top_inset > 0 {
             border.top += ULength::new(integrated_top_inset);
         }
+        side_bar::add_side_bar(&mut border, config.tab_bar_position(), side_bar_width);
 
         dimensions.pixel_height += (border.top + border.bottom).get() as usize;
         dimensions.pixel_width += (border.left + border.right).get() as usize;
@@ -1908,6 +1928,8 @@ impl TermWindow {
             render_state,
             keyboard: KeyboardInputState::new(InputMap::new(&config)),
             show_tab_bar,
+            tab_bar_rows: 1,
+            side_bar: Default::default(),
             show_scroll_bar: config.enable_scroll_bar,
             tab_bar: TabBarState::default(),
             touch_mode: false,
@@ -3412,7 +3434,7 @@ impl TermWindow {
                 ),
                 pixel_cell: self.render_metrics.cell_size.height as f32,
             },
-            self.show_tab_bar,
+            self.row_tab_bar_visible(),
             self.config.tab_bar_at_bottom,
             tab_bar_height,
             self.window_state,
@@ -3443,11 +3465,13 @@ impl TermWindow {
         };
 
         let show_tab_bar = self.should_show_tab_bar(window.len());
-        if show_tab_bar == self.show_tab_bar {
+        let rows = self.wanted_tab_bar_rows(window.len());
+        if show_tab_bar == self.show_tab_bar && rows == self.tab_bar_rows {
             return false;
         }
 
         self.show_tab_bar = show_tab_bar;
+        self.tab_bar_rows = rows;
         if show_tab_bar && self.config.use_fancy_tab_bar {
             let _ = self.fonts.title_font();
         }
@@ -3526,6 +3550,8 @@ impl TermWindow {
             _ => return,
         };
         self.show_tab_bar = self.should_show_tab_bar(window.len());
+        self.tab_bar_rows = self.wanted_tab_bar_rows(window.len());
+        self.forget_side_bar_drag();
         *self.cursor_blink_state.borrow_mut() = ColorEase::new(
             config.cursor_blink_rate,
             config.cursor_blink_ease_in,
@@ -3967,6 +3993,11 @@ impl TermWindow {
             _ => return,
         };
         let num_tabs = window.len();
+        // Another tab can hide or show the bar or add a row to it. Settle that
+        // before the bar is built, and lay the window out again below.
+        let relayout = num_tabs > 0
+            && self.sync_tab_bar_visibility_for_window_state("update_title:sync_tab_bar");
+        self.reveal_active_side_tab(window.get_active_idx(), num_tabs);
         let key = self.capture_title_format_key(&window);
         let inputs_changed = self.title_format_key.as_ref() != Some(&key);
 
@@ -3981,24 +4012,9 @@ impl TermWindow {
             let active_tab = tabs.iter().find(|t| t.is_active).cloned();
             let active_pane = panes.iter().find(|p| p.is_active).cloned();
 
-            let border = self.get_os_border();
-            let tab_bar_height = self.tab_bar_pixel_height().unwrap_or(0.);
-            let tab_bar_y = if self.config.tab_bar_at_bottom {
-                ((self.dimensions.pixel_height as f32)
-                    - (tab_bar_height + border.bottom.get() as f32))
-                    .max(0.)
-            } else {
-                border.top.get() as f32
-            };
-
             let new_tab_bar = TabBarState::new(
-                self.dimensions.pixel_width / self.render_metrics.cell_size.width.max(1) as usize,
-                self.mouse.tab_bar_mouse_column(
-                    tab_bar_y,
-                    tab_bar_height,
-                    self.render_metrics.cell_size.width.max(1) as usize,
-                    self.config.use_fancy_tab_bar,
-                ),
+                self.tab_bar_spec(),
+                self.tab_bar_mouse_cell(),
                 &tabs,
                 &panes,
                 self.layout_is_effective_fullscreen(),
@@ -4050,10 +4066,10 @@ impl TermWindow {
             }
 
             // If the number of tabs changed and caused the tab bar to
-            // hide/show, then we'll need to resize things. We only update
-            // what's needed for tab bar visibility to avoid the stutter
-            // caused by a full config_was_reloaded() call.
-            if self.sync_tab_bar_visibility_for_window_state("update_title:sync_tab_bar") {
+            // hide/show or take another row, then we'll need to resize things.
+            // We only update what's needed for tab bar visibility to avoid the
+            // stutter caused by a full config_was_reloaded() call.
+            if relayout {
                 let dimensions = self.dimensions;
                 self.apply_dimensions(&dimensions, None, &window, true);
                 window.invalidate();
@@ -4475,14 +4491,15 @@ impl TermWindow {
         Ok(())
     }
 
-    /// Compute render offsets for all tabs (dragged + animated)
-    pub fn compute_tab_render_offsets(&mut self) -> HashMap<usize, f32> {
+    /// Compute render offsets for all tabs (dragged + animated), as
+    /// (across, down) in pixels
+    pub fn compute_tab_render_offsets(&mut self) -> HashMap<usize, (f32, f32)> {
         let mut offsets = HashMap::new();
 
         // 1. Dragged tab offset
         if let Some(ref state) = self.tab_drag_state {
             if state.has_dragged {
-                offsets.insert(state.tab_idx, state.drag_offset_x);
+                offsets.insert(state.tab_idx, state.drag_offset);
             }
         }
 
@@ -4504,7 +4521,7 @@ impl TermWindow {
             if let Some((intensity, next_due)) = ease_mut.intensity_one_shot() {
                 if intensity > 0.0 {
                     // Animate from start_offset to 0
-                    let current_offset = *start_offset * intensity;
+                    let current_offset = (start_offset.0 * intensity, start_offset.1 * intensity);
                     offsets.insert(tab_idx, current_offset);
 
                     // Schedule next frame
@@ -5245,6 +5262,14 @@ impl TermWindow {
             ScrollToTop => self.scroll_to_top(pane),
             ScrollToBottom => self.scroll_to_bottom(pane),
             ToggleTouchMode => self.toggle_touch_mode(),
+            SetTabBarPosition(position) => {
+                self.change_tab_bar(|saved| saved.position = Some(*position))
+            }
+            SetTabBarRows(rows) => self.change_tab_bar(|saved| saved.rows = Some(*rows)),
+            SetTabBarSideLines(lines) => {
+                self.change_tab_bar(|saved| saved.side_lines = Some(*lines))
+            }
+            ResetTabBar => self.change_tab_bar(|saved| *saved = Default::default()),
             ShowTabNavigator => self.show_tab_navigator(),
             RenameCurrentTab => self.begin_active_tab_rename()?,
             ShowDebugOverlay => {

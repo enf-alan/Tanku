@@ -122,6 +122,7 @@ mod ssh_image_paste;
 mod stall_watchdog;
 mod startup_trace;
 mod stats;
+mod tab_layout;
 mod tabbar;
 mod termwindow;
 mod thread_util;
