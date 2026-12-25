@@ -242,20 +242,53 @@ const CLAUDE_SESSION_MARKERS: &[&str] = &[
     "CLAUDE_CODE_HARBOR_KITE",
 ];
 
+/// The Claude desktop app signs its sessions in and tunes them through dozens
+/// of variables, such as CLAUDE_CODE_DISABLE_TERMINAL_TITLE, and the set changes
+/// between versions. A session it hosts has this one.
+const CLAUDE_HOST_MARKER: &str = "CLAUDE_CODE_HOST_SESSION_ID";
+
+/// Whether the desktop app gave `key` to a session it hosts. A user's own value
+/// from a shell profile comes back when Tanku starts a login shell.
+fn is_claude_host_variable(key: &str) -> bool {
+    key.starts_with("CLAUDE_")
+        || matches!(
+            key,
+            "AI_AGENT"
+                | "ANTHROPIC_API_KEY"
+                | "ANTHROPIC_AUTH_TOKEN"
+                | "ANTHROPIC_BASE_URL"
+                | "MCP_CONNECTION_NONBLOCKING"
+                | "MCP_SERVER_CONNECTION_BATCH_SIZE"
+        )
+}
+
 /// When Tanku itself is launched from inside a Claude Code session (an agent
 /// running `open -a Tanku`), every shell it starts would inherit that
 /// session's markers, and a `claude` started there then treats itself as a
 /// nested child session and stops saving transcripts. Tanku is a new
-/// terminal, not part of that session, so drop the markers. Nothing is
-/// touched unless Tanku was started from such a session.
+/// terminal, not part of that session, so drop the markers, and with a session
+/// of the desktop app also its credentials and settings. Nothing is touched
+/// unless Tanku was started from such a session.
 fn unset_claude_session_markers() {
     let from_claude_session = std::env::var_os("CLAUDECODE").is_some()
         || std::env::var_os("CLAUDE_CODE_CHILD_SESSION").is_some();
     if !from_claude_session {
         return;
     }
+    if std::env::var_os(CLAUDE_HOST_MARKER).is_some() {
+        for (key, _) in std::env::vars_os() {
+            if key.to_str().is_some_and(is_claude_host_variable) {
+                std::env::remove_var(key);
+            }
+        }
+    }
     for key in CLAUDE_SESSION_MARKERS {
         std::env::remove_var(key);
+    }
+    // Claude's way to keep git from opening an editor; it would do the same to
+    // every `git commit` typed in Tanku.
+    if std::env::var_os("GIT_EDITOR").is_some_and(|editor| editor == "true") {
+        std::env::remove_var("GIT_EDITOR");
     }
 }
 
@@ -304,6 +337,7 @@ mod claude_marker_tests {
     fn claude_session_markers_are_dropped_only_when_launched_from_claude() {
         std::env::remove_var("CLAUDECODE");
         std::env::remove_var("CLAUDE_CODE_CHILD_SESSION");
+        std::env::remove_var(CLAUDE_HOST_MARKER);
         std::env::set_var("CLAUDE_EFFORT", "kept");
         unset_claude_session_markers();
         assert_eq!(
@@ -324,7 +358,27 @@ mod claude_marker_tests {
             Ok("1"),
             "settings that are not session markers survive"
         );
-        std::env::remove_var("CLAUDE_CODE_USE_BEDROCK");
+
+        // A session of the desktop app: everything the app added goes.
+        std::env::set_var("CLAUDECODE", "1");
+        std::env::set_var(CLAUDE_HOST_MARKER, "local_1");
+        std::env::set_var("CLAUDE_CODE_DISABLE_TERMINAL_TITLE", "1");
+        std::env::set_var("ANTHROPIC_API_KEY", "session-key");
+        std::env::set_var("ANTHROPIC_MODEL", "mine");
+        std::env::set_var("GIT_EDITOR", "true");
+        unset_claude_session_markers();
+        for key in [
+            "CLAUDECODE",
+            CLAUDE_HOST_MARKER,
+            "CLAUDE_CODE_DISABLE_TERMINAL_TITLE",
+            "CLAUDE_CODE_USE_BEDROCK",
+            "ANTHROPIC_API_KEY",
+            "GIT_EDITOR",
+        ] {
+            assert!(std::env::var_os(key).is_none(), "{} is dropped", key);
+        }
+        assert_eq!(std::env::var("ANTHROPIC_MODEL").as_deref(), Ok("mine"));
+        std::env::remove_var("ANTHROPIC_MODEL");
     }
 }
 
